@@ -4,10 +4,14 @@
 #include <gameplay/ProgressSave.hpp>
 #include <gameplay/ProjectileSpeed.hpp>
 #include <gameplay/ProjectileTable.hpp>
+#include <gameplay/SoundTravel.hpp>
 #include <gameplay/black/Campaign.hpp>
+#include <gameplay/black/Gunfire.hpp>
 
 #include <foundry/Logger.hpp>
 #include <foundry/Mod.hpp>
+#include <foundry/black/AI.hpp>
+#include <foundry/black/Camera.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/Profile.hpp>
 #include <foundry/game/CodeSearch.hpp>
@@ -55,6 +59,19 @@ namespace gameplay
                    foundry::game::Present(code, "insane run", InsaneRun::Sites);
         }
 
+        /// @param code Search over the loaded title image.
+        /// @return Whether the gunfire's sounds, the hearing, the brains' thoughts, the level's clock and the camera
+        ///         are where Gameplay+ expects them.
+        bool IsSoundTravelSupported(const foundry::game::CodeSearch& code)
+        {
+            if (!black::ResolveGunfire(code) || !black::AIBrain::Think || !black::World::Current || !black::Camera::Current)
+            {
+                foundry::Logger::Error("sound travel: game symbols unresolved");
+                return false;
+            }
+            return true;
+        }
+
         /// A mod lifetime owns each feature whose game code is where Gameplay+ expects it, each on its own.
         class Gameplay
         {
@@ -80,17 +97,22 @@ namespace gameplay
                         foundry::Logger::Error("ballistics: {} unusable: {}", ProjectileTable::Asset, table.error());
                     }
                 }
+                if (IsSoundTravelSupported(code))
+                {
+                    sound.emplace(context.Hooks);
+                }
             }
 
             /// @return Whether any feature is installed.
             bool IsActive() const noexcept
             {
-                return insane.has_value() || projectiles.has_value();
+                return insane.has_value() || projectiles.has_value() || sound.has_value();
             }
 
         private:
             std::optional<Insane> insane;               ///< INSANE, where its code matches.
             std::optional<ProjectileSpeed> projectiles; ///< Projectile speeds, where their code matches and the table reads.
+            std::optional<SoundTravel> sound;           ///< Gunfire heard once its sound travelled, where its code matches.
         };
 
         /// Exists between the loader's Start and Stop callbacks.

@@ -1,6 +1,6 @@
 # Gameplay+
 
-Gameplay+ adds the **INSANE** difficulty to BLACK's campaign and counts it on the **Operator Profile**, and fires each weapon's shots at its own projectile speed.
+Gameplay+ adds the **INSANE** difficulty to BLACK's campaign and counts it on the **Operator Profile**, fires each weapon's shots at its own projectile speed, and lets gunfire be heard only once its sound has travelled.
 
 ## INSANE
 
@@ -30,6 +30,12 @@ The file maps each weapon's name in the game to its speed in metres per second, 
 
 A weapon's name is up to 12 of `A`–`Z`, `0`–`9`, `_`, `-` and `/`, in either case, as the game keys it. The shipped speeds are the usual muzzle velocities of the guns the game depicts. If the file cannot be read, or has an unknown field, a name the game cannot key or a speed that is not a positive number, every weapon keeps the game's timing and the log says why.
 
+## Sound Travel
+
+The game plays an enemy's or a squad mate's gunshot, and lets every AI character hear any shot, the moment it is fired. Gameplay+ makes both wait for the sound: you hear a shot once its distance from the camera, over the speed of sound in air, 343 m/s, has passed in game time, and each AI character notices it once the sound has crossed the distance to that character. A rifle fired 340 m away is heard a second late, after a bullet faster than sound has already arrived. A shot whose sound would arrive within half a frame plays as before.
+
+An automatic weapon keeps the delay its burst started with until it stops firing, so its bursts keep their rhythm. An AI character notices a shot that is still on its way only if the shooter is still alive and holding a weapon when the sound arrives. The player's own gunshots play at once, as the player is where they are fired; impacts and explosions keep the game's timing.
+
 ## Saves
 
 The game keeps a profile save, named Profile in English, holding its three profile slots in one signed file. Gameplay+ keeps INSANE progress in a second file of the same save, `GameplayEnhancements`, written and read by the game's own save routines just after its own file. That file is the same size as the game's and signed by the game in the same way. The game's own file is never changed.
@@ -46,7 +52,7 @@ Place bRunner with its submodules beside this checkout or set `BRUNNER_SOURCE_DI
 
 ```sh
 cmake --preset linux-release
-cmake --build --preset linux-release -j "$(( $(nproc) * 4 / 5 ))" --target GameplayEnhancements GameplayCompletionTests GameplayProgressFileTests GameplayProjectileTableTests
+cmake --build --preset linux-release -j "$(( $(nproc) * 4 / 5 ))" --target GameplayEnhancements GameplayCompletionTests GameplayProgressFileTests GameplayProjectileTableTests GameplayDelayLineTests
 ctest --test-dir out/build/linux-release --output-on-failure
 ```
 
