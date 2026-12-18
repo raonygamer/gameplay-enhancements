@@ -6,8 +6,6 @@
 #include <gameplay/ProjectileSpeed.hpp>
 #include <gameplay/ProjectileTable.hpp>
 #include <gameplay/SoundTravel.hpp>
-#include <gameplay/black/Campaign.hpp>
-#include <gameplay/black/Sound.hpp>
 
 #include <foundry/Logger.hpp>
 #include <foundry/Mod.hpp>
@@ -15,6 +13,7 @@
 #include <foundry/black/Camera.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/Profile.hpp>
+#include <foundry/black/Sound.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
 
@@ -50,7 +49,7 @@ namespace gameplay
         /// @return Whether INSANE's game symbols and every instruction it hooks are where Gameplay+ expects them.
         bool IsInsaneSupported(const foundry::game::CodeSearch& code)
         {
-            if (!black::ResolveCampaign(code) || !black::Game::Current || !black::Mission::Levels || !black::ProfileManager::Current || !black::ProfileManager::Sign ||
+            if (!black::CampaignProgress::Live || !black::Completion::Weights || !black::Completion::RankScale || !black::Game::Current || !black::Mission::Levels || !black::ProfileManager::Current || !black::ProfileManager::Sign ||
                 !black::ProfileManager::Verify)
             {
                 foundry::Logger::Error("insane: game symbols unresolved");
@@ -65,7 +64,8 @@ namespace gameplay
         ///         camera are where Gameplay+ expects them.
         bool IsSoundTravelSupported(const foundry::game::CodeSearch& code)
         {
-            if (!black::ResolveSound(code) || !black::AIBrain::Think || !black::World::Current || !black::Camera::Current)
+            if (!black::WeaponSound::Fire || !black::WeaponSound::Update || !black::ImpactSound::Queue || !black::ImpactSound::Play || !black::ExplosionSound::Announce || !black::ExplosionSound::Request ||
+                !black::ExplosionSound::Start || !black::ExplosionSound::Schedule || !black::ExplosionSound::Bass || !black::Hearing::Register || !black::AIBrain::Think || !black::World::Current || !black::Camera::Current)
             {
                 foundry::Logger::Error("sound travel: game symbols unresolved");
                 return false;

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.5.0 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.5.1 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
@@ -11,8 +11,6 @@ foundry_mods_dir(mods)
 set(package "${mods}/gameplay-enhancements")
 
 add_library(gameplay STATIC
-    src/black/Campaign.cpp
-    src/black/Sound.cpp
     src/Air.cpp
     src/Completion.cpp
     src/ProgressFile.cpp

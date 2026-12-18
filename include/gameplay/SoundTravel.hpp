@@ -1,12 +1,13 @@
 #pragma once
 
 #include <gameplay/DelayLine.hpp>
-#include <gameplay/black/Sound.hpp>
 
 #include <foundry/GPointer.hpp>
 #include <foundry/HookGroup.hpp>
+#include <foundry/black/AI.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/Physics.hpp>
+#include <foundry/black/Sound.hpp>
 
 #include <atomic>
 #include <cstdint>

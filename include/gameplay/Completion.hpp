@@ -1,6 +1,6 @@
 #pragma once
 
-#include <gameplay/black/Campaign.hpp>
+#include <foundry/black/Profile.hpp>
 
 #include <array>
 #include <cstddef>

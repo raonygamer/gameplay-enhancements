@@ -1,8 +1,7 @@
 #include <gameplay/ProjectileSpeed.hpp>
 
-#include <gameplay/black/Ballistics.hpp>
-
 #include <foundry/Logger.hpp>
+#include <foundry/black/Weapon.hpp>
 
 #include <bjit/hook/Manager.hpp>
 
