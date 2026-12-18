@@ -1,24 +1,44 @@
 {
   "keys": {
     "gameplay-enhancements/insane": "INSANE",
-    "gameplay-enhancements/insane_description": "All Primary, Secondary and Destruction objectives. No healthpacks. No rewards."
+    "gameplay-enhancements/insane_description": "All Primary, Secondary and Destruction objectives. No healthpacks. No rewards.",
+    "gameplay-enhancements/supersonic": "SUPERSONIC",
+    "gameplay-enhancements/supersonic_crack": "BULLET CRACK",
+    "gameplay-enhancements/crack_volume": "CRACK VOLUME",
+    "gameplay-enhancements/own_bullet_whiz": "OWN BULLET WHIZ"
   },
   "translations": {
     "fr": {
       "gameplay-enhancements/insane": "DÉMENT",
-      "gameplay-enhancements/insane_description": "Tous les objectifs primaires, secondaires et destruction. Pas de médikits. Pas de récompenses."
+      "gameplay-enhancements/insane_description": "Tous les objectifs primaires, secondaires et destruction. Pas de médikits. Pas de récompenses.",
+      "gameplay-enhancements/supersonic": "SUPERSONIQUE",
+      "gameplay-enhancements/supersonic_crack": "CLAQUEMENT DES BALLES",
+      "gameplay-enhancements/crack_volume": "VOLUME DU CLAQUEMENT",
+      "gameplay-enhancements/own_bullet_whiz": "SIFFLEMENT DE VOS BALLES"
     },
     "de": {
       "gameplay-enhancements/insane": "WAHNSINNIG",
-      "gameplay-enhancements/insane_description": "Alle Primär-, Sekundär- und Zerstörungsziele. Keine Medikits. Keine Belohnungen."
+      "gameplay-enhancements/insane_description": "Alle Primär-, Sekundär- und Zerstörungsziele. Keine Medikits. Keine Belohnungen.",
+      "gameplay-enhancements/supersonic": "ÜBERSCHALL",
+      "gameplay-enhancements/supersonic_crack": "GESCHOSSKNALL",
+      "gameplay-enhancements/crack_volume": "KNALL-LAUTSTÄRKE",
+      "gameplay-enhancements/own_bullet_whiz": "PFEIFEN EIGENER KUGELN"
     },
     "it": {
       "gameplay-enhancements/insane": "FOLLE",
-      "gameplay-enhancements/insane_description": "Tutti gli obiettivi primari, secondari e Distruzione. Nessun kit medico. Nessuna ricompensa."
+      "gameplay-enhancements/insane_description": "Tutti gli obiettivi primari, secondari e Distruzione. Nessun kit medico. Nessuna ricompensa.",
+      "gameplay-enhancements/supersonic": "SUPERSONICO",
+      "gameplay-enhancements/supersonic_crack": "SCHIOCCO DEI PROIETTILI",
+      "gameplay-enhancements/crack_volume": "VOLUME DELLO SCHIOCCO",
+      "gameplay-enhancements/own_bullet_whiz": "SIBILO DEI TUOI PROIETTILI"
     },
     "es": {
       "gameplay-enhancements/insane": "DEMENCIAL",
-      "gameplay-enhancements/insane_description": "Todos los objetivos principales, secundarios y de destrucción. Sin botiquines. Sin recompensa."
+      "gameplay-enhancements/insane_description": "Todos los objetivos principales, secundarios y de destrucción. Sin botiquines. Sin recompensa.",
+      "gameplay-enhancements/supersonic": "SUPERSÓNICO",
+      "gameplay-enhancements/supersonic_crack": "CHASQUIDO DE BALAS",
+      "gameplay-enhancements/crack_volume": "VOLUMEN DEL CHASQUIDO",
+      "gameplay-enhancements/own_bullet_whiz": "SILBIDO DE TUS BALAS"
     }
   }
 }

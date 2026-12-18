@@ -3,14 +3,13 @@
 #include <gameplay/InsaneProgress.hpp>
 #include <gameplay/InsaneRun.hpp>
 
-#include <foundry/I18n.hpp>
-#include <foundry/Mod.hpp>
 #include <foundry/events/EventBus.hpp>
 
 #include <array>
 #include <cstddef>
-#include <memory>
+#include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
 
 namespace gameplay
@@ -18,7 +17,8 @@ namespace gameplay
     /// INSANE on the front end's native pages: its row on the difficulty page, its name on the mission's
     /// information, results and briefing, and the operator profile's completion with it counted.
     ///
-    /// @note Handlers run on the title's thread as the pages publish their events.
+    /// @note Handlers run on the title's thread as the pages publish their events. Its texts are the mod's
+    ///       translations, which the mod attaches.
     class InsaneMenu
     {
     public:
@@ -29,10 +29,9 @@ namespace gameplay
 
         /// Subscribes to the pages' events.
         ///
-        /// @param context The mod's context, for its translations.
         /// @param insane The INSANE progress shown, which outlives this.
         /// @param run The INSANE run started and named, which outlives this.
-        InsaneMenu(foundry::ModContext& context, InsaneProgress& insane, InsaneRun& run);
+        InsaneMenu(InsaneProgress& insane, InsaneRun& run);
 
     private:
         /// @return The position in Mission::Levels of the level the front end selected, if any.
@@ -46,7 +45,6 @@ namespace gameplay
 
         InsaneProgress& progress;                                      ///< INSANE missions shown.
         InsaneRun& run;                                                ///< INSANE run started from the row.
-        std::unique_ptr<foundry::I18n::Source> texts;                  ///< The mod's translations.
         std::array<foundry::events::EventBus::Subscription, 5> events; ///< The pages' events.
     };
 }

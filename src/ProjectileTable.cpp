@@ -12,6 +12,30 @@
 
 namespace gameplay
 {
+    namespace
+    {
+        /// The table's diameters and lengths are in millimetres.
+        constexpr float MetresPerMillimetre = 0.001f;
+
+        /// @param entry A weapon's entry.
+        /// @param field One of its fields, which it has.
+        /// @return The field's value, or why it is not a positive number that fits a float.
+        std::expected<float, std::string> ReadPositive(const nlohmann::json& entry, const char* field)
+        {
+            const nlohmann::json& value = entry[field];
+            if (!value.is_number())
+            {
+                return std::unexpected(std::format("{} not a number", field));
+            }
+            const double number = value.get<double>();
+            if (!(number > 0.0 && number <= std::numeric_limits<float>::max()))
+            {
+                return std::unexpected(std::format("{} {} not a positive float", field, number));
+            }
+            return static_cast<float>(number);
+        }
+    }
+
     std::expected<ProjectileTable, std::string> ProjectileTable::Parse(std::string_view text)
     {
         nlohmann::json document;
@@ -41,7 +65,7 @@ namespace gameplay
             }
             for (const auto& [field, value] : entry.items())
             {
-                if (field != "speed" && field != "name")
+                if (field != "speed" && field != "diameter" && field != "length" && field != "name")
                 {
                     return std::unexpected(std::format("weapon {}: unknown field {}", weapon, field));
                 }
@@ -50,16 +74,25 @@ namespace gameplay
             {
                 return std::unexpected(std::format("weapon {}: name not a string", weapon));
             }
-            if (!entry.contains("speed") || !entry["speed"].is_number())
+            if (!entry.contains("speed"))
             {
-                return std::unexpected(std::format("weapon {}: speed missing or not a number", weapon));
+                return std::unexpected(std::format("weapon {}: speed missing", weapon));
             }
-            const double speed = entry["speed"].get<double>();
-            if (!(speed > 0.0 && speed <= std::numeric_limits<float>::max()))
+            if (entry.contains("diameter") != entry.contains("length"))
             {
-                return std::unexpected(std::format("weapon {}: speed {} not a positive float", weapon, speed));
+                return std::unexpected(std::format("weapon {}: diameter and length not given together", weapon));
             }
-            const auto [found, added] = table.projectiles.try_emplace(*key, weapon, static_cast<float>(speed));
+            const std::expected<float, std::string> speed = ReadPositive(entry, "speed");
+            const std::expected<float, std::string> diameter = entry.contains("diameter") ? ReadPositive(entry, "diameter") : 0.f;
+            const std::expected<float, std::string> length = entry.contains("length") ? ReadPositive(entry, "length") : 0.f;
+            for (const std::expected<float, std::string>* value : { &speed, &diameter, &length })
+            {
+                if (!value->has_value())
+                {
+                    return std::unexpected(std::format("weapon {}: {}", weapon, value->error()));
+                }
+            }
+            const auto [found, added] = table.projectiles.try_emplace(*key, weapon, *speed, *diameter * MetresPerMillimetre, *length * MetresPerMillimetre);
             if (!added)
             {
                 return std::unexpected(std::format("weapons {} and {}: one game name", found->second.Weapon, weapon));

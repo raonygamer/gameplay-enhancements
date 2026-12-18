@@ -4,7 +4,6 @@
 #include <gameplay/RankStar.hpp>
 
 #include <foundry/I18n.hpp>
-#include <foundry/Logger.hpp>
 #include <foundry/Runtime.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/i18n/Message.hpp>
@@ -35,15 +34,10 @@ namespace gameplay
         }
     }
 
-    InsaneMenu::InsaneMenu(foundry::ModContext& context, InsaneProgress& insane, InsaneRun& started) :
+    InsaneMenu::InsaneMenu(InsaneProgress& insane, InsaneRun& started) :
         progress(insane),
-        run(started),
-        texts(foundry::GetRuntime().GetTexts().Attach(context.ID, context.Directory))
+        run(started)
     {
-        if (!texts || !texts->Asset("assets/translations/menu.json"))
-        {
-            foundry::Logger::Warn("insane: translations unavailable");
-        }
         auto& bus = foundry::GetRuntime().GetEvents();
         events[0] = bus.Subscribe<screens::DifficultyMenuBuilding>([this](screens::DifficultyMenuBuilding& menu)
         {

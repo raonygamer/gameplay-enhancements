@@ -6,7 +6,6 @@
 #include <bjit/hook/Manager.hpp>
 
 #include <tuple>
-#include <utility>
 
 namespace gameplay
 {
@@ -39,8 +38,8 @@ namespace gameplay
 
     static_assert(Site::Count == std::tuple_size_v<decltype(ProjectileSpeed::Sites)>);
 
-    ProjectileSpeed::ProjectileSpeed(foundry::HookGroup& hooks, ProjectileTable projectiles) :
-        table(std::move(projectiles))
+    ProjectileSpeed::ProjectileSpeed(foundry::HookGroup& hooks, const ProjectileTable& projectiles) :
+        table(projectiles)
     {
         hooks.HookInstruction(Sites[Site::LaunchSpeed].Address, [this](bjit::hook::InstructionContext& cpu)
         {

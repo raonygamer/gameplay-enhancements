@@ -27,8 +27,8 @@ namespace gameplay
         /// Hooks the bullets' launch and the impacts' delay.
         ///
         /// @param hooks The mod's hooks, which outlive this.
-        /// @param projectiles The speeds to give.
-        ProjectileSpeed(foundry::HookGroup& hooks, ProjectileTable projectiles);
+        /// @param projectiles The speeds to give, which outlive this.
+        ProjectileSpeed(foundry::HookGroup& hooks, const ProjectileTable& projectiles);
 
         /// Keeps one owner of the hooks.
         ProjectileSpeed(const ProjectileSpeed&) = delete;
@@ -41,6 +41,6 @@ namespace gameplay
         /// @note Logs each listed weapon's speed on its first shot.
         const ProjectileTable::Projectile* Find(bjit::guest::Address shot) const noexcept;
 
-        ProjectileTable table; ///< The speeds, by weapon.
+        const ProjectileTable& table; ///< The speeds, by weapon.
     };
 }

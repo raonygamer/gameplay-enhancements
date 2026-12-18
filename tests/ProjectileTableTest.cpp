@@ -60,6 +60,18 @@ int main(int count, char** arguments)
         Check(shipped->GetCount() == 15, "the shipped table lists fifteen weapons");
         Check(SpeedOf(*shipped, "BG1_PST") == 425.f && SpeedOf(*shipped, "BG1_SNR") == 940.f, "the shipped speeds are in metres per second");
         Check(SpeedOf(*shipped, "BG1_RPG") < 0.f, "an unlisted weapon has no entry");
+        const gameplay::ProjectileTable::Projectile* const sniper = shipped->Find(*black::ResourceKey::Encode("BG1_SNR"));
+        Check(sniper && sniper->Diameter == 7.82f * 0.001f && sniper->Length == 35.6f * 0.001f, "the shipped calibres are in metres");
+    }
+
+    const auto calibred = gameplay::ProjectileTable::Parse(R"({ "weapons": { "BG1_M16": { "speed": 948, "diameter": 5.7, "length": 23 }, "BG1_RPG": { "speed": 144 } } })");
+    Check(calibred.has_value(), "a table with and without calibres reads");
+    if (calibred)
+    {
+        const gameplay::ProjectileTable::Projectile* const rifle = calibred->Find(*black::ResourceKey::Encode("BG1_M16"));
+        const gameplay::ProjectileTable::Projectile* const rocket = calibred->Find(*black::ResourceKey::Encode("BG1_RPG"));
+        Check(rifle && rifle->Diameter == 5.7f * 0.001f && rifle->Length == 23.f * 0.001f, "a calibre reads in metres");
+        Check(rocket && rocket->Diameter == 0.f && rocket->Length == 0.f, "an entry without a calibre has none");
     }
 
     const auto parsed = gameplay::ProjectileTable::Parse(R"({ "weapons": { "bg1_ak1": { "speed": 715.5 }, "BG1_SNR": { "name": "WA2000", "speed": 910 } } })");
@@ -83,6 +95,10 @@ int main(int count, char** arguments)
     Refused(R"({ "weapons": { "BG1_PST": { "speed": -425 } } })", "a negative speed");
     Refused(R"({ "weapons": { "BG1_PST": { "speed": 1e300 } } })", "a speed past a float");
     Refused(R"({ "weapons": { "BG1_PST": { "speed": 425 }, "bg1_pst": { "speed": 400 } } })", "two names with one key");
+    Refused(R"({ "weapons": { "BG1_PST": { "speed": 425, "diameter": 9 } } })", "a diameter without a length");
+    Refused(R"({ "weapons": { "BG1_PST": { "speed": 425, "length": 15.6 } } })", "a length without a diameter");
+    Refused(R"({ "weapons": { "BG1_PST": { "speed": 425, "diameter": 0, "length": 15.6 } } })", "a zero diameter");
+    Refused(R"({ "weapons": { "BG1_PST": { "speed": 425, "diameter": 9, "length": "15.6" } } })", "a length that is not a number");
 
     Check(!gameplay::ProjectileTable::Read("/nonexistent/projectiles.json").has_value(), "a missing file is refused");
     return failures;

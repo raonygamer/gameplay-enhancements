@@ -11,10 +11,11 @@
 
 namespace gameplay
 {
-    /// The speed of each weapon's projectiles, by the weapon's name in the game.
+    /// The speed and calibre of each weapon's projectiles, by the weapon's name in the game.
     ///
     /// The table is a JSON object whose "weapons" object maps a weapon's name in the game, as BG1_PST, to an
-    /// object with its "speed" in metres per second and, for people reading the file, an optional "name".
+    /// object with its "speed" in metres per second, optionally the bullet's "diameter" and "length" in millimetres,
+    /// both or neither, and, for people reading the file, an optional "name".
     class ProjectileTable
     {
     public:
@@ -26,6 +27,8 @@ namespace gameplay
         {
             std::string Weapon; ///< The weapon's name in the game, as the table gives it.
             float Speed;        ///< Metres per second.
+            float Diameter;     ///< The bullet's diameter in metres, or zero where the table gives no calibre.
+            float Length;       ///< The bullet's length in metres, or zero where the table gives no calibre.
             /// Whether a shot of the weapon was logged: the first is, to show which speeds took effect.
             mutable std::atomic_flag Logged;
         };
@@ -34,7 +37,8 @@ namespace gameplay
         ///
         /// @param text The table's JSON.
         /// @return The table, or what makes the text unusable: invalid JSON, a weapon name the game cannot key,
-        ///         two names with one key, an unknown field, or a speed that is not a positive number.
+        ///         two names with one key, an unknown field, a speed, diameter or length that is not a positive
+        ///         number, or a diameter without a length or the reverse.
         static std::expected<ProjectileTable, std::string> Parse(std::string_view text);
 
         /// Reads a table from a file.

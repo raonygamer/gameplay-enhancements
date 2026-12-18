@@ -6,25 +6,34 @@
 #include <gameplay/ProjectileSpeed.hpp>
 #include <gameplay/ProjectileTable.hpp>
 #include <gameplay/SoundTravel.hpp>
+#include <gameplay/SupersonicCrack.hpp>
 
+#include <foundry/I18n.hpp>
 #include <foundry/Logger.hpp>
 #include <foundry/Mod.hpp>
+#include <foundry/Runtime.hpp>
 #include <foundry/black/AI.hpp>
 #include <foundry/black/Camera.hpp>
+#include <foundry/black/FrontEnd.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/Profile.hpp>
 #include <foundry/black/Sound.hpp>
+#include <foundry/black/Weapon.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
 
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 namespace gameplay
 {
     namespace
     {
+        /// Where the mod's translations are in its folder.
+        constexpr std::string_view Translations = "assets/translations/menu.json";
+
         /// INSANE: its progress, its file, its run and its pages.
         struct Insane
         {
@@ -35,7 +44,7 @@ namespace gameplay
                 progress(context.Hooks),
                 save(context.Hooks, progress),
                 run(context.Hooks, progress),
-                menu(context, progress, run)
+                menu(progress, run)
             {
             }
 
@@ -59,10 +68,9 @@ namespace gameplay
                    foundry::game::Present(code, "insane run", InsaneRun::Sites);
         }
 
-        /// @param code Search over the loaded title image.
         /// @return Whether the sounds that travel, the hearing, the brains' thoughts, the level's clock and the
         ///         camera are where Gameplay+ expects them.
-        bool IsSoundTravelSupported(const foundry::game::CodeSearch& code)
+        bool IsSoundTravelSupported()
         {
             if (!black::WeaponSound::Fire || !black::WeaponSound::Update || !black::ImpactSound::Queue || !black::ImpactSound::Play || !black::ExplosionSound::Announce || !black::ExplosionSound::Request ||
                 !black::ExplosionSound::Start || !black::ExplosionSound::Schedule || !black::ExplosionSound::Bass || !black::Hearing::Register || !black::AIBrain::Think || !black::World::Current || !black::Camera::Current)
@@ -73,6 +81,22 @@ namespace gameplay
             return true;
         }
 
+        /// @param code Search over the loaded title image.
+        /// @return Whether the shots, their tracing, the bullet-bys, the pass-by player, the sound memory and the
+        ///         camera are where Gameplay+ expects them.
+        bool IsSupersonicCrackSupported(const foundry::game::CodeSearch& code)
+        {
+            if (!black::Shot::Fire || !black::PassBySound::BulletBy || !black::PassBySound::FrontGain || !black::PassBySound::LFEGain || !black::PassBySound::SurroundGain || !black::PassBySound::OverridePan ||
+                !black::SoundChannelPool::Acquire || !black::SoundChannelPool::Update || !black::SoundChannel::Play || !black::SoundChannel::SetSpeakerGains || !black::PlayRequest::Defaults || !black::SoundSample::Table ||
+                !black::WaveFormat::PCM || !black::Wave::Create || !black::Wave::Destroy || !black::WavePlacement::Preset || !black::WavePlacement::Location || !black::WavePlacement::Size || !black::SoundArena::Allocate ||
+                !black::SoundOutput::Configure || !black::SoundSystem::Current || !black::World::Current || !black::Camera::Current)
+            {
+                foundry::Logger::Error("crack: game symbols unresolved");
+                return false;
+            }
+            return foundry::game::Present(code, "supersonic crack", SupersonicCrack::Sites);
+        }
+
         /// A mod lifetime owns each feature whose game code is where Gameplay+ expects it, each on its own.
         class Gameplay
         {
@@ -81,24 +105,30 @@ namespace gameplay
             ///
             /// @param context Borrowed bFoundry configuration and hooks.
             /// @param code Search over the loaded title image.
-            Gameplay(foundry::ModContext& context, const foundry::game::CodeSearch& code)
+            Gameplay(foundry::ModContext& context, const foundry::game::CodeSearch& code) :
+                texts(foundry::GetRuntime().GetTexts().Attach(context.ID, context.Directory))
             {
+                if (!texts || !texts->Asset(Translations))
+                {
+                    foundry::Logger::Warn("gameplay: translations unavailable");
+                }
+                if (auto read = ProjectileTable::Read(context.Directory / ProjectileTable::Asset))
+                {
+                    table.emplace(std::move(*read));
+                }
+                else
+                {
+                    foundry::Logger::Error("ballistics: {} unusable: {}", ProjectileTable::Asset, read.error());
+                }
                 if (IsInsaneSupported(code))
                 {
                     insane.emplace(context);
                 }
-                if (foundry::game::Present(code, "projectile speeds", ProjectileSpeed::Sites))
+                if (table && foundry::game::Present(code, "projectile speeds", ProjectileSpeed::Sites))
                 {
-                    if (auto table = ProjectileTable::Read(context.Directory / ProjectileTable::Asset))
-                    {
-                        projectiles.emplace(context.Hooks, std::move(*table));
-                    }
-                    else
-                    {
-                        foundry::Logger::Error("ballistics: {} unusable: {}", ProjectileTable::Asset, table.error());
-                    }
+                    projectiles.emplace(context.Hooks, *table);
                 }
-                if (IsSoundTravelSupported(code))
+                if (IsSoundTravelSupported())
                 {
                     sound.emplace(context.Hooks);
                 }
@@ -106,19 +136,26 @@ namespace gameplay
                 {
                     air.emplace(context.Hooks, *context.Runner.Mixer, Air{});
                 }
+                if (table && IsSupersonicCrackSupported(code))
+                {
+                    crack.emplace(context, *table, Air{});
+                }
             }
 
             /// @return Whether any feature is installed.
             bool IsActive() const noexcept
             {
-                return insane.has_value() || projectiles.has_value() || sound.has_value() || air.has_value();
+                return insane.has_value() || projectiles.has_value() || sound.has_value() || air.has_value() || crack.has_value();
             }
 
         private:
-            std::optional<Insane> insane;               ///< INSANE, where its code matches.
-            std::optional<ProjectileSpeed> projectiles; ///< Projectile speeds, where their code matches and the table reads.
-            std::optional<SoundTravel> sound;           ///< Sounds heard once they travelled, where their code matches.
-            std::optional<AirAbsorption> air;           ///< The air's absorption of placed voices, where their code matches.
+            std::unique_ptr<foundry::I18n::Source> texts; ///< The mod's translations.
+            std::optional<ProjectileTable> table;         ///< The weapons' speeds and calibres, where the table reads.
+            std::optional<Insane> insane;                 ///< INSANE, where its code matches.
+            std::optional<ProjectileSpeed> projectiles;   ///< Projectile speeds, where their code matches and the table reads.
+            std::optional<SoundTravel> sound;             ///< Sounds heard once they travelled, where their code matches.
+            std::optional<AirAbsorption> air;             ///< The air's absorption of placed voices, where their code matches.
+            std::optional<SupersonicCrack> crack;         ///< Supersonic cracks, where their code matches and the table reads.
         };
 
         /// Exists between the loader's Start and Stop callbacks.

@@ -211,12 +211,12 @@ namespace gameplay
         /// @note Called with mutex held.
         std::optional<Clock> Advance();
 
-        std::mutex mutex;                                    ///< Guards the lines, the delays, the player and the clock's last reading.
-        Line<Shot> shotLine{ "shot", ShotCapacity };         ///< Shots held for the weapon sounds, by sound.
-        Line<Noise> noiseLine{ "noise", NoiseCapacity };     ///< Noises held for the brains, by brain.
-        Line<Impact> impactLine{ "impact", ImpactCapacity }; ///< Impacts held for the impact player.
-        Line<Blast> blastLine{ "blast", BlastCapacity };     ///< Blasts' parts held for the explosion player.
-        std::unordered_map<std::uint32_t, float> burstDelay; ///< Each weapon sound's delay since it started firing, in seconds.
+        std::mutex mutex;                                       ///< Guards the lines, the delays, the player and the clock's last reading.
+        Line<Shot> shotLine = { "shot", ShotCapacity };         ///< Shots held for the weapon sounds, by sound.
+        Line<Noise> noiseLine = { "noise", NoiseCapacity };     ///< Noises held for the brains, by brain.
+        Line<Impact> impactLine = { "impact", ImpactCapacity }; ///< Impacts held for the impact player.
+        Line<Blast> blastLine = { "blast", BlastCapacity };     ///< Blasts' parts held for the explosion player.
+        std::unordered_map<std::uint32_t, float> burstDelay;    ///< Each weapon sound's delay since it started firing, in seconds.
         /// The explosion player last seen starting a frame's explosion, which the blasts' parts are held for.
         foundry::GPointer<black::ExplosionSound> explosionPlayer;
         const black::World* world = nullptr; ///< The level last read.
