@@ -6,14 +6,12 @@
 
 #include <algorithm>
 #include <cmath>
-#include <string_view>
-#include <vector>
 
 namespace gameplay
 {
     namespace
     {
-        /// Set on a thread while it replays a held shot, so that the replay reaches the game as fired.
+        /// Set on a thread while it replays a held event, so that the replay reaches the game as it happened.
         thread_local bool Replaying = false;
 
         /// Marks the thread as replaying for its lifetime.
@@ -49,37 +47,34 @@ namespace gameplay
             return std::sqrt(x * x + y * y + z * z);
         }
 
-        /// The thread's own place in the game's memory for the position a replayed shot passes by address.
+        /// The thread's own place in the game's memory for what a replay passes by address.
         ///
-        /// @return A 16-byte aligned position, or null if the game's heap has no room.
-        /// @note Aligned within its block, as the shot's signal reads it with movaps (0x13FC30). Kept for the
-        ///       title's lifetime: the mod stops only with the title.
-        foundry::GPointer<black::Vector4> GetReplayPosition()
+        /// @tparam T What it holds.
+        /// @return A 16-byte aligned place, or null if the game's heap has no room.
+        /// @note Aligned within its block, as the game reads positions with movaps (0x13FC30, 0x13FFC3, 0x142851).
+        ///       Kept for the title's lifetime: the mod stops only with the title.
+        template <typename T>
+        foundry::GPointer<T> GetScratch()
         {
             constexpr std::uint32_t Alignment = 16;
-            thread_local foundry::GPointer<black::Vector4> position;
-            if (!position)
+            thread_local foundry::GPointer<T> scratch;
+            if (!scratch)
             {
-                const foundry::GPointer<void> block = foundry::GAllocator::Allocate(sizeof(black::Vector4) + Alignment - 1);
+                const foundry::GPointer<void> block = foundry::GAllocator::Allocate(sizeof(T) + Alignment - 1);
                 if (block)
                 {
-                    position = foundry::GPointer<black::Vector4>((block.GetAddress() + Alignment - 1) & ~(Alignment - 1));
+                    scratch = foundry::GPointer<T>((block.GetAddress() + Alignment - 1) & ~(Alignment - 1));
                 }
             }
-            return position;
+            return scratch;
         }
 
-        /// Logs a full line once.
-        ///
-        /// @param logged Set once logged.
-        /// @param line The line's name.
-        /// @param capacity The most it holds.
-        void ReportFull(std::atomic_flag& logged, std::string_view line, std::size_t capacity)
+        /// @param position Where a sound starts.
+        /// @return How long it takes to reach the camera, in seconds, or zero without one.
+        float GetTravelToCamera(const black::Vector4& position)
         {
-            if (!logged.test_and_set(std::memory_order_relaxed))
-            {
-                foundry::Logger::Warn("sound travel: {} line full, capacity {}", line, capacity);
-            }
+            const black::Camera* const camera = black::Camera::Get();
+            return camera ? Distance(position, camera->Position) / SoundTravel::SpeedOfSound : 0.f;
         }
     }
 
@@ -98,11 +93,53 @@ namespace gameplay
             Deliver(sound);
             original(sound, elapsed);
         });
-        hooks.HookFunction(black::Hearing::Hear, [this](auto& original, foundry::GPointer<black::Hearing> hearing, foundry::GPointer<black::Character> shooter, foundry::GPointer<const black::Vector4> position, float distanceSquared)
+        hooks.HookFunction(black::ImpactSound::Queue, [this](auto& original, foundry::GPointer<const black::ImpactRequest> request, foundry::GPointer<black::ImpactSound> player, std::uint32_t flag)
         {
-            if (Replaying || !hearing || !shooter || !position || !Hold(hearing, shooter, *position, distanceSquared))
+            if (Replaying || !request || !player || !Hold(player, { *request, flag }))
             {
-                original(hearing, shooter, position, distanceSquared);
+                original(request, player, flag);
+            }
+        });
+        hooks.HookFunction(black::ImpactSound::Play, [this](auto& original, foundry::GPointer<black::ImpactSound> player)
+        {
+            Deliver(player);
+            original(player);
+        });
+        hooks.HookFunction(black::ExplosionSound::Announce, [this](auto& original, std::int32_t kind, foundry::GPointer<black::ExplosionSound> player, foundry::GPointer<const black::Vector4> position)
+        {
+            if (Replaying || kind == black::ExplosionSound::Silent || !player || !position || !Hold(Blast{ Part::Announced, kind, 0.f, *position, player }))
+            {
+                original(kind, player, position);
+            }
+        });
+        hooks.HookFunction(black::ExplosionSound::Request, [this](auto& original, std::int32_t kind, foundry::GPointer<const black::Vector4> position, foundry::GPointer<black::ExplosionSound> player)
+        {
+            if (Replaying || kind == black::ExplosionSound::Silent || !player || !position || !Hold(Blast{ Part::Requested, kind, 0.f, *position, player }))
+            {
+                original(kind, position, player);
+            }
+        });
+        hooks.HookFunction(black::ExplosionSound::Start, [this](auto& original, foundry::GPointer<black::ExplosionSound> player)
+        {
+            Deliver(player);
+            original(player);
+        });
+        hooks.HookFunction(black::ExplosionSound::Schedule, [](auto& original, foundry::GPointer<black::ExplosionSound> player, foundry::GPointer<const black::Vector4> position, float delay, float duration, std::uint32_t first, std::uint32_t second)
+        {
+            original(player, position, position ? delay + GetTravelToCamera(*position) : delay, duration, first, second);
+        });
+        hooks.HookFunction(black::ExplosionSound::Bass, [this](auto& original, foundry::GPointer<const black::Vector4> position, float level)
+        {
+            if (Replaying || !position || !Hold(Blast{ Part::Bass, black::ExplosionSound::Silent, level, *position, {} }))
+            {
+                original(position, level);
+            }
+        });
+        hooks.HookFunction(black::Hearing::Register, [this](auto& original, foundry::GPointer<const black::Vector4> position, foundry::GPointer<black::Hearing> hearing, std::uint32_t noise, float loudness, foundry::GPointer<black::Character> maker)
+        {
+            if (Replaying || !Travels(noise) || loudness <= 0.f || !position || !hearing || !Hold(hearing, noise, *position, loudness, maker))
+            {
+                original(position, hearing, noise, loudness, maker);
             }
         });
         hooks.HookFunction(black::AIBrain::Think, [this](auto& original, foundry::GPointer<black::AIBrain> brain)
@@ -126,10 +163,10 @@ namespace gameplay
             return false;
         }
         const std::uint32_t listener = sound.GetAddress();
-        const bool holding = shotLine.GetLastDue(listener).has_value();
+        const std::optional<float> lastDue = shotLine.Held.GetLastDue(listener);
         const auto started = burstDelay.find(listener);
         float delay = 0.f;
-        if ((holding || sound->IsLooping()) && started != burstDelay.end())
+        if ((lastDue || sound->IsLooping()) && started != burstDelay.end())
         {
             delay = started->second;
         }
@@ -138,65 +175,101 @@ namespace gameplay
             delay = Distance(position, camera->Position) / SpeedOfSound;
             burstDelay.insert_or_assign(listener, delay);
         }
-        if (!holding && delay < clock->Step / 2)
+        if (!lastDue && delay < clock->Step / 2)
         {
             return false;
         }
-        if (!shotLine.Hold(listener, clock->Now + delay, { sound->Definition, position, interval }))
+        // No shot passes one its weapon fired earlier.
+        const float due = std::max(clock->Now + delay, lastDue.value_or(0.f));
+        if (!shotLine.Held.Hold(listener, due, { sound->Definition, position, interval }))
         {
-            ReportFull(shotLineFull, "shot", shotLine.GetCapacity());
+            if (!shotLine.Full.test_and_set(std::memory_order_relaxed))
+            {
+                foundry::Logger::Warn("sound travel: {} line full, capacity {}", shotLine.Name, shotLine.Held.GetCapacity());
+            }
             return false;
         }
         return true;
     }
 
-    bool SoundTravel::Hold(foundry::GPointer<black::Hearing> hearing, foundry::GPointer<black::Character> shooter, const black::Vector4& position, float distanceSquared)
+    bool SoundTravel::Hold(foundry::GPointer<black::Hearing> hearing, std::uint32_t noise, const black::Vector4& position, float loudness, foundry::GPointer<black::Character> maker)
     {
         const foundry::GPointer<black::AIBrain> brain = hearing->Brain;
-        if (!brain)
+        if (!brain || !brain->Body)
         {
             return false;
         }
+        const foundry::GPointer<black::Character> body = brain->Body;
+        return Hold(noiseLine, brain.GetAddress(), position, body->Position, Noise{ hearing, body, maker, noise, loudness, position });
+    }
+
+    bool SoundTravel::Hold(foundry::GPointer<black::ImpactSound> player, const Impact& impact)
+    {
+        const black::Camera* const camera = black::Camera::Get();
+        return camera && Hold(impactLine, player.GetAddress(), impact.Request.Position, camera->Position, impact);
+    }
+
+    bool SoundTravel::Hold(const Blast& blast)
+    {
+        const black::Camera* const camera = black::Camera::Get();
+        if (!camera)
+        {
+            return false;
+        }
+        std::uint32_t player = blast.Player.GetAddress();
+        if (blast.What == Part::Bass)
+        {
+            const std::lock_guard lock(mutex);
+            player = explosionPlayer.GetAddress();
+        }
+        return player != 0 && Hold(blastLine, player, blast.Position, camera->Position, blast);
+    }
+
+    template <typename Event>
+    bool SoundTravel::Hold(Line<Event>& line, std::uint32_t listener, const black::Vector4& from, const black::Vector4& to, const Event& event)
+    {
+        const float delay = Distance(from, to) / SpeedOfSound;
         const std::lock_guard lock(mutex);
         const std::optional<Clock> clock = Advance();
-        if (!clock)
+        if (!clock || delay < clock->Step / 2)
         {
             return false;
         }
-        const std::uint32_t listener = brain.GetAddress();
-        const float delay = std::sqrt(std::max(distanceSquared, 0.f)) / SpeedOfSound;
-        if (!noiseLine.GetLastDue(listener) && delay < clock->Step / 2)
+        if (!line.Held.Hold(listener, clock->Now + delay, event))
         {
-            return false;
-        }
-        if (!noiseLine.Hold(listener, clock->Now + delay, { hearing, brain->Body, shooter, shooter->TargetID, position, distanceSquared }))
-        {
-            ReportFull(noiseLineFull, "noise", noiseLine.GetCapacity());
+            if (!line.Full.test_and_set(std::memory_order_relaxed))
+            {
+                foundry::Logger::Warn("sound travel: {} line full, capacity {}", line.Name, line.Held.GetCapacity());
+            }
             return false;
         }
         return true;
+    }
+
+    template <typename Event>
+    void SoundTravel::Release(Line<Event>& line, std::uint32_t listener, std::vector<Event>& due)
+    {
+        due.clear();
+        const std::lock_guard lock(mutex);
+        if (line.Held.IsEmpty())
+        {
+            return;
+        }
+        if (const std::optional<Clock> clock = Advance())
+        {
+            line.Held.Release(listener, clock->Now, due);
+        }
     }
 
     void SoundTravel::Deliver(foundry::GPointer<black::WeaponSound> sound)
     {
         thread_local std::vector<Shot> due;
-        due.clear();
-        {
-            const std::lock_guard lock(mutex);
-            if (shotLine.IsEmpty())
-            {
-                return;
-            }
-            if (const std::optional<Clock> clock = Advance())
-            {
-                shotLine.Release(sound.GetAddress(), clock->Now, due);
-            }
-        }
+        Release(shotLine, sound.GetAddress(), due);
         if (due.empty())
         {
             return;
         }
-        const foundry::GPointer<black::Vector4> position = GetReplayPosition();
+        const foundry::GPointer<black::Vector4> position = GetScratch<black::Vector4>();
         for (const Shot& shot : due)
         {
             if (!position || !sound->Claimed || sound->Definition != shot.Definition)
@@ -212,34 +285,78 @@ namespace gameplay
     void SoundTravel::Deliver(foundry::GPointer<black::AIBrain> brain)
     {
         thread_local std::vector<Noise> due;
-        due.clear();
-        {
-            const std::lock_guard lock(mutex);
-            if (noiseLine.IsEmpty())
-            {
-                return;
-            }
-            if (const std::optional<Clock> clock = Advance())
-            {
-                noiseLine.Release(brain.GetAddress(), clock->Now, due);
-            }
-        }
+        Release(noiseLine, brain.GetAddress(), due);
         if (due.empty())
         {
             return;
         }
-        const foundry::GPointer<black::Vector4> position = GetReplayPosition();
+        const foundry::GPointer<black::Vector4> position = GetScratch<black::Vector4>();
         for (const Noise& noise : due)
         {
-            const black::Character* const shooter = noise.Shooter.Get();
-            if (!position || !brain->IsRunning() || brain->Body != noise.Listener || shooter->LifeState != black::Character::Alive || shooter->TargetID != noise.ShooterID ||
-                !shooter->Weapon)
+            if (!position || !brain->IsRunning() || brain->Body != noise.Listener)
             {
                 continue;
             }
             *position = noise.Position;
             const Replay replay;
-            black::Hearing::Hear(noise.Hearing, noise.Shooter, position, noise.DistanceSquared);
+            black::Hearing::Register(position, noise.Hearing, noise.Class, noise.Loudness, noise.Maker);
+        }
+    }
+
+    void SoundTravel::Deliver(foundry::GPointer<black::ImpactSound> player)
+    {
+        thread_local std::vector<Impact> due;
+        Release(impactLine, player.GetAddress(), due);
+        if (due.empty())
+        {
+            return;
+        }
+        const foundry::GPointer<black::ImpactRequest> request = GetScratch<black::ImpactRequest>();
+        if (!request)
+        {
+            return;
+        }
+        for (const Impact& impact : due)
+        {
+            *request = impact.Request;
+            const Replay replay;
+            black::ImpactSound::Queue(request, player, impact.Flag);
+        }
+    }
+
+    void SoundTravel::Deliver(foundry::GPointer<black::ExplosionSound> player)
+    {
+        {
+            const std::lock_guard lock(mutex);
+            explosionPlayer = player;
+        }
+        thread_local std::vector<Blast> due;
+        Release(blastLine, player.GetAddress(), due);
+        if (due.empty())
+        {
+            return;
+        }
+        const foundry::GPointer<black::Vector4> position = GetScratch<black::Vector4>();
+        if (!position)
+        {
+            return;
+        }
+        for (const Blast& blast : due)
+        {
+            *position = blast.Position;
+            const Replay replay;
+            switch (blast.What)
+            {
+            case Part::Announced:
+                black::ExplosionSound::Announce(blast.Kind, player, position);
+                break;
+            case Part::Requested:
+                black::ExplosionSound::Request(blast.Kind, position, player);
+                break;
+            case Part::Bass:
+                black::ExplosionSound::Bass(position, blast.Level);
+                break;
+            }
         }
     }
 
@@ -248,8 +365,10 @@ namespace gameplay
         const black::World* const level = black::World::Get();
         if (!level || level != world || level->Timer.Time < last)
         {
-            shotLine.Clear();
-            noiseLine.Clear();
+            shotLine.Held.Clear();
+            noiseLine.Held.Clear();
+            impactLine.Held.Clear();
+            blastLine.Held.Clear();
             burstDelay.clear();
         }
         world = level;
@@ -258,14 +377,10 @@ namespace gameplay
             return std::nullopt;
         }
         last = level->Timer.Time;
-        if (!shotLine.IsEmpty())
-        {
-            shotLine.Drop(last - Stale);
-        }
-        if (!noiseLine.IsEmpty())
-        {
-            noiseLine.Drop(last - Stale);
-        }
+        shotLine.Held.Drop(last - Stale);
+        noiseLine.Held.Drop(last - Stale);
+        impactLine.Held.Drop(last - Stale);
+        blastLine.Held.Drop(last - Stale);
         return Clock{ last, level->Timer.Delta };
     }
 }

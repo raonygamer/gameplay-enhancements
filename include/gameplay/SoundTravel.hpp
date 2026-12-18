@@ -1,7 +1,7 @@
 #pragma once
 
 #include <gameplay/DelayLine.hpp>
-#include <gameplay/black/Gunfire.hpp>
+#include <gameplay/black/Sound.hpp>
 
 #include <foundry/GPointer.hpp>
 #include <foundry/HookGroup.hpp>
@@ -12,23 +12,26 @@
 #include <cstdint>
 #include <mutex>
 #include <optional>
+#include <string_view>
 #include <unordered_map>
+#include <vector>
 
 namespace gameplay
 {
-    /// Gunfire heard once its sound has travelled: the AI's weapons where the camera is, and every shot where
-    /// each AI character is.
+    /// Sounds heard once they have travelled: the AI's gunfire, impacts and explosions where the camera is, and the
+    /// shots and impacts each AI character hears where it is.
     ///
-    /// The game sounds an AI weapon's shot, and lets every AI character hear any shot, the moment it is fired. Here
+    /// The game starts each of these sounds, and lets every AI character hear a noise, the moment it happens. Here
     /// each waits its distance over the speed of sound in the level's time, then reaches the game as it would have:
-    /// a shot's signal before its weapon sound's next frame update, a heard shot before its brain's next thought.
-    /// A weapon keeps the delay it started firing with while it fires, so that its shots keep their spacing and a
-    /// looping weapon's loop holds. A delay under half a step of the level's time is not held.
+    /// a shot's signal before its weapon sound's next frame update, an impact before the impact player plays its
+    /// queue, an explosion before the explosion player starts the frame's, a noise before its brain's next thought.
+    /// The parts of an explosion the game schedules for later wait as long again. A weapon keeps the delay it
+    /// started firing with while it fires, so that its shots keep their spacing and a looping weapon's loop holds. A
+    /// delay under half a step of the level's time is not held.
     ///
     /// @note Runs on the title's threads. A shot is replayed only to the weapon sound that fired it, still claimed
-    ///       for the same sound, and heard only by the same character's brain, from a shooter still alive with its
-    ///       weapon in hand, as the hearing needs. What a level held goes when the level changes or its clock goes
-    ///       back.
+    ///       for the same sound, and a noise heard only by the same character's brain. What a level held goes when
+    ///       the level changes or its clock goes back.
     class SoundTravel
     {
     public:
@@ -39,10 +42,15 @@ namespace gameplay
         static constexpr float Stale = 1.f;
         /// The most shots held for the weapon sounds at once; more are sounded when fired.
         static constexpr std::size_t ShotCapacity = 256;
-        /// The most shots held for the brains at once; more are heard when fired.
+        /// The most noises held for the brains at once; more are heard when made.
         static constexpr std::size_t NoiseCapacity = 1024;
+        /// The most impacts held at once; more are sounded when they happen. The game queues at most 64 a frame.
+        static constexpr std::size_t ImpactCapacity = 1024;
+        /// The most explosions' announcements, requests and bass sounds held at once; more are sounded at once.
+        static constexpr std::size_t BlastCapacity = 64;
 
-        /// Hooks the weapon sounds' signals and frame updates, and the brains' hearing and thoughts.
+        /// Hooks the weapon sounds' signals and frame updates, the impact and explosion players, and the brains'
+        /// hearing and thoughts.
         ///
         /// @param hooks The mod's hooks, which outlive this.
         explicit SoundTravel(foundry::HookGroup& hooks);
@@ -51,6 +59,14 @@ namespace gameplay
         SoundTravel(const SoundTravel&) = delete;
         /// Keeps one owner of the hooks.
         SoundTravel& operator=(const SoundTravel&) = delete;
+
+        /// @param noise A noise's class, as the brains register it.
+        /// @return Whether the noise is a sound from where it was made, which travels: a shot or an impact. The
+        ///         others are what the brain sees, feels or has pass close to it.
+        static constexpr bool Travels(std::uint32_t noise) noexcept
+        {
+            return noise == black::Hearing::SuppressedShot || noise == black::Hearing::Shot || noise == black::Hearing::CloseShot || noise == black::Hearing::Impact;
+        }
 
     private:
         /// A shot's signal to the weapon sound that fired it.
@@ -62,15 +78,40 @@ namespace gameplay
             float Interval;          ///< How long until the next shot keeps the loop going, in seconds.
         };
 
-        /// A shot one brain hears.
+        /// A noise one brain hears.
         struct Noise
         {
             foundry::GPointer<black::Hearing> Hearing;    ///< The brain's hearing.
-            foundry::GPointer<black::Character> Listener; ///< The brain's character when the shot was fired.
-            foundry::GPointer<black::Character> Shooter;  ///< Who fired it.
-            std::int32_t ShooterID;                       ///< The shooter's black::Character::TargetID when it fired.
-            black::Vector4 Position;                      ///< Where it was fired from.
-            float DistanceSquared;                        ///< Its squared distance from the listener, in square metres.
+            foundry::GPointer<black::Character> Listener; ///< The brain's character when the noise was made.
+            foundry::GPointer<black::Character> Maker;    ///< Who made it, or null.
+            std::uint32_t Class;                          ///< What it is, which Travels.
+            float Loudness;                               ///< How loud the brain hears it, as the game worked it out.
+            black::Vector4 Position;                      ///< Where it was made.
+        };
+
+        /// An impact's sound, as its caller asked the impact player for it.
+        struct Impact
+        {
+            black::ImpactRequest Request; ///< The request.
+            std::uint32_t Flag;           ///< The flag queued beside it.
+        };
+
+        /// What a blast asks of the explosion player.
+        enum class Part : std::uint8_t
+        {
+            Announced, ///< An explosion about to happen.
+            Requested, ///< An explosion to start.
+            Bass       ///< An explosion's low bass sound.
+        };
+
+        /// A blast's part, held for the explosion player's next start.
+        struct Blast
+        {
+            Part What;                                       ///< Which part.
+            std::int32_t Kind;                               ///< The explosion's kind, for Announced and Requested.
+            float Level;                                     ///< The bass's level, for Bass.
+            black::Vector4 Position;                         ///< Where it happened.
+            foundry::GPointer<black::ExplosionSound> Player; ///< The explosion player, for Announced and Requested.
         };
 
         /// The level's time.
@@ -80,6 +121,25 @@ namespace gameplay
             float Step; ///< Seconds a step of it advances by.
         };
 
+        /// Held events of one kind.
+        ///
+        /// @tparam Event What it holds.
+        template <typename Event>
+        struct Line
+        {
+            /// @param name Its name in the log.
+            /// @param capacity The most events it holds at once.
+            Line(std::string_view name, std::size_t capacity) :
+                Name(name),
+                Held(capacity)
+            {
+            }
+
+            std::string_view Name; ///< Its name in the log.
+            DelayLine<Event> Held; ///< The events, by the listener they reach.
+            std::atomic_flag Full; ///< Set once it is logged full.
+        };
+
         /// Holds a shot for its weapon sound.
         ///
         /// @param sound The weapon sound it signals, with a definition.
@@ -87,22 +147,62 @@ namespace gameplay
         /// @param interval How long until the next shot keeps the loop going, in seconds.
         /// @return Whether it holds the shot; otherwise the caller sounds it now.
         bool Hold(foundry::GPointer<black::WeaponSound> sound, const black::Vector4& position, float interval);
-        /// Holds a shot for the brain that hears it.
+        /// Holds a noise for the brain that hears it.
         ///
         /// @param hearing The brain's hearing.
-        /// @param shooter Who fired it.
-        /// @param position Where it was fired from.
-        /// @param distanceSquared Its squared distance from the brain's character, in square metres.
-        /// @return Whether it holds the shot; otherwise the caller lets the brain hear it now.
-        bool Hold(foundry::GPointer<black::Hearing> hearing, foundry::GPointer<black::Character> shooter, const black::Vector4& position, float distanceSquared);
+        /// @param noise What it is, which Travels.
+        /// @param position Where it was made.
+        /// @param loudness How loud the brain hears it.
+        /// @param maker Who made it, or null.
+        /// @return Whether it holds the noise; otherwise the caller lets the brain hear it now.
+        bool Hold(foundry::GPointer<black::Hearing> hearing, std::uint32_t noise, const black::Vector4& position, float loudness, foundry::GPointer<black::Character> maker);
+        /// Holds an impact for its player.
+        ///
+        /// @param player The impact player.
+        /// @param impact The impact.
+        /// @return Whether it holds the impact; otherwise the caller queues it now.
+        bool Hold(foundry::GPointer<black::ImpactSound> player, const Impact& impact);
+        /// Holds a blast's part for the explosion player.
+        ///
+        /// @param blast The part.
+        /// @return Whether it holds the part; otherwise the caller passes it on now.
+        bool Hold(const Blast& blast);
+        /// Holds an event on its line until its sound has come from where it happened to a listener, unless that
+        /// is under half a step.
+        ///
+        /// @tparam Event What the line holds.
+        /// @param line The line.
+        /// @param listener Who the event is for.
+        /// @param from Where it happened.
+        /// @param to Where it is heard.
+        /// @param event The event.
+        /// @return Whether it holds the event.
+        template <typename Event>
+        bool Hold(Line<Event>& line, std::uint32_t listener, const black::Vector4& from, const black::Vector4& to, const Event& event);
+        /// Moves the events due for a listener off their line.
+        ///
+        /// @tparam Event What the line holds.
+        /// @param line The line.
+        /// @param listener Who they are for.
+        /// @param due Where to put them.
+        template <typename Event>
+        void Release(Line<Event>& line, std::uint32_t listener, std::vector<Event>& due);
         /// Signals a weapon sound the shots it held for it that are due.
         ///
         /// @param sound The weapon sound about to run its frame.
         void Deliver(foundry::GPointer<black::WeaponSound> sound);
-        /// Lets a brain hear the shots it held for it that are due.
+        /// Lets a brain hear the noises it held for it that are due.
         ///
         /// @param brain The brain about to think.
         void Deliver(foundry::GPointer<black::AIBrain> brain);
+        /// Queues the impacts held for the impact player that are due.
+        ///
+        /// @param player The impact player about to play its queue.
+        void Deliver(foundry::GPointer<black::ImpactSound> player);
+        /// Passes the blasts' parts that are due on to the explosion player.
+        ///
+        /// @param player The explosion player about to start the frame's explosion.
+        void Deliver(foundry::GPointer<black::ExplosionSound> player);
         /// Reads the level's clock, and drops what it held for another level, from before the clock went back, or
         /// long past its time.
         ///
@@ -110,13 +210,15 @@ namespace gameplay
         /// @note Called with mutex held.
         std::optional<Clock> Advance();
 
-        std::mutex mutex;                                    ///< Guards the lines, the delays and the clock's last reading.
-        DelayLine<Shot> shotLine{ ShotCapacity };            ///< Shots held for the weapon sounds, by sound.
-        DelayLine<Noise> noiseLine{ NoiseCapacity };         ///< Shots held for the brains, by brain.
+        std::mutex mutex;                                    ///< Guards the lines, the delays, the player and the clock's last reading.
+        Line<Shot> shotLine{ "shot", ShotCapacity };         ///< Shots held for the weapon sounds, by sound.
+        Line<Noise> noiseLine{ "noise", NoiseCapacity };     ///< Noises held for the brains, by brain.
+        Line<Impact> impactLine{ "impact", ImpactCapacity }; ///< Impacts held for the impact player.
+        Line<Blast> blastLine{ "blast", BlastCapacity };     ///< Blasts' parts held for the explosion player.
         std::unordered_map<std::uint32_t, float> burstDelay; ///< Each weapon sound's delay since it started firing, in seconds.
-        const black::World* world = nullptr;                 ///< The level last read.
-        float last = 0.f;                                    ///< Its time last read.
-        std::atomic_flag shotLineFull;                       ///< Set once the full shot line is logged.
-        std::atomic_flag noiseLineFull;                      ///< Set once the full noise line is logged.
+        /// The explosion player last seen starting a frame's explosion, which the blasts' parts are held for.
+        foundry::GPointer<black::ExplosionSound> explosionPlayer;
+        const black::World* world = nullptr; ///< The level last read.
+        float last = 0.f;                    ///< Its time last read.
     };
 }

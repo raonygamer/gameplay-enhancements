@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.3.0 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.4.0 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
@@ -12,7 +12,7 @@ set(package "${mods}/gameplay-enhancements")
 
 add_library(gameplay STATIC
     src/black/Campaign.cpp
-    src/black/Gunfire.cpp
+    src/black/Sound.cpp
     src/Completion.cpp
     src/ProgressFile.cpp
     src/ProjectileTable.cpp)
@@ -45,7 +45,7 @@ if(NOT MSVC)
     target_link_options(GameplayEnhancements PRIVATE "LINKER:--no-undefined" "LINKER:--exclude-libs,ALL")
 endif()
 foundry_add_mod(GameplayEnhancements ID gameplay-enhancements LIBRARY GameplayEnhancements UUID b6f892dd-423f-484b-a563-52e81e95be9a
-    NAME "Gameplay+" AUTHOR rydev DESCRIPTION "The INSANE difficulty, unlocked mission by mission by completing Hard, an operator profile that counts it, shots at their weapons' projectile speeds, and gunfire heard once its sound has travelled."
+    NAME "Gameplay+" AUTHOR rydev DESCRIPTION "The INSANE difficulty, unlocked mission by mission by completing Hard, an operator profile that counts it, shots at their weapons' projectile speeds, and gunfire, impacts and explosions heard once their sound has travelled."
     MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/mod.json.in" PACKAGE_DIR "${package}")
 add_custom_command(TARGET GameplayEnhancements POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E tar cf "${CMAKE_BINARY_DIR}/gameplay-enhancements@${PROJECT_VERSION}.bmod"

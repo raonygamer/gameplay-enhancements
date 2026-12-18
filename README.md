@@ -1,6 +1,6 @@
 # Gameplay+
 
-Gameplay+ adds the **INSANE** difficulty to BLACK's campaign and counts it on the **Operator Profile**, fires each weapon's shots at its own projectile speed, and lets gunfire be heard only once its sound has travelled.
+Gameplay+ adds the **INSANE** difficulty to BLACK's campaign and counts it on the **Operator Profile**, fires each weapon's shots at its own projectile speed, and lets gunfire, impacts and explosions be heard only once their sound has travelled.
 
 ## INSANE
 
@@ -32,9 +32,9 @@ A weapon's name is up to 12 of `A`–`Z`, `0`–`9`, `_`, `-` and `/`, in either
 
 ## Sound Travel
 
-The game plays an enemy's or a squad mate's gunshot, and lets every AI character hear any shot, the moment it is fired. Gameplay+ makes both wait for the sound: you hear a shot once its distance from the camera, over the speed of sound in air, 343 m/s, has passed in game time, and each AI character notices it once the sound has crossed the distance to that character. A rifle fired 340 m away is heard a second late, after a bullet faster than sound has already arrived. A shot whose sound would arrive within half a frame plays as before.
+The game plays a gunshot, a bullet's impact or an explosion, and lets every AI character hear a shot or an impact, the moment it happens. Gameplay+ makes each wait for its sound: you hear it once its distance from the camera, over the speed of sound in air, 343 m/s, has passed in game time, and each AI character notices it once the sound has crossed the distance to that character. A rifle fired 340 m away is heard a second late, after a bullet faster than sound has already arrived; the bullet's impact is heard once it has landed and its sound has come back. A sound that would arrive within half a frame plays as before.
 
-An automatic weapon keeps the delay its burst started with until it stops firing, so its bursts keep their rhythm. An AI character notices a shot that is still on its way only if the shooter is still alive and holding a weapon when the sound arrives. The player's own gunshots play at once, as the player is where they are fired; impacts and explosions keep the game's timing.
+An automatic weapon keeps the delay its burst started with until it stops firing, so its bursts keep their rhythm. An AI character hears a shot that is still on its way even if the shooter has since died or dropped the weapon. An explosion's blast, the part the game schedules to follow it and its bass wait for its sound; the debris the game scatters around the camera and the sounds of buildings and vehicles breaking apart keep the game's timing. The player's own gunshots play at once, as the player is where they are fired.
 
 ## Saves
 

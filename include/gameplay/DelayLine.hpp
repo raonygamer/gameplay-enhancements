@@ -9,8 +9,8 @@
 
 namespace gameplay
 {
-    /// Events held back until their time, each for the listener it reaches, and released to that listener in the
-    /// order they were held.
+    /// Events held back until their time, each for the listener it reaches, and released to that listener once due,
+    /// in the order they were held.
     ///
     /// It holds at most the capacity it was made with, and allocates nothing after it is made.
     ///
@@ -29,22 +29,20 @@ namespace gameplay
             held.reserve(capacity);
         }
 
-        /// Holds an event for a listener until a time, or until the listener's last held event if that is due
-        /// later, so that no event reaches a listener before one held for it earlier.
+        /// Holds an event for a listener until a time.
         ///
         /// @param listener Who the event is for.
         /// @param due When the event is due.
         /// @param event What to hold.
-        /// @return The time it holds the event until, or nothing if it is full, when it holds nothing.
-        std::optional<float> Hold(std::uint32_t listener, float due, const Event& event)
+        /// @return Whether it holds the event; a full line holds nothing.
+        bool Hold(std::uint32_t listener, float due, const Event& event)
         {
             if (held.size() >= limit)
             {
-                return std::nullopt;
+                return false;
             }
-            const float at = std::max(due, GetLastDue(listener).value_or(due));
-            held.push_back({ listener, at, event });
-            return at;
+            held.push_back({ listener, due, event });
+            return true;
         }
 
         /// @param listener Who the events are for.

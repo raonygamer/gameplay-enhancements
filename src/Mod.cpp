@@ -6,7 +6,7 @@
 #include <gameplay/ProjectileTable.hpp>
 #include <gameplay/SoundTravel.hpp>
 #include <gameplay/black/Campaign.hpp>
-#include <gameplay/black/Gunfire.hpp>
+#include <gameplay/black/Sound.hpp>
 
 #include <foundry/Logger.hpp>
 #include <foundry/Mod.hpp>
@@ -60,11 +60,11 @@ namespace gameplay
         }
 
         /// @param code Search over the loaded title image.
-        /// @return Whether the gunfire's sounds, the hearing, the brains' thoughts, the level's clock and the camera
-        ///         are where Gameplay+ expects them.
+        /// @return Whether the sounds that travel, the hearing, the brains' thoughts, the level's clock and the
+        ///         camera are where Gameplay+ expects them.
         bool IsSoundTravelSupported(const foundry::game::CodeSearch& code)
         {
-            if (!black::ResolveGunfire(code) || !black::AIBrain::Think || !black::World::Current || !black::Camera::Current)
+            if (!black::ResolveSound(code) || !black::AIBrain::Think || !black::World::Current || !black::Camera::Current)
             {
                 foundry::Logger::Error("sound travel: game symbols unresolved");
                 return false;
@@ -112,7 +112,7 @@ namespace gameplay
         private:
             std::optional<Insane> insane;               ///< INSANE, where its code matches.
             std::optional<ProjectileSpeed> projectiles; ///< Projectile speeds, where their code matches and the table reads.
-            std::optional<SoundTravel> sound;           ///< Gunfire heard once its sound travelled, where its code matches.
+            std::optional<SoundTravel> sound;           ///< Sounds heard once they travelled, where their code matches.
         };
 
         /// Exists between the loader's Start and Stop callbacks.
