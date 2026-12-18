@@ -9,6 +9,8 @@
 #include <foundry/black/Physics.hpp>
 #include <foundry/game/CodeSearch.hpp>
 
+#include <runner/dsound/DSoundLayout.hpp>
+
 #include <cstddef>
 #include <cstdint>
 
@@ -190,6 +192,34 @@ namespace black
     };
 
     static_assert(offsetof(Hearing, Brain) == 0);
+
+    /// One of the sound system's voices: a sound playing through a DirectSound buffer of its own, placed in the world
+    /// by the library or panned by the game.
+    ///
+    /// @note Its setup (0x8EC60) creates Buffer for the sound it starts (0x8F16D) and fills Placement whole: Size
+    ///       0x4C, which covers the Xbox's factors, all 1 (0x8EEAF to 0x8EF0D), and a Mode of HeadRelative for
+    ///       Flags' 0x8 and Normal otherwise (0x8EE5E). Its frame update (0x8F290) releases Buffer once the sound
+    ///       has ended (0x8F4D7). For a voice that follows something in the world, the update sets Placement's
+    ///       position and velocity each frame, x negated as DirectSound's frame has it (0x8DDA0, 0x8DE00), marks
+    ///       Flags' 0x10, and on seeing it either pans the voice itself from them, for Flags' 0x1000000 (0x8F6A7),
+    ///       or hands Placement to Buffer (0x8F7D4).
+    struct SoundVoice
+    {
+        Padding<0x28> Unknown0;                     ///< Unmapped bytes before Flags.
+        std::uint32_t Flags;                        ///< How it plays: placed, panned by the game, changed this frame.
+        Padding<0xBC - 0x2C> Unknown2C;             ///< Unmapped bytes before Buffer.
+        GPointer<void> Buffer;                      ///< The IDirectSoundBuffer it plays through; null once released.
+        runner::dsound::layout::Buffer3D Placement; ///< Its DS3DBUFFER, where its sound comes from.
+
+        /// @param flags Where a voice's Flags are, as the frame update keeps them in EBP (0x8F29F).
+        /// @return The voice.
+        static GPointer<SoundVoice> FromFlags(bjit::guest::Address flags) noexcept
+        {
+            return GPointer<SoundVoice>(flags - static_cast<bjit::guest::Address>(offsetof(SoundVoice, Flags)));
+        }
+    };
+
+    static_assert(offsetof(SoundVoice, Flags) == 0x28 && offsetof(SoundVoice, Buffer) == 0xBC && offsetof(SoundVoice, Placement) == 0xC0);
 
     /// Maps this file's symbols to the running release.
     ///

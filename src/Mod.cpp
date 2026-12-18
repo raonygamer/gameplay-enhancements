@@ -1,3 +1,4 @@
+#include <gameplay/AirAbsorption.hpp>
 #include <gameplay/InsaneMenu.hpp>
 #include <gameplay/InsaneProgress.hpp>
 #include <gameplay/InsaneRun.hpp>
@@ -101,18 +102,23 @@ namespace gameplay
                 {
                     sound.emplace(context.Hooks);
                 }
+                if (context.Runner.Mixer && foundry::game::Present(code, "air absorption", AirAbsorption::Sites))
+                {
+                    air.emplace(context.Hooks, *context.Runner.Mixer, Air{});
+                }
             }
 
             /// @return Whether any feature is installed.
             bool IsActive() const noexcept
             {
-                return insane.has_value() || projectiles.has_value() || sound.has_value();
+                return insane.has_value() || projectiles.has_value() || sound.has_value() || air.has_value();
             }
 
         private:
             std::optional<Insane> insane;               ///< INSANE, where its code matches.
             std::optional<ProjectileSpeed> projectiles; ///< Projectile speeds, where their code matches and the table reads.
             std::optional<SoundTravel> sound;           ///< Sounds heard once they travelled, where their code matches.
+            std::optional<AirAbsorption> air;           ///< The air's absorption of placed voices, where their code matches.
         };
 
         /// Exists between the loader's Start and Stop callbacks.

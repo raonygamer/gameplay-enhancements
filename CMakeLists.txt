@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.4.0 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.5.0 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
@@ -13,6 +13,7 @@ set(package "${mods}/gameplay-enhancements")
 add_library(gameplay STATIC
     src/black/Campaign.cpp
     src/black/Sound.cpp
+    src/Air.cpp
     src/Completion.cpp
     src/ProgressFile.cpp
     src/ProjectileTable.cpp)
@@ -32,7 +33,8 @@ add_library(GameplayEnhancements SHARED
     src/InsaneMenu.cpp
     src/RankStar.cpp
     src/ProjectileSpeed.cpp
-    src/SoundTravel.cpp)
+    src/SoundTravel.cpp
+    src/AirAbsorption.cpp)
 configure_file(assets/translations/menu.json "${package}/assets/translations/menu.json" COPYONLY)
 configure_file(assets/projectiles.json "${package}/assets/projectiles.json" COPYONLY)
 configure_file(LICENSE "${package}/LICENSE" COPYONLY)
@@ -45,7 +47,7 @@ if(NOT MSVC)
     target_link_options(GameplayEnhancements PRIVATE "LINKER:--no-undefined" "LINKER:--exclude-libs,ALL")
 endif()
 foundry_add_mod(GameplayEnhancements ID gameplay-enhancements LIBRARY GameplayEnhancements UUID b6f892dd-423f-484b-a563-52e81e95be9a
-    NAME "Gameplay+" AUTHOR rydev DESCRIPTION "The INSANE difficulty, unlocked mission by mission by completing Hard, an operator profile that counts it, shots at their weapons' projectile speeds, and gunfire, impacts and explosions heard once their sound has travelled."
+    NAME "Gameplay+" AUTHOR rydev DESCRIPTION "The INSANE difficulty, unlocked mission by mission by completing Hard, an operator profile that counts it, shots at their weapons' projectile speeds, and gunfire, impacts and explosions heard once their sound has travelled, duller the farther it came."
     MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/mod.json.in" PACKAGE_DIR "${package}")
 add_custom_command(TARGET GameplayEnhancements POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E tar cf "${CMAKE_BINARY_DIR}/gameplay-enhancements@${PROJECT_VERSION}.bmod"
@@ -67,4 +69,7 @@ if(GAMEPLAY_BUILD_TESTS)
     add_executable(GameplayDelayLineTests tests/DelayLineTest.cpp)
     target_link_libraries(GameplayDelayLineTests PRIVATE gameplay)
     add_test(NAME gameplay-delay-line COMMAND GameplayDelayLineTests)
+    add_executable(GameplayAirTests tests/AirTest.cpp)
+    target_link_libraries(GameplayAirTests PRIVATE gameplay)
+    add_test(NAME gameplay-air COMMAND GameplayAirTests)
 endif()

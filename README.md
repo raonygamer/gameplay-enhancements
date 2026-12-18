@@ -1,6 +1,6 @@
 # Gameplay+
 
-Gameplay+ adds the **INSANE** difficulty to BLACK's campaign and counts it on the **Operator Profile**, fires each weapon's shots at its own projectile speed, and lets gunfire, impacts and explosions be heard only once their sound has travelled.
+Gameplay+ adds the **INSANE** difficulty to BLACK's campaign and counts it on the **Operator Profile**, fires each weapon's shots at its own projectile speed, and lets gunfire, impacts and explosions be heard only once their sound has travelled, duller the farther it came.
 
 ## INSANE
 
@@ -36,6 +36,8 @@ The game plays a gunshot, a bullet's impact or an explosion, and lets every AI c
 
 An automatic weapon keeps the delay its burst started with until it stops firing, so its bursts keep their rhythm. An AI character hears a shot that is still on its way even if the shooter has since died or dropped the weapon. An explosion's blast, the part the game schedules to follow it and its bass wait for its sound; the debris the game scatters around the camera and the sounds of buildings and vehicles breaking apart keep the game's timing. The player's own gunshots play at once, as the player is where they are fired.
 
+Far sounds are also duller. Air absorbs a sound's high frequencies much more than its low ones, about as the square of the frequency, which the game's sounds do not model: they only grow quieter with distance. Gameplay+ filters each sound the game places in the world by the air between it and the camera, as ISO 9613-1 gives it for air at 20 °C and 50 % humidity: 44 dB a kilometre at 5 kHz, so a rifle 200 m away has lost 9 dB at 5 kHz, and one 400 m away 18 dB, while its low boom loses almost nothing. This needs bRunner's mixer from 30637c1 or later.
+
 ## Saves
 
 The game keeps a profile save, named Profile in English, holding its three profile slots in one signed file. Gameplay+ keeps INSANE progress in a second file of the same save, `GameplayEnhancements`, written and read by the game's own save routines just after its own file. That file is the same size as the game's and signed by the game in the same way. The game's own file is never changed.
@@ -52,7 +54,7 @@ Place bRunner with its submodules beside this checkout or set `BRUNNER_SOURCE_DI
 
 ```sh
 cmake --preset linux-release
-cmake --build --preset linux-release -j "$(( $(nproc) * 4 / 5 ))" --target GameplayEnhancements GameplayCompletionTests GameplayProgressFileTests GameplayProjectileTableTests GameplayDelayLineTests
+cmake --build --preset linux-release -j "$(( $(nproc) * 4 / 5 ))" --target GameplayEnhancements GameplayCompletionTests GameplayProgressFileTests GameplayProjectileTableTests GameplayDelayLineTests GameplayAirTests
 ctest --test-dir out/build/linux-release --output-on-failure
 ```
 
