@@ -2,6 +2,8 @@
 #include <gameplay/InsaneProgress.hpp>
 #include <gameplay/InsaneRun.hpp>
 #include <gameplay/ProgressSave.hpp>
+#include <gameplay/ProjectileSpeed.hpp>
+#include <gameplay/ProjectileTable.hpp>
 #include <gameplay/black/Campaign.hpp>
 
 #include <foundry/Logger.hpp>
@@ -12,19 +14,20 @@
 #include <foundry/game/CodeSite.hpp>
 
 #include <memory>
+#include <optional>
+#include <utility>
 
 namespace gameplay
 {
     namespace
     {
-        /// A mod lifetime owns INSANE's progress, its file, its run and its pages.
-        class Gameplay
+        /// INSANE: its progress, its file, its run and its pages.
+        struct Insane
         {
-        public:
-            /// Installs every hook and subscription; the caller verified their sites.
+            /// Installs INSANE's hooks and subscriptions; the caller verified their sites.
             ///
             /// @param context Borrowed bFoundry configuration and hooks.
-            explicit Gameplay(foundry::ModContext& context) :
+            explicit Insane(foundry::ModContext& context) :
                 progress(context.Hooks),
                 save(context.Hooks, progress),
                 run(context.Hooks, progress),
@@ -32,19 +35,15 @@ namespace gameplay
             {
             }
 
-        private:
             InsaneProgress progress; ///< Live and saved INSANE missions.
             ProgressSave save;       ///< The progress file beside the profile save's.
             InsaneRun run;           ///< Missions played on INSANE.
             InsaneMenu menu;         ///< INSANE on the front end's pages.
         };
 
-        /// Exists between the loader's Start and Stop callbacks.
-        std::unique_ptr<Gameplay> Active;
-
         /// @param code Search over the loaded title image.
-        /// @return Whether the game's symbols and every hooked instruction are where Gameplay+ expects them.
-        bool IsSupported(const foundry::game::CodeSearch& code)
+        /// @return Whether INSANE's game symbols and every instruction it hooks are where Gameplay+ expects them.
+        bool IsInsaneSupported(const foundry::game::CodeSearch& code)
         {
             if (!black::ResolveCampaign(code) || !black::Game::Current || !black::Mission::Levels || !black::ProfileManager::Current || !black::ProfileManager::Sign ||
                 !black::ProfileManager::Verify)
@@ -56,8 +55,49 @@ namespace gameplay
                    foundry::game::Present(code, "insane run", InsaneRun::Sites);
         }
 
+        /// A mod lifetime owns each feature whose game code is where Gameplay+ expects it, each on its own.
+        class Gameplay
+        {
+        public:
+            /// Installs each feature the game supports.
+            ///
+            /// @param context Borrowed bFoundry configuration and hooks.
+            /// @param code Search over the loaded title image.
+            Gameplay(foundry::ModContext& context, const foundry::game::CodeSearch& code)
+            {
+                if (IsInsaneSupported(code))
+                {
+                    insane.emplace(context);
+                }
+                if (foundry::game::Present(code, "projectile speeds", ProjectileSpeed::Sites))
+                {
+                    if (auto table = ProjectileTable::Read(context.Directory / ProjectileTable::Asset))
+                    {
+                        projectiles.emplace(context.Hooks, std::move(*table));
+                    }
+                    else
+                    {
+                        foundry::Logger::Error("ballistics: {} unusable: {}", ProjectileTable::Asset, table.error());
+                    }
+                }
+            }
+
+            /// @return Whether any feature is installed.
+            bool IsActive() const noexcept
+            {
+                return insane.has_value() || projectiles.has_value();
+            }
+
+        private:
+            std::optional<Insane> insane;               ///< INSANE, where its code matches.
+            std::optional<ProjectileSpeed> projectiles; ///< Projectile speeds, where their code matches and the table reads.
+        };
+
+        /// Exists between the loader's Start and Stop callbacks.
+        std::unique_ptr<Gameplay> Active;
+
         /// @param context Loader-owned services.
-        /// @return Whether the module started successfully.
+        /// @return Whether the module started with at least one feature.
         bool Start(foundry::ModContext& context)
         {
             if (context.Runner.Version != runner::Context::CurrentVersion || !context.Runner.Machine || Active)
@@ -67,11 +107,12 @@ namespace gameplay
             foundry::Mod::Initialize(context);
             try
             {
-                if (!IsSupported(foundry::game::CodeSearch(*context.Runner.Machine)))
+                auto gameplay = std::make_unique<Gameplay>(context, foundry::game::CodeSearch(*context.Runner.Machine));
+                if (!gameplay->IsActive())
                 {
                     return false;
                 }
-                Active = std::make_unique<Gameplay>(context);
+                Active = std::move(gameplay);
                 return true;
             }
             catch (const std::exception& error)

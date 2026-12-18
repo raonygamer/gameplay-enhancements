@@ -1,0 +1,19 @@
+{
+  "weapons": {
+    "BG1_PST": { "name": "DC3 Elite, fictional: between a Beretta 92FS and a Desert Eagle", "speed": 425 },
+    "BG1_GK1": { "name": "Glock 17", "speed": 375 },
+    "BG1_MGN": { "name": ".357 Magnum", "speed": 440 },
+    "BG1_SHG": { "name": "SPAS-12", "speed": 400 },
+    "BG1_RM1": { "name": "Remington 870", "speed": 400 },
+    "BG1_SMG": { "name": "Uzi", "speed": 400 },
+    "BG1_SM3": { "name": "MAC-10", "speed": 366 },
+    "BG1_MP1": { "name": "MP5", "speed": 400 },
+    "BG1_P90": { "name": "P90", "speed": 715 },
+    "BG1_ASR": { "name": "G36C", "speed": 722 },
+    "BG1_AK1": { "name": "AK-47", "speed": 715 },
+    "BG1_M16": { "name": "M16A2", "speed": 948 },
+    "BG1_BNS": { "name": "Silver M16A2", "speed": 948 },
+    "BG1_HVY": { "name": "M249", "speed": 915 },
+    "BG1_SNR": { "name": "Walther WA2000, .300 Winchester Magnum", "speed": 910 }
+  }
+}
