@@ -1,0 +1,24 @@
+{
+  "keys": {
+    "gameplay-enhancements/insane": "INSANE",
+    "gameplay-enhancements/insane_description": "All Primary, Secondary and Destruction objectives. No healthpacks. No rewards."
+  },
+  "translations": {
+    "fr": {
+      "gameplay-enhancements/insane": "DÉMENT",
+      "gameplay-enhancements/insane_description": "Tous les objectifs primaires, secondaires et destruction. Pas de médikits. Pas de récompenses."
+    },
+    "de": {
+      "gameplay-enhancements/insane": "WAHNSINNIG",
+      "gameplay-enhancements/insane_description": "Alle Primär-, Sekundär- und Zerstörungsziele. Keine Medikits. Keine Belohnungen."
+    },
+    "it": {
+      "gameplay-enhancements/insane": "FOLLE",
+      "gameplay-enhancements/insane_description": "Tutti gli obiettivi primari, secondari e Distruzione. Nessun kit medico. Nessuna ricompensa."
+    },
+    "es": {
+      "gameplay-enhancements/insane": "DEMENCIAL",
+      "gameplay-enhancements/insane_description": "Todos los objetivos principales, secundarios y de destrucción. Sin botiquines. Sin recompensa."
+    }
+  }
+}

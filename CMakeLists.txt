@@ -1,0 +1,58 @@
+cmake_minimum_required(VERSION 3.25)
+project(GameplayEnhancements VERSION 0.1.0 LANGUAGES C CXX)
+
+if(NOT TARGET bFoundry::SDK)
+    set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
+    set(RUNNER_MODS_DIR "${CMAKE_BINARY_DIR}/mods" CACHE PATH "Build packages here")
+    add_subdirectory("${BRUNNER_SOURCE_DIR}" bRunner EXCLUDE_FROM_ALL)
+    include("${BRUNNER_SOURCE_DIR}/packages/bFoundry/cmake/FoundryMod.cmake")
+endif()
+foundry_mods_dir(mods)
+set(package "${mods}/gameplay-enhancements")
+
+add_library(gameplay STATIC
+    src/black/Campaign.cpp
+    src/Completion.cpp
+    src/ProgressFile.cpp)
+target_link_libraries(gameplay PUBLIC bFoundry::SDK)
+target_compile_features(gameplay PUBLIC cxx_std_23)
+target_include_directories(gameplay PUBLIC include)
+set_target_properties(gameplay PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+if(NOT MSVC)
+    target_compile_options(gameplay PRIVATE -Wall -Wextra -Wpedantic -Werror=shadow)
+endif()
+
+add_library(GameplayEnhancements SHARED
+    src/Mod.cpp
+    src/InsaneProgress.cpp
+    src/ProgressSave.cpp
+    src/InsaneRun.cpp
+    src/InsaneMenu.cpp
+    src/RankStar.cpp)
+configure_file(assets/translations/menu.json "${package}/assets/translations/menu.json" COPYONLY)
+configure_file(LICENSE "${package}/LICENSE" COPYONLY)
+set_property(TARGET GameplayEnhancements APPEND PROPERTY LINK_DEPENDS "${package}/mod.json" "${package}/assets/translations/menu.json" "${package}/LICENSE")
+target_link_libraries(GameplayEnhancements PRIVATE gameplay)
+set_target_properties(GameplayEnhancements PROPERTIES SKIP_BUILD_RPATH ON CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+if(NOT MSVC)
+    target_compile_options(GameplayEnhancements PRIVATE -Wall -Wextra -Wpedantic -Werror=shadow -Wno-missing-field-initializers)
+    target_link_options(GameplayEnhancements PRIVATE "LINKER:--no-undefined" "LINKER:--exclude-libs,ALL")
+endif()
+foundry_add_mod(GameplayEnhancements ID gameplay-enhancements LIBRARY GameplayEnhancements UUID b6f892dd-423f-484b-a563-52e81e95be9a
+    NAME "Gameplay+" AUTHOR rydev DESCRIPTION "The INSANE difficulty, unlocked mission by mission by completing Hard, and an operator profile that counts it."
+    MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/mod.json.in" PACKAGE_DIR "${package}")
+add_custom_command(TARGET GameplayEnhancements POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E tar cf "${CMAKE_BINARY_DIR}/gameplay-enhancements@${PROJECT_VERSION}.bmod"
+        --format=zip mod.json "$<TARGET_FILE_NAME:GameplayEnhancements>" LICENSE assets
+    WORKING_DIRECTORY "${package}" VERBATIM)
+
+option(GAMEPLAY_BUILD_TESTS "Build Gameplay+ tests" ${PROJECT_IS_TOP_LEVEL})
+if(GAMEPLAY_BUILD_TESTS)
+    enable_testing()
+    add_executable(GameplayCompletionTests tests/CompletionTest.cpp)
+    target_link_libraries(GameplayCompletionTests PRIVATE gameplay)
+    add_test(NAME gameplay-completion COMMAND GameplayCompletionTests)
+    add_executable(GameplayProgressFileTests tests/ProgressFileTest.cpp)
+    target_link_libraries(GameplayProgressFileTests PRIVATE gameplay)
+    add_test(NAME gameplay-progress-file COMMAND GameplayProgressFileTests)
+endif()
