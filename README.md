@@ -22,7 +22,7 @@ A save without this file loads with INSANE unplayed, and the next save writes it
 
 ## Install
 
-Import `gameplay-enhancements@<version>.bmod` through **Mods → Import** and restart. Gameplay+ needs bFoundry 1.1.292 or later in the 1.x series, with mod API 61.
+Import `gameplay-enhancements@<version>.bmod` through **Mods → Import** and restart. Gameplay+ needs bFoundry 1.1.293 or later in the 1.x series, with mod API 62.
 
 ## Build
 
