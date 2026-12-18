@@ -58,7 +58,7 @@ int main(int count, char** arguments)
     else
     {
         Check(shipped->GetCount() == 15, "the shipped table lists fifteen weapons");
-        Check(SpeedOf(*shipped, "BG1_PST") == 425.f && SpeedOf(*shipped, "BG1_SNR") == 910.f, "the shipped speeds are in metres per second");
+        Check(SpeedOf(*shipped, "BG1_PST") == 425.f && SpeedOf(*shipped, "BG1_SNR") == 940.f, "the shipped speeds are in metres per second");
         Check(SpeedOf(*shipped, "BG1_RPG") < 0.f, "an unlisted weapon has no entry");
     }
 

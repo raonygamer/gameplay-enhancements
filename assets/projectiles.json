@@ -14,6 +14,6 @@
     "BG1_M16": { "name": "M16A2", "speed": 948 },
     "BG1_BNS": { "name": "Silver M16A2", "speed": 948 },
     "BG1_HVY": { "name": "M249", "speed": 915 },
-    "BG1_SNR": { "name": "Walther WA2000, .300 Winchester Magnum", "speed": 910 }
+    "BG1_SNR": { "name": "Walther WA2000, .300 Winchester Magnum", "speed": 940 }
   }
 }

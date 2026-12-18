@@ -23,7 +23,7 @@ The file maps each weapon's name in the game to its speed in metres per second, 
 ```json
 {
   "weapons": {
-    "BG1_SNR": { "name": "Walther WA2000, .300 Winchester Magnum", "speed": 910 }
+    "BG1_SNR": { "name": "Walther WA2000, .300 Winchester Magnum", "speed": 940 }
   }
 }
 ```
