@@ -5,11 +5,23 @@
 
 #include <bjit/hook/Manager.hpp>
 
+#include <tuple>
+
 namespace gameplay
 {
     namespace
     {
         using bjit::guest::Register;
+
+        /// Sites, by what each is.
+        enum Site : std::size_t
+        {
+            LiveReset,      ///< The live profile's reset, EAX the profile.
+            SlotLoad,       ///< A slot's load into the live profile, after its second copy.
+            AutosaveCopy,   ///< The autosave's copy into CurrentSlot, EBP the manager.
+            NewProfileCopy, ///< A new profile's copy into SelectedSlot, EBP the manager.
+            Count,
+        };
 
         /// @param slot A slot index from the profile manager.
         /// @return Whether it names one of the save's slots.
@@ -29,28 +41,30 @@ namespace gameplay
         { { 0x00204674 }, "BB 0E 00 00 00 8B FD E8 ? ? ? ? 5E 5B 5F" },
     } };
 
+    static_assert(Site::Count == std::tuple_size_v<decltype(InsaneProgress::Sites)>);
+
     InsaneProgress::InsaneProgress(foundry::HookGroup& hooks)
     {
         slots.fill(UnplayedMissions());
-        hooks.HookInstruction(Sites[0].Address, [this](bjit::hook::InstructionContext& cpu)
+        hooks.HookInstruction(Sites[Site::LiveReset].Address, [this](bjit::hook::InstructionContext& cpu)
         {
             if (cpu.GetRegister(Register::EAX) == black::CampaignProgress::Live.GetAddress())
             {
                 Reset();
             }
         });
-        hooks.HookInstruction(Sites[1].Address, [this](bjit::hook::InstructionContext&)
+        hooks.HookInstruction(Sites[Site::SlotLoad].Address, [this](bjit::hook::InstructionContext&)
         {
             if (const black::ProfileManager* manager = black::ProfileManager::Get())
             {
                 Apply(manager->SelectedSlot);
             }
         });
-        hooks.HookInstruction(Sites[2].Address, [this](bjit::hook::InstructionContext& cpu)
+        hooks.HookInstruction(Sites[Site::AutosaveCopy].Address, [this](bjit::hook::InstructionContext& cpu)
         {
             Keep(foundry::GPointer<const black::ProfileManager>(cpu.GetRegister(Register::EBP))->CurrentSlot);
         });
-        hooks.HookInstruction(Sites[3].Address, [this](bjit::hook::InstructionContext& cpu)
+        hooks.HookInstruction(Sites[Site::NewProfileCopy].Address, [this](bjit::hook::InstructionContext& cpu)
         {
             Keep(foundry::GPointer<const black::ProfileManager>(cpu.GetRegister(Register::EBP))->SelectedSlot);
         });
