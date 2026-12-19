@@ -1,4 +1,5 @@
 #include <gameplay/AirAbsorption.hpp>
+#include <gameplay/InsaneCombat.hpp>
 #include <gameplay/InsaneMenu.hpp>
 #include <gameplay/InsaneProgress.hpp>
 #include <gameplay/InsaneRun.hpp>
@@ -14,6 +15,8 @@
 #include <foundry/Runtime.hpp>
 #include <foundry/black/AI.hpp>
 #include <foundry/black/Camera.hpp>
+#include <foundry/black/Character.hpp>
+#include <foundry/black/Display.hpp>
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/Profile.hpp>
@@ -34,7 +37,7 @@ namespace gameplay
         /// Where the mod's translations are in its folder.
         constexpr std::string_view Translations = "assets/translations/menu.json";
 
-        /// INSANE: its progress, its file, its run and its pages.
+        /// INSANE: its progress, its file, its run, its pages and its fighting.
         struct Insane
         {
             /// Installs INSANE's hooks and subscriptions; the caller verified their sites.
@@ -52,6 +55,8 @@ namespace gameplay
             ProgressSave save;       ///< The progress file beside the profile save's.
             InsaneRun run;           ///< Missions played on INSANE.
             InsaneMenu menu;         ///< INSANE on the front end's pages.
+            /// How INSANE fights, where its code matches; without it, INSANE fights as Black Ops.
+            std::optional<InsaneCombat> combat;
         };
 
         /// @param code Search over the loaded title image.
@@ -66,6 +71,19 @@ namespace gameplay
             }
             return foundry::game::Present(code, "insane progress", InsaneProgress::Sites) && foundry::game::Present(code, "insane file", ProgressSave::Sites) &&
                    foundry::game::Present(code, "insane run", InsaneRun::Sites);
+        }
+
+        /// @param code Search over the loaded title image.
+        /// @return Whether the weapons, the health packs, the camera and every instruction INSANE's fighting hooks
+        ///         are where Gameplay+ expects them.
+        bool IsInsaneCombatSupported(const foundry::game::CodeSearch& code)
+        {
+            if (!black::WeaponDatabase::Current || !black::Character::UseHealthPack || !black::Display::Current || !black::Camera::Current)
+            {
+                foundry::Logger::Error("insane combat: game symbols unresolved");
+                return false;
+            }
+            return foundry::game::Present(code, "insane combat", InsaneCombat::Sites);
         }
 
         /// @return Whether the sounds that travel, the hearing, the brains' thoughts, the level's clock and the
@@ -123,6 +141,10 @@ namespace gameplay
                 if (IsInsaneSupported(code))
                 {
                     insane.emplace(context);
+                    if (IsInsaneCombatSupported(code))
+                    {
+                        insane->combat.emplace(context.Hooks, insane->run);
+                    }
                 }
                 if (table && foundry::game::Present(code, "projectile speeds", ProjectileSpeed::Sites))
                 {

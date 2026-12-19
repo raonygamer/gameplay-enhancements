@@ -1,0 +1,55 @@
+#pragma once
+
+#include <gameplay/InsaneRun.hpp>
+
+#include <foundry/HookGroup.hpp>
+#include <foundry/game/CodeSite.hpp>
+
+#include <array>
+#include <cstdint>
+
+namespace gameplay
+{
+    /// How INSANE fights: harder than Black Ops, whose missions it plays.
+    ///
+    /// While an INSANE run is played, enemies' bullets do half again their damage, and enemies come with two thirds
+    /// of their health. The player carries one health pack at most, and a pack heals a quarter of what it would. The
+    /// player's and the enemies' shots spread half as wide. A sniper's opening shot strikes the ground in the
+    /// player's view, clear of the player. A WA2000's bullet from far and from above (SniperShot) kills the player
+    /// whatever its damage, even from a blank burst; other hits hurt by their damage.
+    ///
+    /// @note Runs on the title's threads.
+    class InsaneCombat
+    {
+    public:
+        /// What enemies' bullets' damage is multiplied by.
+        static constexpr float EnemyDamage = 1.5f;
+        /// What enemies' health is multiplied by as they enter the level.
+        static constexpr float EnemyHealth = 0.67f;
+        /// The most health packs the player carries.
+        static constexpr std::uint8_t HealthPackLimit = 1;
+        /// The share of a pack's healing the player gets.
+        static constexpr float HealthPackShare = 0.25f;
+        /// What the player's and the enemies' shots' spread is multiplied by.
+        static constexpr float SpreadShare = 0.5f;
+        /// How far above a sniper's feet its shot leaves the rifle, in metres.
+        static constexpr float MuzzleHeight = 1.5f;
+
+        /// The instructions it hooks, and those it goes on at, in the order Sites lists them.
+        static const std::array<foundry::game::CodeSite, 8> Sites;
+
+        /// Changes the fighting through its hooks while a run is played.
+        ///
+        /// @param hooks The mod's hooks, which outlive this.
+        /// @param insane The runs it changes the fighting of, which outlive this.
+        InsaneCombat(foundry::HookGroup& hooks, const InsaneRun& insane);
+
+        /// Keeps one owner of the hooks.
+        InsaneCombat(const InsaneCombat&) = delete;
+        /// Keeps one owner of the hooks.
+        InsaneCombat& operator=(const InsaneCombat&) = delete;
+
+    private:
+        const InsaneRun& run; ///< Whether a run is played.
+    };
+}

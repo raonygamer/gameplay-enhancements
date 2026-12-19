@@ -7,6 +7,7 @@
 #include <foundry/game/CodeSite.hpp>
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <optional>
 
@@ -46,6 +47,7 @@ namespace gameplay
         bool Choose(std::size_t mission);
 
         /// @return Whether an INSANE run is being played, recorded or reported.
+        /// @note Safe on any of the title's threads.
         bool IsActive() const noexcept;
 
         /// @return Whether the last mission started was started on INSANE.
@@ -55,6 +57,11 @@ namespace gameplay
         }
 
     private:
+        /// Starts a run of the mission, or ends the run without one.
+        ///
+        /// @param mission Position in Mission::Levels of the mission the run plays, or none.
+        void SetActive(std::optional<std::size_t> mission) noexcept;
+
         /// @param entry A title address.
         /// @return Whether it is the live profile's Black Ops entry for the run's mission.
         bool IsRunEntry(bjit::guest::Address entry) const noexcept;
@@ -65,6 +72,7 @@ namespace gameplay
         InsaneProgress& progress;                       ///< Where the run's results go.
         std::optional<std::size_t> chosen;              ///< Mission the INSANE choice asked to start, until StartLevel.
         std::optional<std::size_t> active;              ///< Mission the run plays.
+        std::atomic<bool> playing = false;              ///< Whether active holds a mission, for the other threads.
         bool lastInsane = false;                        ///< Whether StartLevel last started an INSANE run.
         foundry::events::EventBus::Subscription opened; ///< Ends the run as the front end leaves the mission.
     };

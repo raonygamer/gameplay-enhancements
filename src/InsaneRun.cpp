@@ -74,7 +74,7 @@ namespace gameplay
             if (!chosen)
             {
                 // A game difficulty's choice: its own run.
-                active.reset();
+                SetActive(std::nullopt);
                 lastInsane = false;
                 return;
             }
@@ -84,14 +84,14 @@ namespace gameplay
             const black::CampaignProgress* const live = black::CampaignProgress::Get();
             if (IsBlackOps() && mission == asked && live && IsInsaneOpen(*live, mission) && progress.GetLive())
             {
-                active = mission;
+                SetActive(mission);
                 lastInsane = true;
                 foundry::Logger::Info("insane: start mission={}", mission);
                 cpu.ContinueAt(Sites[StartGo].Address);
             }
             else
             {
-                active.reset();
+                SetActive(std::nullopt);
                 foundry::Logger::Warn("insane: start refused mission={} asked={}", mission, asked);
                 cpu.ContinueAt(Sites[StartRefuse].Address);
             }
@@ -135,7 +135,7 @@ namespace gameplay
             if (active && EndsRun(page.Movie))
             {
                 foundry::Logger::Info("insane: end mission={}", *active);
-                active.reset();
+                SetActive(std::nullopt);
             }
         });
     }
@@ -153,13 +153,19 @@ namespace gameplay
 
     bool InsaneRun::IsActive() const noexcept
     {
-        return active && IsBlackOps();
+        return playing.load(std::memory_order_relaxed) && IsBlackOps();
+    }
+
+    void InsaneRun::SetActive(std::optional<std::size_t> mission) noexcept
+    {
+        active = mission;
+        playing.store(mission.has_value(), std::memory_order_relaxed);
     }
 
     bool InsaneRun::IsRunEntry(bjit::guest::Address entry) const noexcept
     {
         const black::CampaignProgress* const live = black::CampaignProgress::Get();
-        return IsActive() && live && entry == bjit::guest::ToAddress(&live->Missions[static_cast<std::size_t>(black::Difficulty::BlackOps)][*active]);
+        return active && IsBlackOps() && live && entry == bjit::guest::ToAddress(&live->Missions[static_cast<std::size_t>(black::Difficulty::BlackOps)][*active]);
     }
 
     bjit::guest::Address InsaneRun::GetInsaneEntry()
