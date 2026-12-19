@@ -1,7 +1,7 @@
 {
   "keys": {
     "gameplay-enhancements/insane": "INSANE",
-    "gameplay-enhancements/insane_description": "All Primary, Secondary and Destruction objectives. No healthpacks. No rewards.",
+    "gameplay-enhancements/insane_description": "All Primary, Secondary and Destruction objectives. No rewards.\n\nYou can carry three weapons but only one healthpack, and it heals 75% less. All weapons are twice as accurate. Enemies hit 50% harder but have a third less health. Distant snipers above you kill in one shot, but their first shot always misses.",
     "gameplay-enhancements/supersonic": "SUPERSONIC",
     "gameplay-enhancements/supersonic_crack": "BULLET CRACK",
     "gameplay-enhancements/crack_volume": "CRACK VOLUME",
@@ -10,7 +10,7 @@
   "translations": {
     "fr": {
       "gameplay-enhancements/insane": "DÉMENT",
-      "gameplay-enhancements/insane_description": "Tous les objectifs primaires, secondaires et destruction. Pas de médikits. Pas de récompenses.",
+      "gameplay-enhancements/insane_description": "Tous les objectifs primaires, secondaires et destruction. Pas de récompenses.\n\nVous pouvez porter trois armes mais un seul médikit, qui soigne 75% de moins. Toutes les armes sont deux fois plus précises. Les ennemis infligent 50% de dégâts en plus mais ont un tiers de santé en moins. Les snipers éloignés et en hauteur tuent d'un seul tir, mais leur premier tir rate toujours.",
       "gameplay-enhancements/supersonic": "SUPERSONIQUE",
       "gameplay-enhancements/supersonic_crack": "CLAQUEMENT DES BALLES",
       "gameplay-enhancements/crack_volume": "VOLUME DU CLAQUEMENT",
@@ -18,7 +18,7 @@
     },
     "de": {
       "gameplay-enhancements/insane": "WAHNSINNIG",
-      "gameplay-enhancements/insane_description": "Alle Primär-, Sekundär- und Zerstörungsziele. Keine Medikits. Keine Belohnungen.",
+      "gameplay-enhancements/insane_description": "Alle Primär-, Sekundär- und Zerstörungsziele. Keine Belohnungen.\n\nDu kannst drei Waffen, aber nur ein Medikit tragen, und es heilt 75% weniger. Alle Waffen sind doppelt so präzise. Gegner richten 50% mehr Schaden an, haben aber ein Drittel weniger Gesundheit. Weit entfernte Scharfschützen über dir töten mit einem Schuss, doch ihr erster Schuss geht immer daneben.",
       "gameplay-enhancements/supersonic": "ÜBERSCHALL",
       "gameplay-enhancements/supersonic_crack": "GESCHOSSKNALL",
       "gameplay-enhancements/crack_volume": "KNALL-LAUTSTÄRKE",
@@ -26,7 +26,7 @@
     },
     "it": {
       "gameplay-enhancements/insane": "FOLLE",
-      "gameplay-enhancements/insane_description": "Tutti gli obiettivi primari, secondari e Distruzione. Nessun kit medico. Nessuna ricompensa.",
+      "gameplay-enhancements/insane_description": "Tutti gli obiettivi primari, secondari e Distruzione. Nessuna ricompensa.\n\nPuoi trasportare tre armi ma un solo kit medico, che cura il 75% in meno. Tutte le armi sono due volte più precise. I nemici infliggono il 50% di danni in più, ma hanno un terzo di salute in meno. I cecchini lontani e in posizione elevata uccidono con un solo colpo, ma il loro primo colpo manca sempre il bersaglio.",
       "gameplay-enhancements/supersonic": "SUPERSONICO",
       "gameplay-enhancements/supersonic_crack": "SCHIOCCO DEI PROIETTILI",
       "gameplay-enhancements/crack_volume": "VOLUME DELLO SCHIOCCO",
@@ -34,7 +34,7 @@
     },
     "es": {
       "gameplay-enhancements/insane": "DEMENCIAL",
-      "gameplay-enhancements/insane_description": "Todos los objetivos principales, secundarios y de destrucción. Sin botiquines. Sin recompensa.",
+      "gameplay-enhancements/insane_description": "Todos los objetivos principales, secundarios y de destrucción. Sin recompensa.\n\nPuedes llevar tres armas pero solo un botiquín, que cura un 75% menos. Todas las armas son el doble de precisas. Los enemigos hacen un 50% más de daño, pero tienen un tercio menos de salud. Los francotiradores lejanos y en posiciones elevadas matan de un solo disparo, pero su primer disparo siempre falla.",
       "gameplay-enhancements/supersonic": "SUPERSÓNICO",
       "gameplay-enhancements/supersonic_crack": "CHASQUIDO DE BALAS",
       "gameplay-enhancements/crack_volume": "VOLUMEN DEL CHASQUIDO",

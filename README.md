@@ -15,6 +15,8 @@ INSANE plays the Black Ops mission with the same objectives, targets and enemies
 - A sniper's opening shot, its first, or its first after 10 s without firing, misses you so that you see it land: it is aimed at the ground 5 to 20 m ahead of you, inside your view where a mark there keeps the shot clear of you by as far as it may stray. Whatever lies on its way, a wall or a slope, stops it sooner.
 - A WA2000 bullet fired from at least 50 m away and from above, its shooter's feet at least 1° up from yours, kills you outright, even from a burst the game fires to do no damage. Nothing else does more than its damage.
 
+The difficulty page sums these up in INSANE's description.
+
 It keeps its own results beside Black Ops'. The game's Black Ops progress, unlocks and rewards stay as they are, and INSANE unlocks and rewards nothing. The mission information, results and briefing name the difficulty INSANE. Career totals such as play time and headshots count INSANE missions, as they count every other mission.
 
 ## Operator Profile
