@@ -1,5 +1,7 @@
 #include <gameplay/SoundTravel.hpp>
 
+#include <gameplay/LeadIn.hpp>
+
 #include <foundry/GAllocator.hpp>
 #include <foundry/Logger.hpp>
 #include <foundry/black/Camera.hpp>
@@ -237,7 +239,7 @@ namespace gameplay
             {
                 continue;
             }
-            const float delay = Distance(sound.Request.Position, camera->Position) / SpeedOfSound;
+            const float delay = Distance(sound.Request.Position, camera->Position) / SpeedOfSound - GetLeadIn(sounds, sound);
             if (delay < clock->Step / 2)
             {
                 continue;
@@ -248,6 +250,31 @@ namespace gameplay
             }
             sound.Silent = 1;
         }
+    }
+
+    float SoundTravel::GetLeadIn(const black::ImpactSound& player, const black::ImpactEntry& sound)
+    {
+        const foundry::GPointer<const black::ImpactCue> cue = player.GetCue(sound);
+        if (!cue || !player.Dictionary)
+        {
+            return 0.f;
+        }
+        const auto [measured, isNew] = leadIn.try_emplace(cue->Key, 0.f);
+        if (!isNew)
+        {
+            return measured->second;
+        }
+        std::optional<float> shortest;
+        for (const black::SoundSample& variant : player.Dictionary->Find(cue->Key))
+        {
+            if (variant.Data)
+            {
+                const float seconds = LeadIn::Measure(variant.Data->GetSamples(), variant.Data->Format.Rate);
+                shortest = std::min(shortest.value_or(seconds), seconds);
+            }
+        }
+        measured->second = shortest.value_or(0.f);
+        return measured->second;
     }
 
     bool SoundTravel::Hold(const Blast& blast)
@@ -422,6 +449,7 @@ namespace gameplay
             impactLine.Held.Clear();
             blastLine.Held.Clear();
             burstDelay.clear();
+            leadIn.clear();
         }
         world = level;
         if (!level)

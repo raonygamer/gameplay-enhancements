@@ -28,9 +28,10 @@ namespace gameplay
     /// the frame's, a noise before its brain's next thought. An impact waits once the impact player chose it to play
     /// among its frame's, so that the game keeps choosing, among the sounds made together, which play: it is taken
     /// out of the frame it was queued in, and queued again, not contesting, before the impact player finds the
-    /// samples of a later frame's. The parts of an explosion the game schedules for later wait as long again. A
-    /// weapon keeps the delay it started firing with while it fires, so that its shots keep their spacing and a
-    /// looping weapon's loop holds. A delay under half a step of the level's time is not held.
+    /// rules of a later frame's. Its recording's LeadIn counts towards its wait, so that what is heard of it, rather
+    /// than the silence before, comes when its sound does. The parts of an explosion the game schedules for later
+    /// wait as long again. A weapon keeps the delay it started firing with while it fires, so that its shots keep
+    /// their spacing and a looping weapon's loop holds. A delay under half a step of the level's time is not held.
     ///
     /// @note Runs on the title's threads. A shot is replayed only to the weapon sound that fired it, still claimed
     ///       for the same sound, and a noise heard only by the same character's brain. What a level held goes when
@@ -161,10 +162,19 @@ namespace gameplay
         bool Hold(foundry::GPointer<black::Hearing> hearing, std::uint32_t noise, const black::Vector4& position, float loudness, foundry::GPointer<black::Character> maker);
         /// Holds the sounds the impact player is about to play, and silences them for the frame.
         ///
-        /// @param player The impact player, its frame's sounds chosen and their samples found.
+        /// @param player The impact player, its frame's sounds chosen and their rules found.
         /// @param count How many of its queue's first sounds may be held: those queued in the frame, before the
         ///        held sounds queued again.
         void Hold(foundry::GPointer<black::ImpactSound> player, std::uint32_t count);
+        /// Finds the lead-in of the recording an impact plays, measuring it the first time the level plays it.
+        ///
+        /// @param player The impact player.
+        /// @param sound One of its queued sounds, its rule found.
+        /// @return The LeadIn of the shortest of the sound's variants, in seconds at the recording's own pitch, or
+        ///         zero for an impact that finds no samples.
+        /// @note Called with mutex held. The game picks the variant at random once it plays the impact (0xBB22F), so
+        ///       a longer one is heard later by the difference.
+        float GetLeadIn(const black::ImpactSound& player, const black::ImpactEntry& sound);
         /// Holds a blast's part for the explosion player.
         ///
         /// @param blast The part.
@@ -211,7 +221,7 @@ namespace gameplay
         void Deliver(foundry::GPointer<black::AIBrain> brain);
         /// Queues the impacts held for the impact player that are due, not contesting.
         ///
-        /// @param player The impact player about to find its frame's samples, its frame's sounds chosen.
+        /// @param player The impact player about to find its frame's rules, its frame's sounds chosen.
         /// @return Where the impacts queued start in its queue.
         std::uint32_t Deliver(foundry::GPointer<black::ImpactSound> player);
         /// Passes the blasts' parts that are due on to the explosion player.
@@ -231,6 +241,7 @@ namespace gameplay
         Line<Impact> impactLine = { "impact", ImpactCapacity }; ///< Impacts held for the impact player.
         Line<Blast> blastLine = { "blast", BlastCapacity };     ///< Blasts' parts held for the explosion player.
         std::unordered_map<std::uint32_t, float> burstDelay;    ///< Each weapon sound's delay since it started firing, in seconds.
+        std::unordered_map<std::uint64_t, float> leadIn;        ///< The level's impacts' lead-ins measured so far, in seconds, by their cue's key.
         std::atomic_flag queueFull;                             ///< Set once the impact player's queue is logged full.
         /// The explosion player last seen starting a frame's explosion, which the blasts' parts are held for.
         foundry::GPointer<black::ExplosionSound> explosionPlayer;

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.8.2 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.8.3 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
@@ -14,6 +14,7 @@ add_library(gameplay STATIC
     src/Air.cpp
     src/Completion.cpp
     src/CrackSound.cpp
+    src/LeadIn.cpp
     src/MachCone.cpp
     src/NWave.cpp
     src/ProgressFile.cpp
@@ -75,6 +76,9 @@ if(GAMEPLAY_BUILD_TESTS)
     add_executable(GameplayDelayLineTests tests/DelayLineTest.cpp)
     target_link_libraries(GameplayDelayLineTests PRIVATE gameplay)
     add_test(NAME gameplay-delay-line COMMAND GameplayDelayLineTests)
+    add_executable(GameplayLeadInTests tests/LeadInTest.cpp)
+    target_link_libraries(GameplayLeadInTests PRIVATE gameplay)
+    add_test(NAME gameplay-lead-in COMMAND GameplayLeadInTests)
     add_executable(GameplayAirTests tests/AirTest.cpp)
     target_link_libraries(GameplayAirTests PRIVATE gameplay)
     add_test(NAME gameplay-air COMMAND GameplayAirTests)
