@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstddef>
-#include <cstdint>
 #include <span>
 
 namespace gameplay
@@ -35,14 +34,14 @@ namespace gameplay
         ///         is not positive.
         static NWave Find(float mach, float miss, float diameter, float length, float pressure, float soundSpeed) noexcept;
 
-        /// Renders the wave band-limited to under the samples' Nyquist frequency, as 16-bit samples.
+        /// Adds the wave to samples, band-limited to under their Nyquist frequency.
         ///
-        /// @param samples Where to write: the front shock lands Spread samples in, the rear one Duration later, and
-        ///        what follows the wave is silence.
+        /// @param samples Where to add it.
         /// @param rate The samples a second.
-        /// @param amplitude The front shock's height as a fraction of full scale, from 0 to 1.
-        /// @return How many samples the wave takes, through Spread past the rear shock, at most the span's size.
-        ///         A wave longer than the span is cut off at its end.
-        std::size_t Render(std::span<std::int16_t> samples, float rate, float amplitude) const noexcept;
+        /// @param start The sample the front shock falls on, with its fraction: the shocks' transitions reach from
+        ///        Spread samples before it to Spread past the rear shock, Duration later.
+        /// @param height The front shock's height, in the samples' units.
+        /// @note What falls outside the span is left out. A wave of zero peak or duration adds nothing.
+        void Add(std::span<float> samples, float rate, double start, float height) const noexcept;
     };
 }

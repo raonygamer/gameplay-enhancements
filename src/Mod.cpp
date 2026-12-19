@@ -86,7 +86,7 @@ namespace gameplay
         ///         camera are where Gameplay+ expects them.
         bool IsSupersonicCrackSupported(const foundry::game::CodeSearch& code)
         {
-            if (!black::Shot::Fire || !black::PassBySound::BulletBy || !black::PassBySound::FrontGain || !black::PassBySound::LFEGain || !black::PassBySound::SurroundGain || !black::PassBySound::OverridePan ||
+            if (!black::FireMode::Fire || !black::PassBySound::BulletBy || !black::PassBySound::FrontGain || !black::PassBySound::LFEGain || !black::PassBySound::SurroundGain || !black::PassBySound::OverridePan ||
                 !black::SoundChannelPool::Acquire || !black::SoundChannelPool::Update || !black::SoundChannel::Play || !black::SoundChannel::SetSpeakerGains || !black::PlayRequest::Defaults || !black::SoundSample::Table ||
                 !black::WaveFormat::PCM || !black::Wave::Create || !black::Wave::Destroy || !black::WavePlacement::Preset || !black::WavePlacement::Location || !black::WavePlacement::Size || !black::SoundArena::Allocate ||
                 !black::SoundOutput::Configure || !black::SoundSystem::Current || !black::World::Current || !black::Camera::Current)

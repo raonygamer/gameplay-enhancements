@@ -19,8 +19,6 @@ namespace gameplay
         constexpr std::size_t Steps = 64;
         /// Entries of each transition table: Spread samples on either side of the shock, and the shock's own.
         constexpr std::size_t Entries = 2 * NWave::Spread * Steps + 1;
-        /// The largest 16-bit sample.
-        constexpr double FullScale = 32767.0;
 
         /// A shock's band-limited transitions, tabulated from Spread samples before it to Spread after.
         ///
@@ -128,25 +126,25 @@ namespace gameplay
         return wave;
     }
 
-    std::size_t NWave::Render(std::span<std::int16_t> samples, float rate, float amplitude) const noexcept
+    void NWave::Add(std::span<float> samples, float rate, double start, float height) const noexcept
     {
         const double between = static_cast<double>(Duration) * rate;
-        std::size_t count = 0;
-        if (Peak > 0.f && between > 0.0 && amplitude > 0.f)
+        if (!(Peak > 0.f) || !(between > 0.0) || !std::isfinite(start))
         {
-            const Transition& transition = GetTransition();
-            const double scale = std::min(amplitude, 1.f) * FullScale;
-            count = std::min(static_cast<std::size_t>(std::ceil(between)) + 2 * Spread + 1, samples.size());
-            for (std::size_t sample = 0; sample < count; ++sample)
-            {
-                // A step up at the front shock, a ramp down to the rear one, and a step back up there.
-                const double x = static_cast<double>(sample) - static_cast<double>(Spread);
-                const double fall = (transition.GetRamp(x) - transition.GetRamp(x - between)) * 2.0 / between;
-                const double value = transition.GetStep(x) - fall + transition.GetStep(x - between);
-                samples[sample] = static_cast<std::int16_t>(std::clamp(std::round(value * scale), -FullScale - 1.0, FullScale));
-            }
+            return;
         }
-        std::fill(samples.begin() + static_cast<std::ptrdiff_t>(count), samples.end(), std::int16_t{ 0 });
-        return count;
+        const Transition& transition = GetTransition();
+        const double spread = static_cast<double>(Spread);
+        const double size = static_cast<double>(samples.size());
+        const auto first = static_cast<std::size_t>(std::clamp(std::floor(start - spread), 0.0, size));
+        const auto last = static_cast<std::size_t>(std::clamp(std::ceil(start + between + spread) + 1.0, 0.0, size));
+        for (std::size_t sample = first; sample < last; ++sample)
+        {
+            // A step up at the front shock, a ramp down to the rear one, and a step back up there.
+            const double x = static_cast<double>(sample) - start;
+            const double fall = (transition.GetRamp(x) - transition.GetRamp(x - between)) * 2.0 / between;
+            const double value = transition.GetStep(x) - fall + transition.GetStep(x - between);
+            samples[sample] += static_cast<float>(value * height);
+        }
     }
 }

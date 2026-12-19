@@ -21,8 +21,8 @@ namespace gameplay
             Count,
         };
 
-        /// Where the shot is in either routine's frame: its first argument.
-        constexpr std::uint32_t ShotArgument = 0x8;
+        /// Where the fire mode is in either routine's frame: its first argument.
+        constexpr std::uint32_t FireModeArgument = 0x8;
         /// Where the impact's distance is in its routine's frame, in metres: its second argument.
         constexpr std::uint32_t DistanceArgument = 0xC;
     }
@@ -43,7 +43,7 @@ namespace gameplay
     {
         hooks.HookInstruction(Sites[Site::LaunchSpeed].Address, [this](bjit::hook::InstructionContext& cpu)
         {
-            if (const ProjectileTable::Projectile* projectile = Find(bjit::guest::Load<std::uint32_t>(cpu.GetRegister(Register::EBP) + ShotArgument)))
+            if (const ProjectileTable::Projectile* projectile = Find(bjit::guest::Load<std::uint32_t>(cpu.GetRegister(Register::EBP) + FireModeArgument)))
             {
                 cpu.GetXMM(0).F32[0] = projectile->Speed;
             }
@@ -51,16 +51,16 @@ namespace gameplay
         hooks.HookInstruction(Sites[Site::ImpactDelay].Address, [this](bjit::hook::InstructionContext& cpu)
         {
             const bjit::guest::Address frame = cpu.GetRegister(Register::EBP);
-            if (const ProjectileTable::Projectile* projectile = Find(bjit::guest::Load<std::uint32_t>(frame + ShotArgument)))
+            if (const ProjectileTable::Projectile* projectile = Find(bjit::guest::Load<std::uint32_t>(frame + FireModeArgument)))
             {
                 cpu.GetXMM(0).F32[0] = bjit::guest::Load<float>(frame + DistanceArgument) / projectile->Speed;
             }
         });
     }
 
-    const ProjectileTable::Projectile* ProjectileSpeed::Find(bjit::guest::Address shot) const noexcept
+    const ProjectileTable::Projectile* ProjectileSpeed::Find(bjit::guest::Address mode) const noexcept
     {
-        const foundry::GPointer<const black::Shot> fired(shot);
+        const foundry::GPointer<const black::FireMode> fired(mode);
         const foundry::GPointer<const black::WeaponInstance> weapon = fired ? fired->Weapon : nullptr;
         if (!weapon || !weapon->Definition)
         {

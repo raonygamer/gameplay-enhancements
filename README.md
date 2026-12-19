@@ -42,11 +42,11 @@ Far sounds are also duller. Air absorbs a sound's high frequencies much more tha
 
 A bullet faster than sound drags a cone of shock behind it. Where the cone sweeps past you, you hear its crack: a sharp N-shaped pressure wave, a jump up, a fall below the air's pressure and a jump back, a fraction of a millisecond long. The game instead plays a bullet-by, a whiz, the moment an enemy's shot misses or hits near the camera, and on most of the player's own hits.
 
-For each weapon the projectile table lists faster than sound and with a calibre, Gameplay+ plays the crack in place of the bullet-by. It follows each shot's path as the game traces it, from the muzzle and from each ricochet, and works out where the cone reaches the camera: the crack comes from the point of the path the bullet was at when it sent it, and arrives when the cone gets there, which a listener far beside the path hears after the bullet has passed. Its loudness and length follow Whitham's theory of a slender projectile's shock from the bullet's Mach number, diameter and length and the distance from its path: a 5.56 mm round 1 m away makes about 1000 Pa, falling as the distance to the power ¾. Gameplay+ renders each crack band-limited at 48 kHz and plays it through the game's pass-by player, placed where it came from, with the bullet-by's speaker gains, so the air between also dulls it. A shot that never brings its cone to the camera, such as the player's own, makes no crack and no whiz. Weapons without a calibre, or slower than sound, keep the game's bullet-by.
+For each weapon the projectile table lists faster than sound and with a calibre, Gameplay+ plays the crack in place of the bullet-by. It follows each shot's path as the game traces it, from the muzzle and from each ricochet, and works out where the cone reaches the camera: the crack comes from the point of the path the bullet was at when it sent it, and arrives when the cone gets there, which a listener far beside the path hears after the bullet has passed. Its loudness and length follow Whitham's theory of a slender projectile's shock from the bullet's Mach number, diameter and length and the distance from its path: a 5.56 mm round 1 m away makes about 1000 Pa, falling as the distance to the power ¾. So short a wave is mostly above what a speaker and the ear take in, and would play as a faint tick: Gameplay+ plays one shorter than 1 ms as 1 ms of the same energy, so it sounds as loud as its pressure over its length makes it, and sets its volume by that energy, the sound exposure, full for about that of a 7.62 mm round passing 5 m away. Beside the crack straight from the path comes its reflection off the ground under the player, as loud as the cone where it meets the camera's image below the ground and a little later, its 70 % that the ground gives back. Gameplay+ renders each crack band-limited at 48 kHz and plays it through the game's pass-by player, placed where it came from, with the bullet-by's speaker gains, so the air between also dulls it. A shot that never brings its cone to the camera, such as the player's own, makes no crack and no whiz. Weapons without a calibre, or slower than sound, keep the game's bullet-by.
 
 **Audio → Supersonic** holds its settings: **Bullet Crack** turns it off, which brings the game's bullet-bys back; **Crack Volume** scales it from 0 to 200 %; and **Own Bullet Whiz** brings back the game's bullet-by on the player's own hits.
 
-The cracks play from a few short waves Gameplay+ keeps in the level's sound memory, 4 KB in all. If a level leaves no room for them, its bullet-bys play as the game plays them and the log says so.
+The cracks play from a few short waves Gameplay+ keeps in the level's sound memory, 12 KB in all. If a level leaves no room for them, its bullet-bys play as the game plays them and the log says so.
 
 ## Saves
 
@@ -56,7 +56,7 @@ A save without this file loads with INSANE unplayed, and the next save writes it
 
 ## Install
 
-Import `gameplay-enhancements@<version>.bmod` through **Mods → Import** and restart. Gameplay+ needs bFoundry 1.1.297 or later in the 1.x series, with mod API 62.
+Import `gameplay-enhancements@<version>.bmod` through **Mods → Import** and restart. Gameplay+ needs bFoundry 1.1.299 or later in the 1.x series, with mod API 62.
 
 ## Build
 
@@ -64,7 +64,7 @@ Place bRunner with its submodules beside this checkout or set `BRUNNER_SOURCE_DI
 
 ```sh
 cmake --preset linux-release
-cmake --build --preset linux-release -j "$(( $(nproc) * 4 / 5 ))" --target GameplayEnhancements GameplayCompletionTests GameplayProgressFileTests GameplayProjectileTableTests GameplayDelayLineTests GameplayAirTests GameplayMachConeTests GameplayNWaveTests
+cmake --build --preset linux-release -j "$(( $(nproc) * 4 / 5 ))" --target GameplayEnhancements GameplayCompletionTests GameplayProgressFileTests GameplayProjectileTableTests GameplayDelayLineTests GameplayAirTests GameplayMachConeTests GameplayNWaveTests GameplayCrackSoundTests
 ctest --test-dir out/build/linux-release --output-on-failure
 ```
 

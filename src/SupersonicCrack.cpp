@@ -48,8 +48,8 @@ namespace gameplay
             SettingCount,
         };
 
-        /// Where the shot is in the player's bullet's hit routine's frame: its first argument.
-        constexpr std::uint32_t ShotArgument = 0x8;
+        /// Where the fire mode is in the player's bullet's hit routine's frame: its first argument.
+        constexpr std::uint32_t FireModeArgument = 0x8;
         /// Bytes a wave holds.
         constexpr std::uint32_t WaveBytes = SupersonicCrack::WaveSamples * sizeof(std::int16_t);
         /// The quietest gain the pass-by player starts: SoundChannel::Play refuses 2^-16 and under (0xBBD35).
@@ -71,7 +71,8 @@ namespace gameplay
             float Arrival;                                 ///< Seconds from the shot until the loudest crack arrives.
             black::Vector4 Source;                         ///< Where on the path that crack comes from.
             float Distance;                                ///< How far that is from the camera, in metres.
-            NWave Wave;                                    ///< Its pressure; of zero peak for no crack yet.
+            CrackSound Sound;                              ///< Its sound; of zero peak for no crack yet.
+            std::optional<float> Ground;                   ///< The ground's height under the player, where the camera is.
         };
 
         /// The shot the thread is firing, while its weapon's bullets crack.
@@ -171,25 +172,29 @@ namespace gameplay
         foundry::GetRuntime().GetOptions().Page(sound.ID, std::string(sound.Title), sound.Order)->Add(settings.MakeLink(std::string(PageKey), Enabled, SettingCount), PageOrder);
 
         foundry::HookGroup& hooks = context.Hooks;
-        hooks.HookFunction(black::Shot::Fire, [this](auto& original, foundry::GPointer<black::Shot> shot)
+        hooks.HookFunction(black::FireMode::Fire, [this](auto& original, foundry::GPointer<black::FireMode> mode)
         {
-            const ProjectileTable::Projectile* const projectile = FindCracking(shot.GetAddress());
+            const ProjectileTable::Projectile* const projectile = FindCracking(mode.GetAddress());
             const black::Camera* const camera = black::Camera::Get();
             if (!projectile || !camera)
             {
-                original(shot);
+                original(mode);
                 return;
             }
             Firing firing = {};
             firing.Projectile = projectile;
             firing.Listener = ToVector3(camera->Position);
+            if (const black::World* const level = black::World::Get())
+            {
+                firing.Ground = level->Local.Position[1];
+            }
             {
                 const FiringScope scope(firing);
-                original(shot);
+                original(mode);
             }
-            if (firing.Wave.Peak > 0.f)
+            if (firing.Sound.Direct.Peak > 0.f)
             {
-                Hold(firing.Arrival, { 0.f, firing.Source, firing.Distance, firing.Wave });
+                Hold(firing.Arrival, { 0.f, firing.Source, firing.Distance, firing.Sound });
             }
         });
         hooks.HookInstruction(Sites[Site::TraceStart].Address, [](bjit::hook::InstructionContext& cpu)
@@ -215,12 +220,23 @@ namespace gameplay
             const black::Vector3 end = ToVector3(trace->Hit ? trace->Impact : trace->End);
             const float length = Distance(Fired->Start, end);
             const ProjectileTable::Projectile& projectile = *Fired->Projectile;
-            if (const std::optional<MachCone> cone = MachCone::Find(Fired->Start, ToVector3(trace->Direction), length, projectile.Speed, Fired->Listener, SoundTravel::SpeedOfSound))
+            const black::Vector3 direction = ToVector3(trace->Direction);
+            if (const std::optional<MachCone> cone = MachCone::Find(Fired->Start, direction, length, projectile.Speed, Fired->Listener, SoundTravel::SpeedOfSound))
             {
                 const NWave wave = NWave::Find(cone->Mach, cone->Miss, projectile.Diameter, projectile.Length, pressure, SoundTravel::SpeedOfSound);
-                if (wave.Peak > Fired->Wave.Peak)
+                if (wave.Peak > Fired->Sound.Direct.Peak)
                 {
-                    Fired->Wave = wave;
+                    Fired->Sound = { wave, {}, 0.f };
+                    // The ground's reflection reaches the camera as the cone reaches its image under the ground.
+                    if (Fired->Ground && Fired->Listener[1] > *Fired->Ground)
+                    {
+                        const black::Vector3 image = { Fired->Listener[0], 2.f * *Fired->Ground - Fired->Listener[1], Fired->Listener[2] };
+                        if (const std::optional<MachCone> echo = MachCone::Find(Fired->Start, direction, length, projectile.Speed, image, SoundTravel::SpeedOfSound))
+                        {
+                            Fired->Sound.Reflected = NWave::Find(echo->Mach, echo->Miss, projectile.Diameter, projectile.Length, pressure, SoundTravel::SpeedOfSound);
+                            Fired->Sound.Delay = echo->Arrival - cone->Arrival;
+                        }
+                    }
                     Fired->Arrival = Fired->Flown / projectile.Speed + cone->Arrival;
                     Fired->Source = { cone->Source[0], cone->Source[1], cone->Source[2], trace->Origin[3] };
                     Fired->Distance = Distance(cone->Source, Fired->Listener);
@@ -237,7 +253,7 @@ namespace gameplay
         });
         hooks.HookInstruction(Sites[Site::PlayerTracer].Address, [this](bjit::hook::InstructionContext& cpu)
         {
-            Quiet = !settings.IsEnabled(Setting::OwnWhiz) && FindCracking(bjit::guest::Load<std::uint32_t>(cpu.GetRegister(Register::EBP) + ShotArgument));
+            Quiet = !settings.IsEnabled(Setting::OwnWhiz) && FindCracking(bjit::guest::Load<std::uint32_t>(cpu.GetRegister(Register::EBP) + FireModeArgument));
         });
         hooks.HookInstruction(Sites[Site::PlayerTracerDone].Address, [](bjit::hook::InstructionContext&)
         {
@@ -264,13 +280,13 @@ namespace gameplay
         });
     }
 
-    const ProjectileTable::Projectile* SupersonicCrack::FindCracking(bjit::guest::Address shot) const noexcept
+    const ProjectileTable::Projectile* SupersonicCrack::FindCracking(bjit::guest::Address mode) const noexcept
     {
         if (!ready.load(std::memory_order_acquire) || !settings.IsEnabled(Setting::Enabled))
         {
             return nullptr;
         }
-        const foundry::GPointer<const black::Shot> fired(shot);
+        const foundry::GPointer<const black::FireMode> fired(mode);
         const foundry::GPointer<const black::WeaponInstance> weapon = fired ? fired->Weapon : nullptr;
         if (!weapon || !weapon->Definition)
         {
@@ -414,7 +430,7 @@ namespace gameplay
         }
         for (const Crack& crack : due)
         {
-            const float gain = std::min(1.f, crack.Wave.Peak / FullScale * volume);
+            const float gain = std::min(1.f, crack.Sound.GetGain() * volume);
             if (!(gain > QuietestGain))
             {
                 continue;
@@ -424,7 +440,7 @@ namespace gameplay
             {
                 return;
             }
-            crack.Wave.Render(std::span<std::int16_t>(slot->Samples.Get(), WaveSamples), static_cast<float>(Rate), Amplitude);
+            crack.Sound.Render(std::span<std::int16_t>(slot->Samples.Get(), WaveSamples), static_cast<float>(Rate), Amplitude);
             const foundry::GPointer<black::SoundChannel> channel = black::SoundChannelPool::Acquire(pool);
             if (!channel)
             {

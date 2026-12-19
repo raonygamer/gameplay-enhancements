@@ -1,7 +1,7 @@
 #pragma once
 
 #include <gameplay/Air.hpp>
-#include <gameplay/NWave.hpp>
+#include <gameplay/CrackSound.hpp>
 #include <gameplay/ProjectileTable.hpp>
 
 #include <foundry/GPointer.hpp>
@@ -33,9 +33,10 @@ namespace gameplay
     /// calibre play none. Each straight piece of such a shot's path the game traces, from the muzzle and from each
     /// ricochet, gives the crack the camera hears from it, if any, and the loudest of the shot's waits until the
     /// level's time reaches its arrival. It then plays through the pass-by player as a bullet-by plays: from where on
-    /// the path the crack came, as loud as its peak pressure over FullScale, with the bullet-by's speaker gains. Its
-    /// wave is an N wave, rendered into one of the few waves the mod keeps in the level's sound memory. The player's
-    /// own bullets make no crack where the camera is, behind them.
+    /// the path the crack came, with the bullet-by's speaker gains. Its wave is a CrackSound, the N wave and its
+    /// reflection off the ground under the player, as loud for the ear as the real crack, rendered into one of the
+    /// few waves the mod keeps in the level's sound memory. The player's own bullets make no crack where the camera
+    /// is, behind them.
     ///
     /// Its settings are on AUDIO's SUPERSONIC page: the crack itself, its volume, and whether the player's own
     /// bullets keep the game's bullet-by.
@@ -50,14 +51,13 @@ namespace gameplay
         static const std::array<foundry::game::CodeSite, 4> Sites;
         /// The waves' samples a second: the sound processor's own rate.
         static constexpr std::uint32_t Rate = 48000;
-        /// Samples a wave holds: 5.3 ms, many times the longest crack, a sniper round's 500 m away.
-        static constexpr std::uint32_t WaveSamples = 256;
+        /// Samples a wave holds: 16 ms, a crack played CrackSound::MinDuration long and its ground reflection, which
+        /// reaches a camera 1.8 m over the ground at most 10.5 ms after it.
+        static constexpr std::uint32_t WaveSamples = 768;
         /// Waves kept, one a crack playing at once; a crack due while every wave plays is dropped.
         static constexpr std::size_t WaveCount = 8;
-        /// The peak pressure, in pascals, that plays at the full gain at 100 % volume: a 5.56 mm round's 1 m from
-        /// its path.
-        static constexpr float FullScale = 1000.f;
-        /// The front shock's height in a wave, as a fraction of its full scale, leaving the shock's overshoot room.
+        /// The direct wave's front shock's height in a wave, as a fraction of its full scale, leaving the shock's
+        /// overshoot room.
         static constexpr float Amplitude = 0.8f;
         /// The most cracks held at once; more are dropped.
         static constexpr std::size_t Capacity = 64;
@@ -86,7 +86,7 @@ namespace gameplay
             float Due;             ///< When it arrives, in the level's time.
             black::Vector4 Source; ///< Where on the bullet's path it came from.
             float Distance;        ///< How far that is from where the camera was, in metres.
-            NWave Wave;            ///< The pressure it makes there.
+            CrackSound Sound;      ///< What the camera hears of it.
         };
 
         /// A wave the cracks play, in the level's sound memory, and the sample that plays it.
@@ -104,10 +104,10 @@ namespace gameplay
             float Step; ///< Seconds a step of it advances by.
         };
 
-        /// @param shot A black::Shot in title memory, or zero.
-        /// @return The projectiles of the weapon that fired it, if they crack: with the crack on and its waves
-        ///         made, faster than sound and of a known calibre; otherwise null.
-        const ProjectileTable::Projectile* FindCracking(bjit::guest::Address shot) const noexcept;
+        /// @param mode A black::FireMode in title memory, or zero.
+        /// @return The projectiles of the weapon it fires, if they crack: with the crack on and its waves made,
+        ///         faster than sound and of a known calibre; otherwise null.
+        const ProjectileTable::Projectile* FindCracking(bjit::guest::Address mode) const noexcept;
         /// Holds a shot's loudest crack until it arrives.
         ///
         /// @param arrival Seconds from the shot until it arrives.

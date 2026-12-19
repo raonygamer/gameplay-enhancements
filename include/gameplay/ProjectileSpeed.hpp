@@ -36,10 +36,10 @@ namespace gameplay
         ProjectileSpeed& operator=(const ProjectileSpeed&) = delete;
 
     private:
-        /// @param shot A black::Shot in title memory, or zero.
+        /// @param mode A black::FireMode in title memory, or zero.
         /// @return The projectiles of the weapon that fired it, or null for none or a weapon the table leaves out.
         /// @note Logs each listed weapon's speed on its first shot.
-        const ProjectileTable::Projectile* Find(bjit::guest::Address shot) const noexcept;
+        const ProjectileTable::Projectile* Find(bjit::guest::Address mode) const noexcept;
 
         const ProjectileTable& table; ///< The speeds, by weapon.
     };

@@ -34,10 +34,8 @@ namespace
     constexpr float Rate = 32768.f;
     /// The samples between the rendered wave's shocks.
     constexpr std::size_t Between = 16;
-    /// The rendered wave's amplitude.
-    constexpr float Amplitude = 0.5f;
-    /// Its front shock's height in 16-bit samples.
-    constexpr double Height = Amplitude * 32767.0;
+    /// The rendered wave's front shock's height.
+    constexpr float Height = 0.5f;
 }
 
 /// @return The number of failed checks.
@@ -55,42 +53,54 @@ int main()
     const gameplay::NWave unsized = gameplay::NWave::Find(2.f, 10.f, 0.f, 0.0254f, 101325.f, 343.f);
     Check(unsized.Peak == 0.f && unsized.Duration == 0.f, "a bullet of no calibre makes no wave");
 
+    constexpr std::size_t Spread = gameplay::NWave::Spread;
     const gameplay::NWave rendered = { 1000.f, static_cast<float>(Between) / Rate };
-    std::array<std::int16_t, 256> samples = {};
-    samples.fill(1);
-    const std::size_t count = rendered.Render(samples, Rate, Amplitude);
-    Check(count == Between + 2 * gameplay::NWave::Spread + 1, "the wave takes its duration and a spread on either side");
-    Check(std::all_of(samples.begin() + static_cast<std::ptrdiff_t>(count), samples.end(), [](std::int16_t sample)
+    std::array<float, 256> samples = {};
+    rendered.Add(samples, Rate, static_cast<double>(Spread), Height);
+    const std::size_t count = Between + 2 * Spread + 1;
+    Check(std::all_of(samples.begin() + static_cast<std::ptrdiff_t>(count), samples.end(), [](float sample)
     {
-        return sample == 0;
+        return sample == 0.f;
     }),
-          "silence follows the wave");
+          "the wave takes its duration and a spread on either side");
     const auto at = [&](std::size_t sample)
     {
-        return samples[gameplay::NWave::Spread + sample] / Height;
+        return samples[Spread + sample] / Height;
     };
-    Check(std::abs(samples[0] / Height) < 0.01, "silence leads the front shock");
-    Check(std::abs(at(4) - 0.5) < 0.03, "the pressure falls from the front shock");
-    Check(std::abs(at(Between / 2)) < 0.03, "the pressure crosses the air's halfway between the shocks");
-    Check(std::abs(at(12) + 0.5) < 0.03, "the pressure falls under the air's toward the rear shock");
-    long long sum = 0;
-    int largest = 0;
+    Check(std::abs(samples[0] / Height) < 0.01f, "silence leads the front shock");
+    Check(std::abs(at(4) - 0.5f) < 0.03f, "the pressure falls from the front shock");
+    Check(std::abs(at(Between / 2)) < 0.03f, "the pressure crosses the air's halfway between the shocks");
+    Check(std::abs(at(12) + 0.5f) < 0.03f, "the pressure falls under the air's toward the rear shock");
+    double sum = 0.0;
+    float largest = 0.f;
     for (std::size_t sample = 0; sample < count; ++sample)
     {
         sum += samples[sample];
-        largest = std::max(largest, std::abs(static_cast<int>(samples[sample])));
+        largest = std::max(largest, std::abs(samples[sample]));
     }
-    Check(std::abs(static_cast<double>(sum)) < 0.05 * Height, "the wave carries no constant pressure");
-    Check(largest < 1.1 * Height, "the shocks barely overshoot");
+    Check(std::abs(sum) < 0.05 * Height, "the wave carries no constant pressure");
+    Check(largest < 1.1f * Height, "the shocks barely overshoot");
 
-    std::array<std::int16_t, 10> clipped = {};
-    Check(rendered.Render(clipped, Rate, Amplitude) == clipped.size(), "a span too short takes what fits");
-    std::array<std::int16_t, 8> quiet = {};
-    quiet.fill(1);
-    Check(gameplay::NWave{}.Render(quiet, Rate, Amplitude) == 0 && std::all_of(quiet.begin(), quiet.end(), [](std::int16_t sample)
+    std::array<float, 256> twice = samples;
+    rendered.Add(twice, Rate, static_cast<double>(Spread), Height);
+    Check(std::abs(twice[Spread + 4] - 2.f * samples[Spread + 4]) < 1e-6f, "waves add");
+    std::array<float, 10> clipped = {};
+    rendered.Add(clipped, Rate, 2.0, Height);
+    Check(std::abs(clipped[6] / Height - 0.5f) < 0.03f, "a span too short takes what fits");
+    std::array<float, 10> beyond = {};
+    rendered.Add(beyond, Rate, 1000.0, Height);
+    Check(std::all_of(beyond.begin(), beyond.end(), [](float sample)
     {
-        return sample == 0;
+        return sample == 0.f;
     }),
-          "no wave renders silence");
+          "a wave past the span adds nothing");
+    std::array<float, 8> quiet = {};
+    quiet.fill(1.f);
+    gameplay::NWave{}.Add(quiet, Rate, 0.0, Height);
+    Check(std::all_of(quiet.begin(), quiet.end(), [](float sample)
+    {
+        return sample == 1.f;
+    }),
+          "no wave adds nothing");
     return failures;
 }
