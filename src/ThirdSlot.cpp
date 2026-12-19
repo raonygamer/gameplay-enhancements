@@ -19,12 +19,16 @@ namespace gameplay
         /// Sites, by what each is.
         enum Site : std::size_t
         {
+            Emptied,    ///< The player's respawn past releasing every weapon, ESI the inventory.
             Switched,   ///< The inventory's update past drawing the weapon switched to, EDI the inventory.
             Respawned,  ///< The player's respawn past giving both weapons their rounds, EBX the character.
             Prompt,     ///< The prompt over a weapon past finding it in neither slot, EBX the world, DL its number.
             PromptNone, ///< Where the prompt's update goes on over a weapon the player has.
             Count,
         };
+
+        /// The slots the game gives the player (0x1E67F3).
+        constexpr std::int8_t GameSlots = 2;
 
         /// @param inventory An inventory.
         /// @return Its slots, where it has three, or none.
@@ -49,12 +53,15 @@ namespace gameplay
         }
     }
 
-    /// @note The inventory's update (0x1F0650, the inventory in EDI) draws the other slot's weapon at 0x1F0743, the
-    ///       only way to 0x1F0748. The player's respawn (0x1DEC70) releases every slot (0x1DEE07), makes the loadout's
-    ///       two weapons, and has set their rounds by 0x1DF0C3, where it reloads EAX and CL. The HUD's update of the
+    /// @note The game's main thread makes the world, and with it the player's character, once, before its loop
+    ///       (0xE1A7B, 0x20C4FE, 0x1E7D2D), so no run is played by then. The inventory's update (0x1F0650, the
+    ///       inventory in EDI) draws the other slot's weapon at 0x1F0743, the only way to 0x1F0748. The player's
+    ///       respawn (0x1DEC70) releases every slot (0x1DEE07), as many as SlotCount, makes the loadout's two
+    ///       weapons, and has set their rounds by 0x1DF0C3, where it reloads EAX and CL. The HUD's update of the
     ///       prompt compares the weapon the player stands over with the first two slots from 0x13289D, leaving for
     ///       0x132ABA where either matches.
-    constinit const std::array<foundry::game::CodeSite, 4> ThirdSlot::Sites = { {
+    constinit const std::array<foundry::game::CodeSite, 5> ThirdSlot::Sites = { {
+        { { 0x001DEE0C }, "F3 0F 10 0D ? ? ? ? 33 C0 8B CE F3 0F 11 4E 2C" },
         { { 0x001F0748 }, "C7 45 00 06 00 00 00 C7 47 38 00 00 00 00 A1" },
         { { 0x001DF0C3 }, "A1 ? ? ? ? 8A 88 EC 5A 00 00 84 C9 75 1C A0" },
         { { 0x001328C0 }, "A1 ? ? ? ? 8B 08 8B 41 04 0F BE D2 C1 E2 05 8B" },
@@ -69,10 +76,23 @@ namespace gameplay
         hooks.HookFunction(black::Character::SetUpPlayer, [this](auto& original, foundry::GPointer<black::Character> character, std::uint32_t player)
         {
             original(character, player);
-            if (run.IsActive() && character)
+            const auto inventory = foundry::GPointer<black::Inventory>::Of(&character->Carried);
+            black::Inventory::SetSlots(inventory, static_cast<std::uint32_t>(SlotOrder::Count));
+            inventory->SlotCount = GameSlots;
+            owned = inventory;
+        });
+        hooks.HookInstruction(Sites[Emptied].Address, [this](bjit::hook::InstructionContext& cpu)
+        {
+            const foundry::GPointer<black::Inventory> inventory(cpu.GetRegister(Register::ESI));
+            if (!owned || inventory != owned)
             {
-                black::Inventory::SetSlots(foundry::GPointer<black::Inventory>::Of(&character->Carried), static_cast<std::uint32_t>(SlotOrder::Count));
-                foundry::Logger::Info("insane: weapon slots={}", character->Carried.SlotCount);
+                return;
+            }
+            const std::int8_t count = run.IsActive() ? static_cast<std::int8_t>(SlotOrder::Count) : GameSlots;
+            if (inventory->SlotCount != count)
+            {
+                inventory->SlotCount = count;
+                foundry::Logger::Info("insane: weapon slots={}", count);
             }
         });
         hooks.HookInstruction(Sites[Switched].Address, [](bjit::hook::InstructionContext& cpu)

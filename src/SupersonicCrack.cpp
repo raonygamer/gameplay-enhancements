@@ -200,7 +200,7 @@ namespace gameplay
             shots.fetch_add(1, std::memory_order_relaxed);
             if (firing.Sound.Direct.Peak > 0.f)
             {
-                foundry::Logger::Info("crack: source {:.1f} m, gain {:.2f}, delay {:.0f} ms, shots {}", firing.Distance, firing.Sound.GetGain(), firing.Arrival * 1000.f, shots.exchange(0, std::memory_order_relaxed));
+                foundry::Logger::Debug("crack: source {:.1f} m, gain {:.2f}, delay {:.0f} ms, shots {}", firing.Distance, firing.Sound.GetGain(), firing.Arrival * 1000.f, shots.exchange(0, std::memory_order_relaxed));
                 Hold(firing.Arrival, { 0.f, firing.Source, firing.Distance, firing.Sound });
             }
         });
