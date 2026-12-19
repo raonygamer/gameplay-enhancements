@@ -180,7 +180,7 @@ namespace gameplay
         });
         hooks.HookFunction(black::Character::UseHealthPack, [this](auto& original, foundry::GPointer<black::Character> character, std::uint32_t mode)
         {
-            if (!run.IsActive() || !character)
+            if (!run.IsActive() || !character || mode != black::Character::CarriedPack)
             {
                 original(character, mode);
                 return;
@@ -189,7 +189,7 @@ namespace gameplay
             original(character, mode);
             if (character->Health > before)
             {
-                character->Health = before + (character->Health - before) * HealthPackShare;
+                character->Health = before + (character->Health - before) * CarriedPackShare;
             }
         });
         hooks.HookInstruction(Sites[Spread].Address, [this](bjit::hook::InstructionContext& cpu)

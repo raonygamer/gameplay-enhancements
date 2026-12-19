@@ -9,7 +9,7 @@ INSANE appears on the difficulty page below **Black Ops**. A mission opens on IN
 INSANE plays the Black Ops mission with the same objectives, targets and enemies, and fights harder:
 
 - Enemies' bullets do 50 % more damage, and enemies enter the level with a third less health.
-- You carry one health pack at most, and a health pack, carried or picked up where it lies, heals a quarter of what it heals on Black Ops.
+- You carry one health pack at most, and it heals a quarter of what it heals on Black Ops. The small packs that heal you as you pick them up heal as much as on Black Ops.
 - Your shots and the enemies' spread half as wide. The crosshair may still show the game's spread.
 - A sniper's opening shot, its first, or its first after 10 s without firing, misses you so that you see it land: it is aimed at the ground 5 to 20 m ahead of you, inside your view where a mark there keeps the shot clear of you by as far as it may stray. Whatever lies on its way, a wall or a slope, stops it sooner.
 - A WA2000 bullet fired from at least 50 m away and from above, its shooter's feet at least 1° up from yours, kills you outright, even from a burst the game fires to do no damage. Nothing else does more than its damage.
