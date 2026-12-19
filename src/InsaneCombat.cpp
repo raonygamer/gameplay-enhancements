@@ -103,7 +103,7 @@ namespace gameplay
         ///         primary fire mode at its widest, or zero without one.
         float GetStray(const black::Character& shooter) noexcept
         {
-            const black::WeaponInstance* const weapon = shooter.Weapon.Get();
+            const black::WeaponInstance* const weapon = shooter.Carried.Weapon.Get();
             const black::FireMode* const mode = weapon ? weapon->Primary.Get() : nullptr;
             const black::FireModeData* const data = mode ? mode->Data.Get() : nullptr;
             if (!data)

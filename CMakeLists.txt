@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.7.4 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.8.0 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
@@ -18,6 +18,7 @@ add_library(gameplay STATIC
     src/NWave.cpp
     src/ProgressFile.cpp
     src/ProjectileTable.cpp
+    src/SlotOrder.cpp
     src/SniperShot.cpp)
 target_link_libraries(gameplay PUBLIC bFoundry::SDK)
 target_compile_features(gameplay PUBLIC cxx_std_23)
@@ -38,7 +39,8 @@ add_library(GameplayEnhancements SHARED
     src/ProjectileSpeed.cpp
     src/SoundTravel.cpp
     src/AirAbsorption.cpp
-    src/SupersonicCrack.cpp)
+    src/SupersonicCrack.cpp
+    src/ThirdSlot.cpp)
 configure_file(assets/translations/menu.json "${package}/assets/translations/menu.json" COPYONLY)
 configure_file(assets/projectiles.json "${package}/assets/projectiles.json" COPYONLY)
 configure_file(LICENSE "${package}/LICENSE" COPYONLY)
@@ -88,4 +90,7 @@ if(GAMEPLAY_BUILD_TESTS)
     add_executable(GameplaySniperShotTests tests/SniperShotTest.cpp)
     target_link_libraries(GameplaySniperShotTests PRIVATE gameplay)
     add_test(NAME gameplay-sniper-shot COMMAND GameplaySniperShotTests)
+    add_executable(GameplaySlotOrderTests tests/SlotOrderTest.cpp)
+    target_link_libraries(GameplaySlotOrderTests PRIVATE gameplay)
+    add_test(NAME gameplay-slot-order COMMAND GameplaySlotOrderTests)
 endif()

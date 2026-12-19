@@ -10,6 +10,7 @@ INSANE plays the Black Ops mission with the same objectives, targets and enemies
 
 - Enemies' bullets do 50 % more damage, and enemies enter the level with a third less health.
 - You carry one health pack at most, and it heals a quarter of what it heals on Black Ops. The small packs that heal you as you pick them up heal as much as on Black Ops.
+- You carry three weapons instead of two. The same button switches through the three in turn. With a slot free, picking up a weapon fills it; with all three full, it replaces the weapon in your hands, as on Black Ops. A checkpoint gives back all three. The game keeps two weapons' first-person models loaded, so a second switch right after the first waits until the third's has loaded.
 - Your shots and the enemies' spread half as wide. The crosshair may still show the game's spread.
 - A sniper's opening shot, its first, or its first after 10 s without firing, misses you so that you see it land: it is aimed at the ground 5 to 20 m ahead of you, inside your view where a mark there keeps the shot clear of you by as far as it may stray. Whatever lies on its way, a wall or a slope, stops it sooner.
 - A WA2000 bullet fired from at least 50 m away and from above, its shooter's feet at least 1° up from yours, kills you outright, even from a burst the game fires to do no damage. Nothing else does more than its damage.
@@ -64,7 +65,7 @@ A save without this file loads with INSANE unplayed, and the next save writes it
 
 ## Install
 
-Import `gameplay-enhancements@<version>.bmod` through **Mods → Import** and restart. Gameplay+ needs bFoundry 1.1.300 or later in the 1.x series, with mod API 62.
+Import `gameplay-enhancements@<version>.bmod` through **Mods → Import** and restart. Gameplay+ needs bFoundry 1.1.301 or later in the 1.x series, with mod API 62.
 
 ## Build
 
@@ -72,7 +73,7 @@ Place bRunner with its submodules beside this checkout or set `BRUNNER_SOURCE_DI
 
 ```sh
 cmake --preset linux-release
-cmake --build --preset linux-release -j "$(( $(nproc) * 4 / 5 ))" --target GameplayEnhancements GameplayCompletionTests GameplayProgressFileTests GameplayProjectileTableTests GameplayDelayLineTests GameplayAirTests GameplayMachConeTests GameplayNWaveTests GameplayCrackSoundTests GameplaySniperShotTests
+cmake --build --preset linux-release -j "$(( $(nproc) * 4 / 5 ))" --target GameplayEnhancements GameplayCompletionTests GameplayProgressFileTests GameplayProjectileTableTests GameplayDelayLineTests GameplayAirTests GameplayMachConeTests GameplayNWaveTests GameplayCrackSoundTests GameplaySniperShotTests GameplaySlotOrderTests
 ctest --test-dir out/build/linux-release --output-on-failure
 ```
 

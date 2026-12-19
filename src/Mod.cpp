@@ -8,6 +8,7 @@
 #include <gameplay/ProjectileTable.hpp>
 #include <gameplay/SoundTravel.hpp>
 #include <gameplay/SupersonicCrack.hpp>
+#include <gameplay/ThirdSlot.hpp>
 
 #include <foundry/I18n.hpp>
 #include <foundry/Logger.hpp>
@@ -19,6 +20,7 @@
 #include <foundry/black/Display.hpp>
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/black/Game.hpp>
+#include <foundry/black/Inventory.hpp>
 #include <foundry/black/Profile.hpp>
 #include <foundry/black/Sound.hpp>
 #include <foundry/black/Weapon.hpp>
@@ -57,6 +59,8 @@ namespace gameplay
             InsaneMenu menu;         ///< INSANE on the front end's pages.
             /// How INSANE fights, where its code matches; without it, INSANE fights as Black Ops.
             std::optional<InsaneCombat> combat;
+            /// The player's third weapon, where its code matches; without it, INSANE has Black Ops' two.
+            std::optional<ThirdSlot> slot;
         };
 
         /// @param code Search over the loaded title image.
@@ -84,6 +88,20 @@ namespace gameplay
                 return false;
             }
             return foundry::game::Present(code, "insane combat", InsaneCombat::Sites);
+        }
+
+        /// @param code Search over the loaded title image.
+        /// @return Whether the player's inventory, its loadout, the weapons' making and every instruction the third
+        ///         slot hooks are where Gameplay+ expects them.
+        bool IsThirdSlotSupported(const foundry::game::CodeSearch& code)
+        {
+            if (!black::Character::SetUpPlayer || !black::Inventory::SetSlots || !black::Inventory::CanTake || !black::Inventory::Take || !black::Loadout::Save || !black::Loadout::SetDefault || !black::WeaponDatabase::Current ||
+                !black::WeaponDatabase::Find || !black::WeaponDatabase::Create || !black::WeaponInstance::SetRounds || !black::World::Current)
+            {
+                foundry::Logger::Error("third slot: game symbols unresolved");
+                return false;
+            }
+            return foundry::game::Present(code, "third slot", ThirdSlot::Sites);
         }
 
         /// @return Whether the sounds that travel, the hearing, the brains' thoughts, the level's clock and the
@@ -144,6 +162,10 @@ namespace gameplay
                     if (IsInsaneCombatSupported(code))
                     {
                         insane->combat.emplace(context.Hooks, insane->run);
+                    }
+                    if (IsThirdSlotSupported(code))
+                    {
+                        insane->slot.emplace(context.Hooks, insane->run);
                     }
                 }
                 if (table && foundry::game::Present(code, "projectile speeds", ProjectileSpeed::Sites))
