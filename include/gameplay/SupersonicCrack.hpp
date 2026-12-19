@@ -33,10 +33,10 @@ namespace gameplay
     /// calibre play none. Each straight piece of such a shot's path the game traces, from the muzzle and from each
     /// ricochet, gives the crack the camera hears from it, if any, and the loudest of the shot's waits until the
     /// level's time reaches its arrival. It then plays through the pass-by player as a bullet-by plays: from where on
-    /// the path the crack came, with the bullet-by's speaker gains. Its wave is a CrackSound, the N wave and its
-    /// reflection off the ground under the player, as loud for the ear as the real crack, rendered into one of the few
-    /// waves the mod keeps in the level's sound memory. The player's own bullets make no crack where the camera is,
-    /// behind them.
+    /// the path the crack came, with the bullet-by's speaker gains. Its wave is a CrackSound, the N wave, its
+    /// reflection off the ground under the player and its tail, as loud for the ear as the real crack, rendered into
+    /// one of the few waves the mod keeps in the level's sound memory. The player's own bullets make no crack where the
+    /// camera is, behind them.
     ///
     /// Its settings are on AUDIO's SUPERSONIC page: the crack itself, its volume, and whether the player's own
     /// bullets keep the game's bullet-by.
@@ -48,12 +48,12 @@ namespace gameplay
     {
     public:
         /// The instructions it hooks, in the order its sites list them.
-        static const std::array<foundry::game::CodeSite, 4> Sites;
+        static const std::array<foundry::game::CodeSite, 5> Sites;
         /// The waves' samples a second: the sound processor's own rate.
         static constexpr std::uint32_t Rate = 48000;
-        /// Samples a wave holds: 16 ms, a crack played CrackSound::MinDuration long and its ground reflection, which
-        /// reaches a camera 1.8 m over the ground at most 10.5 ms after it.
-        static constexpr std::uint32_t WaveSamples = 768;
+        /// Samples a wave holds: 100 ms, in which a crack's tail falls by about 28 dB. Its ground reflection reaches
+        /// a camera 1.8 m over the ground at most 10.5 ms after it.
+        static constexpr std::uint32_t WaveSamples = 4800;
         /// Waves kept, one a crack playing at once; a crack due while every wave plays is dropped.
         static constexpr std::size_t WaveCount = 8;
         /// The direct wave's front shock's height in a wave, as a fraction of its full scale, leaving the shock's
@@ -67,7 +67,7 @@ namespace gameplay
         static constexpr std::string_view PageKey = "gameplay-enhancements/supersonic";
 
         /// Adds its settings to the AUDIO page, and hooks the shots, their tracing, the bullet-bys, the sound
-        /// memory's setup and the pass-by player's frame.
+        /// memory's setup and the sound system's frame.
         ///
         /// @param context The mod's context: its hooks and settings, which outlive this.
         /// @param projectiles The weapons' speeds and calibres, which outlive this.
@@ -120,7 +120,7 @@ namespace gameplay
         void Prepare(bool mission);
         /// Plays the cracks that are due.
         ///
-        /// @param pool The pass-by player's channels, whose frame just ran.
+        /// @param pool The pass-by player's channels, whose gains the frame has yet to hand to their voices.
         void Deliver(foundry::GPointer<black::SoundChannelPool> pool);
         /// @param pool The pass-by player's channels.
         /// @return A wave that no channel of the pool plays, or null.
@@ -136,15 +136,17 @@ namespace gameplay
         float pressure;                                 ///< The air's pressure, in pascals.
         foundry::ui::options::ModSettingsPage settings; ///< The SUPERSONIC page's settings.
 
-        std::mutex mutex;                    ///< Guards the held cracks and the clock's last reading.
-        std::vector<Crack> held;             ///< Cracks on their way.
-        std::atomic_flag full;               ///< Set once the held cracks are logged full.
-        const black::World* world = nullptr; ///< The level last read.
-        float last = 0.f;                    ///< Its time last read.
+        std::mutex mutex;                     ///< Guards the held cracks and the clock's last reading.
+        std::vector<Crack> held;              ///< Cracks on their way.
+        std::atomic_flag full;                ///< Set once the held cracks are logged full.
+        std::atomic<std::uint32_t> shots = 0; ///< Shots of weapons that crack since the last crack held, for its log.
+        const black::World* world = nullptr;  ///< The level last read.
+        float last = 0.f;                     ///< Its time last read.
 
         std::mutex soundMutex;                         ///< Guards the waves and their storage.
         std::array<Slot, WaveCount> slots = {};        ///< The waves, once made.
         std::size_t next = 0;                          ///< The wave tried first for the next crack.
+        std::uint32_t rendered = 0;                    ///< Cracks rendered, which seeds each one's tail.
         bool made = false;                             ///< Whether the waves are made in the level's sound memory.
         std::atomic<bool> ready = false;               ///< made, for the threads that fire.
         foundry::GPointer<black::WaveFormat> format;   ///< The waves' format, in storage of the mod's.

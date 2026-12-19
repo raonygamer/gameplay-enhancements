@@ -65,7 +65,7 @@ int main()
     const CrackSound sound = { { 200.f, 0.0002f }, { 100.f, 0.0002f }, static_cast<float>(Late) / Rate };
     std::array<std::int16_t, 256> samples = {};
     samples.fill(1);
-    sound.Render(samples, Rate, Amplitude);
+    sound.Render(samples, Rate, Amplitude, 1);
     const auto at = [&](std::size_t sample)
     {
         return samples[Spread + sample] / Height;
@@ -74,22 +74,41 @@ int main()
     Check(std::abs(at(4) - 0.75f) < 0.03f, "the pressure falls from the front shock over MinDuration");
     Check(std::abs(at(Between / 2)) < 0.03f, "the pressure crosses the air's halfway through MinDuration");
     Check(std::abs(at(Between - 4) + 0.75f) < 0.03f, "the pressure falls under the air's toward the rear shock");
+    // The same seed gives the same tail, so that the reflection is all that differs without it.
     const float reflected = CrackSound::GroundReflection * 0.5f;
-    Check(std::abs(at(Late + 4) - 0.75f * reflected) < 0.03f, "the reflection follows Delay later, as much weaker as its peak");
-    const auto quiet = [&](std::size_t from, std::size_t to)
+    std::array<std::int16_t, 256> alone = {};
+    CrackSound{ sound.Direct, {}, 0.f }.Render(alone, Rate, Amplitude, 1);
+    Check(std::abs(at(Late + 4) - alone[Spread + Late + 4] / Height - 0.75f * reflected) < 0.03f, "the reflection follows Delay later, as much weaker as its peak");
+
+    // A crack's 100 ms, 3200 samples: the tail falls by TailDecay, ends in silence and leaves the peak to the shock.
+    std::array<std::int16_t, 3200> tailed = {};
+    std::array<std::int16_t, 3200> again = {};
+    std::array<std::int16_t, 3200> other = {};
+    sound.Render(tailed, Rate, Amplitude, 7);
+    sound.Render(again, Rate, Amplitude, 7);
+    sound.Render(other, Rate, Amplitude, 8);
+    Check(tailed == again, "a seed always gives the same tail");
+    Check(tailed != other, "another seed gives another tail");
+    const auto level = [&](std::size_t from, std::size_t to)
     {
-        return std::all_of(samples.begin() + static_cast<std::ptrdiff_t>(from), samples.begin() + static_cast<std::ptrdiff_t>(to), [](std::int16_t sample)
+        float power = 0.f;
+        for (std::size_t sample = from; sample < to; ++sample)
         {
-            return std::abs(sample) < 0.01f * Height;
-        });
+            const float value = tailed[sample] / Height;
+            power += value * value;
+        }
+        return std::sqrt(power / static_cast<float>(to - from));
     };
-    Check(quiet(Spread + Between + Spread + 1, Late), "silence between the waves");
-    Check(quiet(Spread + Late + Between + Spread + 1, samples.size()), "silence after the reflection");
+    const float early = level(320, 960);
+    Check(early > 0.05f && early < 0.5f, "the tail is heard under the shock");
+    Check(level(1280, 1920) < early * 0.6f, "the tail falls");
+    Check(level(1920, 2560) < level(1280, 1920), "the tail goes on falling");
+    Check(std::abs(static_cast<int>(tailed.back())) < 0.01f * Height, "the tail ends in silence");
 
     // A reflection on top of the direct wave is scaled down rather than clipped.
     const CrackSound overlapping = { { 200.f, 0.0002f }, { 200.f, 0.0002f }, 0.f };
     std::array<std::int16_t, 128> loud = {};
-    overlapping.Render(loud, Rate, 1.f);
+    overlapping.Render(loud, Rate, 1.f, 1);
     const auto largest = std::ranges::max(loud, {}, [](std::int16_t sample)
     {
         return std::abs(static_cast<int>(sample));

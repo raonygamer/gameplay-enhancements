@@ -36,6 +36,7 @@ namespace gameplay
             TraceJoin,        ///< The trace's raycasts' join, the segment's end in its ShotTrace at ESP.
             PlayerTracer,     ///< The player's bullet's hit about to draw its tracer, its frame in EBP.
             PlayerTracerDone, ///< The same hit after its tracer, or past it.
+            ChannelFrame,     ///< The sound frame about to hand every channel's gain to its voice, the system in EBX.
             SiteCount,
         };
 
@@ -147,12 +148,16 @@ namespace gameplay
 
     /// @note The fire routine's trace loop starts each segment at 0x1DC210 and joins its raycasts at 0x1DC33A, its
     ///       stack pointer at the frame's base at both (black::ShotTrace). The player's bullet's hit routine
-    ///       (0x1DB910) reaches its tracer, with BL clear for a bullet-by, at 0x1DBAB2 and goes on at 0x1DBAC3.
-    constinit const std::array<foundry::game::CodeSite, 4> SupersonicCrack::Sites = { {
+    ///       (0x1DB910) reaches its tracer, with BL clear for a bullet-by, at 0x1DBAB2 and goes on at 0x1DBAC3. The
+    ///       sound system's frame (0xBDBE0) hands each channel's gain and pitch to its voice (0xBDC01, 0xB9CA8) and
+    ///       runs the players' frames after (0xBDC25): a sound started from one of those plays its first frame at the
+    ///       gain its channel's last sound had.
+    constinit const std::array<foundry::game::CodeSite, 5> SupersonicCrack::Sites = { {
         { { 0x001DC210 }, "83 3B 04 8A 44 24 13 C6 44 24 14 00 75 ?" },
         { { 0x001DC33A }, "8A 44 24 12 84 C0 0F 84 ? ? ? ? F3 0F 10 4C 24 1C F3 0F 10 84 24 90 00 00 00" },
         { { 0x001DBAB2 }, "8B 15 90 19 2D 00 81 C2 C0 E2 04 00 E8 ? ? ? ? 8B 75 08 83 3E 04" },
         { { 0x001DBAC3 }, "8B 75 08 83 3E 04 74 ? 8B 47 24 85 C0" },
+        { { 0x000BDBFB }, "8D 83 08 B3 00 00 E8 ? ? ? ? 8B 83 88 D3 00 00 33 F6" },
     } };
 
     static_assert(Site::SiteCount == std::tuple_size_v<decltype(SupersonicCrack::Sites)>);
@@ -192,8 +197,10 @@ namespace gameplay
                 const FiringScope scope(firing);
                 original(mode);
             }
+            shots.fetch_add(1, std::memory_order_relaxed);
             if (firing.Sound.Direct.Peak > 0.f)
             {
+                foundry::Logger::Info("crack: source {:.1f} m, gain {:.2f}, delay {:.0f} ms, shots {}", firing.Distance, firing.Sound.GetGain(), firing.Arrival * 1000.f, shots.exchange(0, std::memory_order_relaxed));
                 Hold(firing.Arrival, { 0.f, firing.Source, firing.Distance, firing.Sound });
             }
         });
@@ -269,13 +276,12 @@ namespace gameplay
             }
             return started;
         });
-        hooks.HookFunction(black::SoundChannelPool::Update, [this](auto& original, foundry::GPointer<black::SoundChannelPool> pool)
+        hooks.HookInstruction(Sites[Site::ChannelFrame].Address, [this](bjit::hook::InstructionContext& cpu)
         {
-            original(pool);
-            const black::SoundSystem* const system = black::SoundSystem::Get();
-            if (pool && system && system->Output && system->Output->PassBy && pool == foundry::GPointer<black::SoundChannelPool>::Of(&system->Output->PassBy->Channels))
+            const foundry::GPointer<const black::SoundSystem> system(cpu.GetRegister(Register::EBX));
+            if (system->Output && system->Output->PassBy)
             {
-                Deliver(pool);
+                Deliver(foundry::GPointer<black::SoundChannelPool>::Of(&system->Output->PassBy->Channels));
             }
         });
     }
@@ -440,7 +446,7 @@ namespace gameplay
             {
                 return;
             }
-            crack.Sound.Render(std::span<std::int16_t>(slot->Samples.Get(), WaveSamples), static_cast<float>(Rate), Amplitude);
+            crack.Sound.Render(std::span<std::int16_t>(slot->Samples.Get(), WaveSamples), static_cast<float>(Rate), Amplitude, rendered++);
             const foundry::GPointer<black::SoundChannel> channel = black::SoundChannelPool::Acquire(pool);
             if (!channel)
             {
