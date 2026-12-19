@@ -100,8 +100,8 @@ namespace gameplay
         }
 
         /// @param code Search over the loaded title image.
-        /// @return Whether the shots, their tracing, the bullet-bys, the sniper's whoosh, the pass-by player, the
-        ///         sound memory and the camera are where Gameplay+ expects them.
+        /// @return Whether the shots, their tracing, the bullet-bys, the pass-by player, the sound memory and
+        ///         the camera are where Gameplay+ expects them.
         bool IsSupersonicCrackSupported(const foundry::game::CodeSearch& code)
         {
             if (!black::FireMode::Fire || !black::PassBySound::BulletBy || !black::PassBySound::FrontGain || !black::PassBySound::LFEGain || !black::PassBySound::SurroundGain || !black::PassBySound::OverridePan ||

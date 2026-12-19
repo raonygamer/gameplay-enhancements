@@ -9,7 +9,6 @@
 #include <foundry/black/Game.hpp>
 #include <foundry/black/Physics.hpp>
 #include <foundry/black/Sound.hpp>
-#include <foundry/black/Weapon.hpp>
 #include <foundry/game/CodeSite.hpp>
 #include <foundry/ui/options/ModSettingsPage.hpp>
 
@@ -29,15 +28,15 @@ namespace gameplay
     /// The crack of a supersonic bullet: the shock wave its Mach cone drags, heard where and when the cone sweeps
     /// past the camera, in place of the game's bullet-by for the weapons that fire faster than sound.
     ///
-    /// The game plays a bullet-by, a whiz, at once on most of the AI's shots that miss or hit near the camera, and
-    /// of the player's bullets' hits, and a sniper's "Sniper In" whoosh at the camera the moment it fires. Here the
-    /// shots of a weapon a ProjectileTable lists faster than sound and with a calibre play neither. Each straight piece of such a shot's path the game traces, from the muzzle and from each
+    /// The game plays a bullet-by, a whiz, at once on most of the AI's shots that miss or hit near the camera, and of
+    /// the player's bullets' hits. Here the shots of a weapon a ProjectileTable lists faster than sound and with a
+    /// calibre play none. Each straight piece of such a shot's path the game traces, from the muzzle and from each
     /// ricochet, gives the crack the camera hears from it, if any, and the loudest of the shot's waits until the
     /// level's time reaches its arrival. It then plays through the pass-by player as a bullet-by plays: from where on
     /// the path the crack came, with the bullet-by's speaker gains. Its wave is a CrackSound, the N wave and its
-    /// reflection off the ground under the player, as loud for the ear as the real crack, rendered into one of the
-    /// few waves the mod keeps in the level's sound memory. The player's own bullets make no crack where the camera
-    /// is, behind them.
+    /// reflection off the ground under the player, as loud for the ear as the real crack, rendered into one of the few
+    /// waves the mod keeps in the level's sound memory. The player's own bullets make no crack where the camera is,
+    /// behind them.
     ///
     /// Its settings are on AUDIO's SUPERSONIC page: the crack itself, its volume, and whether the player's own
     /// bullets keep the game's bullet-by.
@@ -49,7 +48,7 @@ namespace gameplay
     {
     public:
         /// The instructions it hooks, in the order its sites list them.
-        static const std::array<foundry::game::CodeSite, 6> Sites;
+        static const std::array<foundry::game::CodeSite, 4> Sites;
         /// The waves' samples a second: the sound processor's own rate.
         static constexpr std::uint32_t Rate = 48000;
         /// Samples a wave holds: 16 ms, a crack played CrackSound::MinDuration long and its ground reflection, which
@@ -109,9 +108,6 @@ namespace gameplay
         /// @return The projectiles of the weapon it fires, if they crack: with the crack on and its waves made,
         ///         faster than sound and of a known calibre; otherwise null.
         const ProjectileTable::Projectile* FindCracking(bjit::guest::Address mode) const noexcept;
-        /// @param weapon A weapon, or null.
-        /// @return The projectiles it fires, if they crack, as for a fire mode of it; otherwise null.
-        const ProjectileTable::Projectile* FindCracking(foundry::GPointer<const black::WeaponInstance> weapon) const noexcept;
         /// Holds a shot's loudest crack until it arrives.
         ///
         /// @param arrival Seconds from the shot until it arrives.
