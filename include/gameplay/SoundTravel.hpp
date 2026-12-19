@@ -24,11 +24,13 @@ namespace gameplay
     ///
     /// The game starts each of these sounds, and lets every AI character hear a noise, the moment it happens. Here
     /// each waits its distance over the speed of sound in the level's time, then reaches the game as it would have:
-    /// a shot's signal before its weapon sound's next frame update, an impact before the impact player plays its
-    /// queue, an explosion before the explosion player starts the frame's, a noise before its brain's next thought.
-    /// The parts of an explosion the game schedules for later wait as long again. A weapon keeps the delay it
-    /// started firing with while it fires, so that its shots keep their spacing and a looping weapon's loop holds. A
-    /// delay under half a step of the level's time is not held.
+    /// a shot's signal before its weapon sound's next frame update, an explosion before the explosion player starts
+    /// the frame's, a noise before its brain's next thought. An impact waits once the impact player chose it to play
+    /// among its frame's, so that the game keeps choosing, among the sounds made together, which play: it is taken
+    /// out of the frame it was queued in, and queued again, not contesting, before the impact player finds the
+    /// samples of a later frame's. The parts of an explosion the game schedules for later wait as long again. A
+    /// weapon keeps the delay it started firing with while it fires, so that its shots keep their spacing and a
+    /// looping weapon's loop holds. A delay under half a step of the level's time is not held.
     ///
     /// @note Runs on the title's threads. A shot is replayed only to the weapon sound that fired it, still claimed
     ///       for the same sound, and a noise heard only by the same character's brain. What a level held goes when
@@ -45,7 +47,8 @@ namespace gameplay
         static constexpr std::size_t ShotCapacity = 256;
         /// The most noises held for the brains at once; more are heard when made.
         static constexpr std::size_t NoiseCapacity = 1024;
-        /// The most impacts held at once; more are sounded when they happen. The game queues at most 64 a frame.
+        /// The most impacts held at once; more are sounded when they happen. The game plays at most
+        /// black::ImpactSound::Capacity a frame.
         static constexpr std::size_t ImpactCapacity = 1024;
         /// The most explosions' announcements, requests and bass sounds held at once; more are sounded at once.
         static constexpr std::size_t BlastCapacity = 64;
@@ -90,11 +93,10 @@ namespace gameplay
             black::Vector4 Position;                      ///< Where it was made.
         };
 
-        /// An impact's sound, as its caller asked the impact player for it.
+        /// An impact's sound the impact player chose to play, as its caller asked for it.
         struct Impact
         {
             black::ImpactRequest Request; ///< The request.
-            std::uint32_t Flag;           ///< The flag queued beside it.
         };
 
         /// What a blast asks of the explosion player.
@@ -157,12 +159,12 @@ namespace gameplay
         /// @param maker Who made it, or null.
         /// @return Whether it holds the noise; otherwise the caller lets the brain hear it now.
         bool Hold(foundry::GPointer<black::Hearing> hearing, std::uint32_t noise, const black::Vector4& position, float loudness, foundry::GPointer<black::Character> maker);
-        /// Holds an impact for its player.
+        /// Holds the sounds the impact player is about to play, and silences them for the frame.
         ///
-        /// @param player The impact player.
-        /// @param impact The impact.
-        /// @return Whether it holds the impact; otherwise the caller queues it now.
-        bool Hold(foundry::GPointer<black::ImpactSound> player, const Impact& impact);
+        /// @param player The impact player, its frame's sounds chosen and their samples found.
+        /// @param count How many of its queue's first sounds may be held: those queued in the frame, before the
+        ///        held sounds queued again.
+        void Hold(foundry::GPointer<black::ImpactSound> player, std::uint32_t count);
         /// Holds a blast's part for the explosion player.
         ///
         /// @param blast The part.
@@ -180,6 +182,17 @@ namespace gameplay
         /// @return Whether it holds the event.
         template <typename Event>
         bool Hold(Line<Event>& line, std::uint32_t listener, const black::Vector4& from, const black::Vector4& to, const Event& event);
+        /// Holds an event on its line until it is due, and logs the line once when it is full.
+        ///
+        /// @tparam Event What the line holds.
+        /// @param line The line.
+        /// @param listener Who the event is for.
+        /// @param due When it is due, in the level's time.
+        /// @param event The event.
+        /// @return Whether it holds the event.
+        /// @note Called with mutex held.
+        template <typename Event>
+        bool Put(Line<Event>& line, std::uint32_t listener, float due, const Event& event);
         /// Moves the events due for a listener off their line.
         ///
         /// @tparam Event What the line holds.
@@ -196,10 +209,11 @@ namespace gameplay
         ///
         /// @param brain The brain about to think.
         void Deliver(foundry::GPointer<black::AIBrain> brain);
-        /// Queues the impacts held for the impact player that are due.
+        /// Queues the impacts held for the impact player that are due, not contesting.
         ///
-        /// @param player The impact player about to play its queue.
-        void Deliver(foundry::GPointer<black::ImpactSound> player);
+        /// @param player The impact player about to find its frame's samples, its frame's sounds chosen.
+        /// @return Where the impacts queued start in its queue.
+        std::uint32_t Deliver(foundry::GPointer<black::ImpactSound> player);
         /// Passes the blasts' parts that are due on to the explosion player.
         ///
         /// @param player The explosion player about to start the frame's explosion.
@@ -217,6 +231,7 @@ namespace gameplay
         Line<Impact> impactLine = { "impact", ImpactCapacity }; ///< Impacts held for the impact player.
         Line<Blast> blastLine = { "blast", BlastCapacity };     ///< Blasts' parts held for the explosion player.
         std::unordered_map<std::uint32_t, float> burstDelay;    ///< Each weapon sound's delay since it started firing, in seconds.
+        std::atomic_flag queueFull;                             ///< Set once the impact player's queue is logged full.
         /// The explosion player last seen starting a frame's explosion, which the blasts' parts are held for.
         foundry::GPointer<black::ExplosionSound> explosionPlayer;
         const black::World* world = nullptr; ///< The level last read.

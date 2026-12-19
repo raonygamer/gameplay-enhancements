@@ -7,7 +7,9 @@
 #include <foundry/HookGroup.hpp>
 #include <foundry/Logger.hpp>
 #include <foundry/Runtime.hpp>
+#include <foundry/black/AI.hpp>
 #include <foundry/black/Camera.hpp>
+#include <foundry/black/Character.hpp>
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/black/Weapon.hpp>
 #include <foundry/ui/options/OptionCatalog.hpp>
@@ -36,13 +38,15 @@ namespace gameplay
             TraceJoin,        ///< The trace's raycasts' join, the segment's end in its ShotTrace at ESP.
             PlayerTracer,     ///< The player's bullet's hit about to draw its tracer, its frame in EBP.
             PlayerTracerDone, ///< The same hit after its tracer, or past it.
+            SniperWhoosh,     ///< The sniping behaviour's shot about to play its Sniper In whoosh, itself in EDI.
+            SniperWhooshDone, ///< The same shot past its whoosh.
             SiteCount,
         };
 
         /// The SUPERSONIC page's settings, by their index in its definitions.
         enum Setting : std::size_t
         {
-            Enabled, ///< Whether the supersonic weapons crack, in place of their bullet-bys.
+            Enabled, ///< Whether the supersonic weapons crack, in place of their bullet-bys and the sniper's whoosh.
             Volume,  ///< The cracks' volume, in percent.
             OwnWhiz, ///< Whether the player's own bullets keep the game's bullet-by.
             SettingCount,
@@ -147,12 +151,16 @@ namespace gameplay
 
     /// @note The fire routine's trace loop starts each segment at 0x1DC210 and joins its raycasts at 0x1DC33A, its
     ///       stack pointer at the frame's base at both (black::ShotTrace). The player's bullet's hit routine
-    ///       (0x1DB910) reaches its tracer, with BL clear for a bullet-by, at 0x1DBAB2 and goes on at 0x1DBAC3.
-    constinit const std::array<foundry::game::CodeSite, 4> SupersonicCrack::Sites = { {
+    ///       (0x1DB910) reaches its tracer, with BL clear for a bullet-by, at 0x1DBAB2 and goes on at 0x1DBAC3. The
+    ///       sniping behaviour's frame calls the pass-by player's Sniper In whoosh at 0x1AC113, the pass-by player in
+    ///       ESI, and goes on at 0x1AC118, which reads no register the call leaves (black::SnipingBehaviour).
+    constinit const std::array<foundry::game::CodeSite, 6> SupersonicCrack::Sites = { {
         { { 0x001DC210 }, "83 3B 04 8A 44 24 13 C6 44 24 14 00 75 ?" },
         { { 0x001DC33A }, "8A 44 24 12 84 C0 0F 84 ? ? ? ? F3 0F 10 4C 24 1C F3 0F 10 84 24 90 00 00 00" },
         { { 0x001DBAB2 }, "8B 15 90 19 2D 00 81 C2 C0 E2 04 00 E8 ? ? ? ? 8B 75 08 83 3E 04" },
         { { 0x001DBAC3 }, "8B 75 08 83 3E 04 74 ? 8B 47 24 85 C0" },
+        { { 0x001AC113 }, "E8 ? ? ? ? 8B 57 48 8B 82 8C 00 00 00 8B 90 9C 02 00 00 8D 88 A0 00 00 00" },
+        { { 0x001AC118 }, "8B 57 48 8B 82 8C 00 00 00 8B 90 9C 02 00 00 8D 88 A0 00 00 00 8B 82 F4 00 00 00" },
     } };
 
     static_assert(Site::SiteCount == std::tuple_size_v<decltype(SupersonicCrack::Sites)>);
@@ -259,6 +267,16 @@ namespace gameplay
         {
             Quiet = false;
         });
+        hooks.HookInstruction(Sites[Site::SniperWhoosh].Address, [this](bjit::hook::InstructionContext& cpu)
+        {
+            const foundry::GPointer<black::SnipingBehaviour> sniping(cpu.GetRegister(Register::EDI));
+            const foundry::GPointer<black::AIBrain> brain = sniping ? sniping->Common.Brain : nullptr;
+            const foundry::GPointer<black::Character> body = brain ? brain->Body : nullptr;
+            if (body && FindCracking(body->Weapon))
+            {
+                cpu.ContinueAt(Sites[Site::SniperWhooshDone].Address);
+            }
+        });
         hooks.HookFunction(black::SoundOutput::Configure, [this](auto& original, std::uint32_t mode, foundry::GPointer<black::SoundOutput> output)
         {
             const foundry::GPointer<void> before = output ? output->Setup : foundry::GPointer<void>();
@@ -282,12 +300,16 @@ namespace gameplay
 
     const ProjectileTable::Projectile* SupersonicCrack::FindCracking(bjit::guest::Address mode) const noexcept
     {
+        const foundry::GPointer<const black::FireMode> fired(mode);
+        return fired ? FindCracking(fired->Weapon) : nullptr;
+    }
+
+    const ProjectileTable::Projectile* SupersonicCrack::FindCracking(foundry::GPointer<const black::WeaponInstance> weapon) const noexcept
+    {
         if (!ready.load(std::memory_order_acquire) || !settings.IsEnabled(Setting::Enabled))
         {
             return nullptr;
         }
-        const foundry::GPointer<const black::FireMode> fired(mode);
-        const foundry::GPointer<const black::WeaponInstance> weapon = fired ? fired->Weapon : nullptr;
         if (!weapon || !weapon->Definition)
         {
             return nullptr;

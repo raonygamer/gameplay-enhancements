@@ -14,6 +14,21 @@ namespace gameplay
         /// Set on a thread while it replays a held event, so that the replay reaches the game as it happened.
         thread_local bool Replaying = false;
 
+        /// Where the impacts a thread queued again start in an impact player's queue, from its Resolve to its Play,
+        /// which the frame update calls one after the other (0x151699 to 0x1516A5).
+        struct ReplayedImpact
+        {
+            std::uint32_t Player; ///< The impact player's address, or zero for none.
+            std::uint32_t First;  ///< The index of the first one in its queue.
+        };
+
+        /// The impacts the thread last queued again.
+        thread_local ReplayedImpact Replayed = {};
+
+        /// The flag that queues an impact not contesting, so that it plays whatever else its frame queued: an
+        /// impact queued again already won its own frame's choice.
+        constexpr std::uint32_t NotContesting = 0;
+
         /// Marks the thread as replaying for its lifetime.
         class Replay
         {
@@ -93,16 +108,21 @@ namespace gameplay
             Deliver(sound);
             original(sound, elapsed);
         });
-        hooks.HookFunction(black::ImpactSound::Queue, [this](auto& original, foundry::GPointer<const black::ImpactRequest> request, foundry::GPointer<black::ImpactSound> player, std::uint32_t flag)
+        hooks.HookFunction(black::ImpactSound::Resolve, [this](auto& original, foundry::GPointer<black::ImpactSound> player)
         {
-            if (Replaying || !request || !player || !Hold(player, { *request, flag }))
+            if (player)
             {
-                original(request, player, flag);
+                Replayed = { player.GetAddress(), Deliver(player) };
             }
+            original(player);
         });
         hooks.HookFunction(black::ImpactSound::Play, [this](auto& original, foundry::GPointer<black::ImpactSound> player)
         {
-            Deliver(player);
+            if (player)
+            {
+                Hold(player, Replayed.Player == player.GetAddress() ? Replayed.First : player->Count);
+            }
+            Replayed = {};
             original(player);
         });
         hooks.HookFunction(black::ExplosionSound::Announce, [this](auto& original, std::int32_t kind, foundry::GPointer<black::ExplosionSound> player, foundry::GPointer<const black::Vector4> position)
@@ -181,15 +201,7 @@ namespace gameplay
         }
         // No shot passes one its weapon fired earlier.
         const float due = std::max(clock->Now + delay, lastDue.value_or(0.f));
-        if (!shotLine.Held.Hold(listener, due, { sound->Definition, position, interval }))
-        {
-            if (!shotLine.Full.test_and_set(std::memory_order_relaxed))
-            {
-                foundry::Logger::Warn("sound travel: {} line full, capacity {}", shotLine.Name, shotLine.Held.GetCapacity());
-            }
-            return false;
-        }
-        return true;
+        return Put(shotLine, listener, due, { sound->Definition, position, interval });
     }
 
     bool SoundTravel::Hold(foundry::GPointer<black::Hearing> hearing, std::uint32_t noise, const black::Vector4& position, float loudness, foundry::GPointer<black::Character> maker)
@@ -203,10 +215,39 @@ namespace gameplay
         return Hold(noiseLine, brain.GetAddress(), position, body->Position, Noise{ hearing, body, maker, noise, loudness, position });
     }
 
-    bool SoundTravel::Hold(foundry::GPointer<black::ImpactSound> player, const Impact& impact)
+    void SoundTravel::Hold(foundry::GPointer<black::ImpactSound> player, std::uint32_t count)
     {
         const black::Camera* const camera = black::Camera::Get();
-        return camera && Hold(impactLine, player.GetAddress(), impact.Request.Position, camera->Position, impact);
+        if (!camera)
+        {
+            return;
+        }
+        black::ImpactSound& sounds = *player;
+        const std::uint32_t end = std::min({ count, sounds.Count, black::ImpactSound::Capacity });
+        const std::lock_guard lock(mutex);
+        const std::optional<Clock> clock = Advance();
+        if (!clock)
+        {
+            return;
+        }
+        for (std::uint32_t index = 0; index < end; ++index)
+        {
+            black::ImpactEntry& sound = sounds.Queued[index];
+            if (sound.Silent != 0)
+            {
+                continue;
+            }
+            const float delay = Distance(sound.Request.Position, camera->Position) / SpeedOfSound;
+            if (delay < clock->Step / 2)
+            {
+                continue;
+            }
+            if (!Put(impactLine, player.GetAddress(), clock->Now + delay, Impact{ sound.Request }))
+            {
+                return;
+            }
+            sound.Silent = 1;
+        }
     }
 
     bool SoundTravel::Hold(const Blast& blast)
@@ -231,19 +272,21 @@ namespace gameplay
         const float delay = Distance(from, to) / SpeedOfSound;
         const std::lock_guard lock(mutex);
         const std::optional<Clock> clock = Advance();
-        if (!clock || delay < clock->Step / 2)
+        return clock && delay >= clock->Step / 2 && Put(line, listener, clock->Now + delay, event);
+    }
+
+    template <typename Event>
+    bool SoundTravel::Put(Line<Event>& line, std::uint32_t listener, float due, const Event& event)
+    {
+        if (line.Held.Hold(listener, due, event))
         {
-            return false;
+            return true;
         }
-        if (!line.Held.Hold(listener, clock->Now + delay, event))
+        if (!line.Full.test_and_set(std::memory_order_relaxed))
         {
-            if (!line.Full.test_and_set(std::memory_order_relaxed))
-            {
-                foundry::Logger::Warn("sound travel: {} line full, capacity {}", line.Name, line.Held.GetCapacity());
-            }
-            return false;
+            foundry::Logger::Warn("sound travel: {} line full, capacity {}", line.Name, line.Held.GetCapacity());
         }
-        return true;
+        return false;
     }
 
     template <typename Event>
@@ -303,25 +346,34 @@ namespace gameplay
         }
     }
 
-    void SoundTravel::Deliver(foundry::GPointer<black::ImpactSound> player)
+    std::uint32_t SoundTravel::Deliver(foundry::GPointer<black::ImpactSound> player)
     {
+        const std::uint32_t first = player->Count;
         thread_local std::vector<Impact> due;
         Release(impactLine, player.GetAddress(), due);
         if (due.empty())
         {
-            return;
+            return first;
         }
         const foundry::GPointer<black::ImpactRequest> request = GetScratch<black::ImpactRequest>();
         if (!request)
         {
-            return;
+            return first;
         }
         for (const Impact& impact : due)
         {
+            if (player->Count >= black::ImpactSound::Capacity)
+            {
+                if (!queueFull.test_and_set(std::memory_order_relaxed))
+                {
+                    foundry::Logger::Warn("sound travel: impact queue full, capacity {}", black::ImpactSound::Capacity);
+                }
+                break;
+            }
             *request = impact.Request;
-            const Replay replay;
-            black::ImpactSound::Queue(request, player, impact.Flag);
+            black::ImpactSound::Queue(request, player, NotContesting);
         }
+        return first;
     }
 
     void SoundTravel::Deliver(foundry::GPointer<black::ExplosionSound> player)

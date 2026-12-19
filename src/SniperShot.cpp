@@ -26,30 +26,40 @@ namespace gameplay
             float Gap;           ///< How far its path passes from the body's axis, in metres.
         };
 
+        /// @param a One vector.
+        /// @param b The other.
         /// @return The dot product of a and b.
         float Dot(const black::Vector3& a, const black::Vector3& b) noexcept
         {
             return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
         }
 
+        /// @param a A point.
+        /// @param b The point to take from it.
         /// @return a less b.
         black::Vector3 Subtract(const black::Vector3& a, const black::Vector3& b) noexcept
         {
             return { a[0] - b[0], a[1] - b[1], a[2] - b[2] };
         }
 
+        /// @param a A point.
+        /// @param b A direction.
+        /// @param scale How far along it.
         /// @return a plus b times scale.
         black::Vector3 AddScaled(const black::Vector3& a, const black::Vector3& b, float scale) noexcept
         {
             return { a[0] + b[0] * scale, a[1] + b[1] * scale, a[2] + b[2] * scale };
         }
 
+        /// @param a A vector.
         /// @return The length of a.
         float Length(const black::Vector3& a) noexcept
         {
             return std::sqrt(Dot(a, a));
         }
 
+        /// @param a One vector.
+        /// @param b The other.
         /// @return The angle between a and b, in radians, or zero where either has no length.
         float Angle(const black::Vector3& a, const black::Vector3& b) noexcept
         {
@@ -63,6 +73,10 @@ namespace gameplay
 
         /// The least distance between two segments (C. Ericson, Real-Time Collision Detection, 2005, 5.1.9).
         ///
+        /// @param start Where one segment starts.
+        /// @param end Where it ends.
+        /// @param otherStart Where the other starts.
+        /// @param otherEnd Where the other ends.
         /// @return The distance between [start, end] and [otherStart, otherEnd].
         float SegmentDistance(const black::Vector3& start, const black::Vector3& end, const black::Vector3& otherStart, const black::Vector3& otherEnd) noexcept
         {

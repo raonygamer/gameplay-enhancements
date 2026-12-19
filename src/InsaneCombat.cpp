@@ -45,12 +45,14 @@ namespace gameplay
         /// The WA2000's name.
         constexpr std::uint64_t SniperRifle = *black::ResourceKey::Encode("BG1_SNR");
 
+        /// @param point A point with a fourth component.
         /// @return The point's first three components.
         black::Vector3 ToVector3(const std::array<float, 4>& point) noexcept
         {
             return { point[0], point[1], point[2] };
         }
 
+        /// @param character A character.
         /// @return Whether the character is an enemy, run by a brain of an enemy's type.
         bool IsEnemy(const black::Character& character) noexcept
         {
@@ -58,6 +60,7 @@ namespace gameplay
             return brain && brain->Type >= black::AIBrain::FirstEnemy;
         }
 
+        /// @param hit A bullet's hit.
         /// @return Whether the hit's bullet came from a WA2000.
         bool IsFromSniperRifle(const black::BulletHit& hit) noexcept
         {
@@ -95,6 +98,7 @@ namespace gameplay
             return { head, toward, std::numbers::pi_v<float> };
         }
 
+        /// @param shooter The character whose shot it is.
         /// @return The tangent of the widest angle the character's shot strays by on INSANE, from its weapon's
         ///         primary fire mode at its widest, or zero without one.
         float GetStray(const black::Character& shooter) noexcept
