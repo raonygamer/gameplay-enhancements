@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.8.4 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.8.5 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
@@ -54,7 +54,7 @@ if(NOT MSVC)
     target_link_options(GameplayEnhancements PRIVATE "LINKER:--no-undefined" "LINKER:--exclude-libs,ALL")
 endif()
 foundry_add_mod(GameplayEnhancements ID gameplay-enhancements LIBRARY GameplayEnhancements UUID b6f892dd-423f-484b-a563-52e81e95be9a
-    NAME "Gameplay+" AUTHOR rydev DESCRIPTION "The INSANE difficulty, harder than Black Ops and unlocked mission by mission by completing Hard, an operator profile that counts it, shots at their weapons' projectile speeds, gunfire, impacts and explosions heard once their sound has travelled, duller the farther it came, and supersonic bullets' crack."
+    NAME "Gameplay+" AUTHOR rydev DESCRIPTION "Adds INSANE difficulty, bullet travel time, sound delay and supersonic cracks."
     MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/mod.json.in" PACKAGE_DIR "${package}")
 add_custom_command(TARGET GameplayEnhancements POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E tar cf "${CMAKE_BINARY_DIR}/gameplay-enhancements@${PROJECT_VERSION}.bmod"

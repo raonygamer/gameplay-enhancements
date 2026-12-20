@@ -1,7 +1,7 @@
 {
   "keys": {
     "gameplay-enhancements/insane": "INSANE",
-    "gameplay-enhancements/insane_description": "All Primary, Secondary and Destruction objectives. No rewards.\n\nUp to three weapons.\nOnly one healthpack, which heals 75% less.\nAll weapons twice as accurate.\nEnemies hit 50% harder but have a third less health.\nDistant snipers above you kill in one shot, but their first shot always misses.",
+    "gameplay-enhancements/insane_description": "Complete all Primary, Secondary and Destruction objectives. No rewards.\n\nCarry three weapons and one healthpack. It heals 75% less.\nAll weapons are twice as accurate.\nEnemies deal 50% more damage and have a third less health.\nDistant snipers above you miss once. The next hit kills you.",
     "gameplay-enhancements/supersonic": "SUPERSONIC",
     "gameplay-enhancements/supersonic_crack": "BULLET CRACK",
     "gameplay-enhancements/crack_volume": "CRACK VOLUME",

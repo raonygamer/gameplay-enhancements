@@ -69,7 +69,7 @@ A save without this file loads with INSANE unplayed, and the next save writes it
 
 ## Install
 
-The release `.bmod` ships Linux and Windows AMD64 plus Android ARM64 libraries for bRunner 1.0.442 and bFoundry 1.1.309 (mod API 62). On desktop use **Mods → Import** and restart. On Android put the file in `Android/media/dev.raony.brunner/mods/` and restart.
+The release `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries for bRunner 1.0.443 and bFoundry 1.1.310 (mod API 62). Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
 
 ## Build
 
