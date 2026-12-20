@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.8.3 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.8.4 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
@@ -58,7 +58,7 @@ foundry_add_mod(GameplayEnhancements ID gameplay-enhancements LIBRARY GameplayEn
     MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/mod.json.in" PACKAGE_DIR "${package}")
 add_custom_command(TARGET GameplayEnhancements POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E tar cf "${CMAKE_BINARY_DIR}/gameplay-enhancements@${PROJECT_VERSION}.bmod"
-        --format=zip mod.json "$<TARGET_FILE_NAME:GameplayEnhancements>" LICENSE assets
+        --format=zip mod.json lib LICENSE assets
     WORKING_DIRECTORY "${package}" VERBATIM)
 
 option(GAMEPLAY_BUILD_TESTS "Build Gameplay+ tests" ${PROJECT_IS_TOP_LEVEL})

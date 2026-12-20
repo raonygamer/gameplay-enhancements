@@ -69,7 +69,7 @@ A save without this file loads with INSANE unplayed, and the next save writes it
 
 ## Install
 
-Import `gameplay-enhancements@<version>.bmod` through **Mods → Import** and restart. Gameplay+ needs bFoundry 1.1.301 or later in the 1.x series, with mod API 62.
+The release `.bmod` ships Linux and Windows AMD64 plus Android ARM64 libraries for bRunner 1.0.442 and bFoundry 1.1.309 (mod API 62). On desktop use **Mods → Import** and restart. On Android put the file in `Android/media/dev.raony.brunner/mods/` and restart.
 
 ## Build
 
