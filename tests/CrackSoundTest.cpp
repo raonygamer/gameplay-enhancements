@@ -30,11 +30,11 @@ namespace
         return std::abs(value - expected) <= tolerance;
     }
 
-    /// The sample rate the checks render at, at which MinDuration is 32 samples.
+    /// The sample rate the checks render at, at which ReferenceDuration is 32 samples.
     constexpr float Rate = 32000.f;
     /// The rendered direct wave's front shock's height, as a fraction of full scale.
-    constexpr float Amplitude = 0.5f;
-    /// That height in 16-bit samples.
+    constexpr float Amplitude = 0.25f;
+    /// The peak pressure in 16-bit samples.
     constexpr float Height = Amplitude * 32767.f;
 }
 
@@ -52,33 +52,34 @@ int main()
     Check(CrackSound{ { fullPeak * 4.f, 0.00025f }, {}, 0.f }.GetGain() == 1.f, "a louder crack plays at full gain");
     Check(CrackSound{}.GetGain() == 0.f, "no wave plays at no gain");
 
-    // A wave longer than MinDuration plays its own length, at a gain whose square over that length keeps its exposure.
+    // A wave longer than ReferenceDuration plays its own length, at a gain whose square over that length keeps its exposure.
     const CrackSound longer = { { 100.f, 0.002f }, {}, 0.f };
     const float exposure = 100.f * 100.f * 0.002f / 3.f;
     const float gain = longer.GetGain();
-    Check(Near(gain * gain * 0.002f, exposure / CrackSound::FullExposure * CrackSound::MinDuration, 1e-6f), "a long wave keeps its exposure");
+    Check(Near(gain * gain * 0.002f, exposure / CrackSound::FullExposure * CrackSound::ReferenceDuration, 1e-6f), "a long wave keeps its exposure");
 
-    // A 0.2 ms wave plays 1 ms long, 32 samples; its reflection, half as strong, 3 ms (96 samples) later.
-    constexpr std::size_t Spread = NWave::Spread;
-    constexpr std::size_t Between = 32;
+    // A quarter millisecond separates the shocks by eight samples. Give the ground
+    // reflection a different duration so a shared length would fail this check.
     constexpr std::size_t Late = 96;
-    const CrackSound sound = { { 200.f, 0.0002f }, { 100.f, 0.0002f }, static_cast<float>(Late) / Rate };
-    std::array<std::int16_t, 256> samples = {};
-    samples.fill(1);
+    const CrackSound sound = { { 200.f, 0.00025f }, { 100.f, 0.000375f }, static_cast<float>(Late) / Rate };
+    std::array<std::int16_t, 144> samples = {};
+    std::array<float, 144> expected = {};
+    sound.Direct.Add(expected, Rate, NWave::Spread, 1.f);
+    sound.Reflected.Add(expected, Rate, NWave::Spread + Late, CrackSound::GroundReflection * 0.5f);
     sound.Render(samples, Rate, Amplitude, 1);
-    const auto at = [&](std::size_t sample)
-    {
-        return samples[Spread + sample] / Height;
-    };
-    Check(std::abs(at(0) - 0.5f) < 0.03f, "the front shock lands Spread samples in");
-    Check(std::abs(at(4) - 0.75f) < 0.03f, "the pressure falls from the front shock over MinDuration");
-    Check(std::abs(at(Between / 2)) < 0.03f, "the pressure crosses the air's halfway through MinDuration");
-    Check(std::abs(at(Between - 4) + 0.75f) < 0.03f, "the pressure falls under the air's toward the rear shock");
-    // The same seed gives the same tail, so that the reflection is all that differs without it.
-    const float reflected = CrackSound::GroundReflection * 0.5f;
-    std::array<std::int16_t, 256> alone = {};
+    std::array<std::int16_t, 144> alone = {};
     CrackSound{ sound.Direct, {}, 0.f }.Render(alone, Rate, Amplitude, 1);
-    Check(std::abs(at(Late + 4) - alone[Spread + Late + 4] / Height - 0.75f * reflected) < 0.03f, "the reflection follows Delay later, as much weaker as its peak");
+    std::array<std::int16_t, 32> pulse = {};
+    sound.Render(pulse, Rate, Amplitude, 1);
+    for (std::size_t i = 0; i < 8; ++i)
+    {
+        const auto at = NWave::Spread + i;
+        Check(Near(pulse[at] / Height, expected[at], 0.002f), "the direct wave keeps its calculated duration and energy");
+    }
+    for (std::size_t i = Late; i < samples.size(); ++i)
+    {
+        Check(Near((samples[i] - alone[i]) / Height, expected[i], 0.002f), "reflection keeps its own duration, delay and relative pressure");
+    }
 
     // A crack's 100 ms, 3200 samples: the tail falls by TailDecay, ends in silence and leaves the peak to the shock.
     std::array<std::int16_t, 3200> tailed = {};
@@ -105,7 +106,7 @@ int main()
     Check(level(1920, 2560) < level(1280, 1920), "the tail goes on falling");
     Check(std::abs(static_cast<int>(tailed.back())) < 0.01f * Height, "the tail ends in silence");
 
-    // A reflection on top of the direct wave is scaled down rather than clipped.
+    // A simultaneous reflection passes through the peak limiter.
     const CrackSound overlapping = { { 200.f, 0.0002f }, { 200.f, 0.0002f }, 0.f };
     std::array<std::int16_t, 128> loud = {};
     overlapping.Render(loud, Rate, 1.f, 1);
@@ -117,7 +118,24 @@ int main()
     {
         return std::abs(static_cast<int>(sample)) >= 32767;
     });
-    // Only the two extremes, the front shock's overshoot and the rear one's, reach full scale.
-    Check(std::abs(static_cast<int>(largest)) > 32000 && clipped <= 2, "overlapping waves fit full scale");
+    // The limiter leaves a little headroom even on coincident peaks.
+    Check(std::abs(static_cast<int>(largest)) > 30000 && clipped == 0, "overlapping waves fit full scale");
+    const CrackSound close = { { 800.f, 0.00016f }, {}, 0.f };
+    const auto power = [&](float amplitude)
+    {
+        std::array<std::int16_t, 4800> wave = {};
+        close.Render(wave, 48000.f, amplitude, 9);
+        float energy = 0.f;
+        for (const auto value : wave)
+        {
+            const float normalized = value / 32767.f;
+            energy += normalized * normalized;
+        }
+        return energy / static_cast<float>(wave.size());
+    };
+    const float normal = power(0.9f);
+    Check(normal > 0.005f && normal < 0.025f, "a short rifle crack stays near the reference playback level");
+    Check(power(1.8f) > 2.f * normal, "boost is audible above channel unity");
+    Check(power(0.f) == 0.f, "zero amplitude is silent");
     return failures;
 }

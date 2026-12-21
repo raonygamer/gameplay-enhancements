@@ -34,7 +34,7 @@ namespace gameplay
     /// ricochet, gives the crack the camera hears from it, if any, and the loudest of the shot's waits until the
     /// level's time reaches its arrival. It then plays through the pass-by player as a bullet-by plays: from where on
     /// the path the crack came, with the bullet-by's speaker gains. Its wave is a CrackSound, the N wave, its
-    /// reflection off the ground under the player and its tail, as loud for the ear as the real crack, rendered into
+    /// reflection off the ground under the player and its tail, rendered into
     /// one of the few waves the mod keeps in the level's sound memory. The player's own bullets make no crack where the
     /// camera is, behind them.
     ///
@@ -56,9 +56,8 @@ namespace gameplay
         static constexpr std::uint32_t WaveSamples = 4800;
         /// Waves kept, one a crack playing at once; a crack due while every wave plays is dropped.
         static constexpr std::size_t WaveCount = 8;
-        /// The direct wave's front shock's height in a wave, as a fraction of its full scale, leaving the shock's
-        /// overshoot room.
-        static constexpr float Amplitude = 0.8f;
+        /// Reference playback level before duration compensation and peak limiting.
+        static constexpr float Amplitude = 0.9f;
         /// The most cracks held at once; more are dropped.
         static constexpr std::size_t Capacity = 64;
         /// How long past its time a held crack may wait for the pass-by player, in seconds, before it is dropped.

@@ -436,7 +436,7 @@ namespace gameplay
         }
         for (const Crack& crack : due)
         {
-            const float gain = std::min(1.f, crack.Sound.GetGain() * volume);
+            const float gain = crack.Sound.GetGain() * volume;
             if (!(gain > QuietestGain))
             {
                 continue;
@@ -446,7 +446,7 @@ namespace gameplay
             {
                 return;
             }
-            crack.Sound.Render(std::span<std::int16_t>(slot->Samples.Get(), WaveSamples), static_cast<float>(Rate), Amplitude, rendered++);
+            crack.Sound.Render(std::span<std::int16_t>(slot->Samples.Get(), WaveSamples), static_cast<float>(Rate), Amplitude * std::max(1.f, gain), rendered++);
             const foundry::GPointer<black::SoundChannel> channel = black::SoundChannelPool::Acquire(pool);
             if (!channel)
             {
@@ -459,7 +459,7 @@ namespace gameplay
             play.Position = crack.Source;
             play.Velocity = {};
             play.Sample = slot->Sample;
-            play.Gain = gain;
+            play.Gain = std::min(1.f, gain);
             play.Level = 0.f;
             play.MinDistance = std::min(crack.Distance, play.MaxDistance);
             play.Group = black::PlayRequest::PassByGroup;
