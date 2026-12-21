@@ -57,7 +57,7 @@ A bullet faster than sound drags a cone of shock behind it. Where the cone sweep
 
 Gameplay+ replaces the bullet-by for supersonic rounds with a known calibre. It checks each segment of the bullet’s path, including ricochets, and plays the strongest shock from the point on that path where it originated. A shot whose cone misses the camera makes no crack. Snipers keep the game’s separate “Sniper In” warning.
 
-The two edges of the N wave are separated by the calculated shock duration. At 48 kHz that can be just ten samples. The ground reflection has its own delay and duration. Gameplay+ models the scattered tail with echoes at eighth-sample intervals and a 30 ms decay. Shorter pulses get denser echoes to maintain the playback level. The decay and scattering are tuned by ear.
+The two edges of the N wave are separated by the calculated shock duration. At 48 kHz that can be just ten samples. The ground reflection has its own delay and duration. Gameplay+ models the scattered tail with echoes at eighth-sample intervals and a 30 ms decay. Shorter pulses get denser echoes to maintain the playback level. The decay and scattering are tuned by ear. The crack also feeds BLACK’s reverb, so the current room controls the longer echoes.
 
 Under **Audio → Supersonic**, **Bullet Crack** switches between synthesized cracks and the original bullet-bys. **Crack Volume** runs from 0 to 200%. The channel gain follows sound exposure and reaches unity around a 7.62 mm pass at 5 m. Extra gain applies before a soft peak limiter. **Own Bullet Whiz** restores the original bullet-by on the player’s own hits.
 

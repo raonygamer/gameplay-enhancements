@@ -33,9 +33,9 @@ namespace gameplay
     /// calibre play none. Each straight piece of such a shot's path the game traces, from the muzzle and from each
     /// ricochet, gives the crack the camera hears from it, if any, and the loudest of the shot's waits until the
     /// level's time reaches its arrival. It then plays through the pass-by player as a bullet-by plays: from where on
-    /// the path the crack came, with the bullet-by's speaker gains. Its wave is a CrackSound, the N wave, its
-    /// reflection off the ground under the player and its tail, rendered into
-    /// one of the few waves the mod keeps in the level's sound memory. The player's own bullets make no crack where the
+    /// the path the crack came, with the bullet-by's speaker gains and the default send to the level's reverb.
+    /// CrackSound renders the N wave, its ground reflection and its short tail into one of the few waves
+    /// the mod keeps in the level's sound memory. The player's own bullets make no crack where the
     /// camera is, behind them.
     ///
     /// Its settings are on AUDIO's SUPERSONIC page: the crack itself, its volume, and whether the player's own

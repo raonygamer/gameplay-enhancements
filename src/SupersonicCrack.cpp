@@ -453,17 +453,16 @@ namespace gameplay
                 return;
             }
             // As the bullet-by's one-shot (0x14DD50), without its random pitch, placed with no rolloff to the
-            // crack's own distance.
+            // crack's own distance. Keep the default reverb send to bin 11. The bullet-by clears it at 0x14DE8A.
             black::PlayRequest& play = *request;
             play = *black::PlayRequest::Defaults;
             play.Position = crack.Source;
             play.Velocity = {};
             play.Sample = slot->Sample;
             play.Gain = std::min(1.f, gain);
-            play.Level = 0.f;
             play.MinDistance = std::min(crack.Distance, play.MaxDistance);
             play.Group = black::PlayRequest::PassByGroup;
-            play.Fields = black::PlayRequest::PositionField | black::PlayRequest::VelocityField | black::PlayRequest::SampleField | black::PlayRequest::GainField | black::PlayRequest::LevelField |
+            play.Fields = black::PlayRequest::PositionField | black::PlayRequest::VelocityField | black::PlayRequest::SampleField | black::PlayRequest::GainField |
                           black::PlayRequest::MinDistanceField | black::PlayRequest::GroupField;
             black::SoundChannel::Play(nullptr, channel, request);
             channel->CustomBlock = 0;
