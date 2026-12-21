@@ -57,7 +57,7 @@ Regenerate the catalog with `python3 tools/bake_guns.py /path/to/extracted/disc`
 
 ### Offline muzzle preview
 
-The preview synthesizes a 100 ms mono source at 48 kHz for each discharge. The initial pulse excites three damped resonances. Filtered noise supplies the gas sound, with separate decay times for the low and high bands. Each take uses a different seed. One discharge produces one report, including buckshot.
+The preview synthesizes a 100 ms mono source at 48 kHz for each discharge. A sharp pulse leads into a slower pressure rise and recovery. Four filtered noise bands decay at different rates, with brief irregular surges during the initial blast. Each take uses a different seed. One discharge produces one report, including buckshot.
 
 From a configured Linux release build, export three dry shots with one second between starts.
 
