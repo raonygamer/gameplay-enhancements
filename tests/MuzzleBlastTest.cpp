@@ -25,6 +25,37 @@ namespace
         }
         return energy;
     }
+
+    /// Compare the sharp attack to the low end independently of overall gain.
+    ///
+    /// @param projectile Weapon and round to audition.
+    /// @return First-difference energy divided by low-band energy, or zero for a missing bass layer.
+    double Brightness(const gameplay::ProjectileTable::Projectile& projectile)
+    {
+        std::array<std::int16_t, gameplay::MuzzleBlast::Minimum> wave{};
+        double total = 0;
+        double bass = 0;
+        double edge = 0;
+        for (std::uint32_t seed = 0; seed < 12; ++seed)
+        {
+            if (!gameplay::MuzzleBlast::Render(wave, projectile, seed))
+            {
+                return 0;
+            }
+            total += Energy(wave);
+            double low = 0;
+            double last = 0;
+            for (const double value : wave)
+            {
+                // A one-pole low pass at about 155 Hz at the game's mixer rate.
+                low += 0.02 * (value - low);
+                bass += low * low;
+                edge += (value - last) * (value - last);
+                last = value;
+            }
+        }
+        return bass > 0.18 * total ? edge / bass : 0;
+    }
 }
 
 /// @param count Argument count.
@@ -103,6 +134,24 @@ int main(int count, char** arguments)
         if (first.back() != 0 || start < 1e8 || end >= start * 0.02 || std::ranges::max(first) >= 32767 || std::ranges::min(first) <= -32767)
         {
             std::fprintf(stderr, "%s: invalid attack, decay or headroom\n", name);
+            return 1;
+        }
+    }
+    // Same-round pairs used to have almost identical spectra. Each brighter gun
+    // should keep its sharper attack across seeds without losing the low end.
+    constexpr const char* Pairs[][2] = {
+        { "BG1_GK1", "BG1_PST" },
+        { "BG1_SMG", "BG1_MP1" },
+        { "BG1_ASR", "BG1_M16" },
+        { "BG1_SHG", "BG1_RM1" },
+    };
+    for (const auto& [bright, dark] : Pairs)
+    {
+        const double sharp = Brightness(*report(bright));
+        const double deep = Brightness(*report(dark));
+        if (deep <= 0 || sharp < 1.25 * deep)
+        {
+            std::fprintf(stderr, "%s and %s lost bass or separation (%.3f, %.3f)\n", bright, dark, sharp, deep);
             return 1;
         }
     }

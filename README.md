@@ -57,6 +57,8 @@ The generator writes 48 kHz mono PCM into a dedicated buffer for each channel. A
 
 ### Weapon and round profiles
 
+Each weapon has its own low resonance, midrange bark and timing for the first reflections. The bass and attack are limited separately so a sharp transient leaves room for the thump. The player gets a 2.2× gain to cover both original layers, and squad shots get 1.55×. Positional reports keep the game's attenuation. Boosts for quiet stock recordings are removed from generated shots, including the opening mission's 7× AK boost.
+
 At startup Gameplay+ looks up `guns.json` by weapon ID, then `pressure_scale` by the exact `round` ID in `projectiles.json`. A missing pair leaves the muzzle profile unset. Projectile speed and supersonic cracks work independently.
 
 The levels in `tools/muzzle_audio.json` are provisional sound design settings. A scale of 1 means unity amplitude. The baker multiplies each round’s scale by the fourth root of its reference span divided by the estimated barrel span, limiting that correction to 0.8–1.25. This produces a small level difference between guns using the same round. The scale has no physical pressure units.

@@ -29,9 +29,21 @@ namespace gameplay
             Burst,  ///< Whether the shot starts or renews a timed burst loop.
         };
 
-        /// First-person compensation for replacing both the stock report and its LF layer.
-        /// @note Measured against the player's ASR at the Foundry spawn, about 4 dB.
-        constexpr float PlayerGain = 1.6f;
+        /// The player's report replaces two stock layers and should lead nearby fire.
+        constexpr float PlayerGain = 2.2f;
+
+        /// Keep squad gunfire audible among overlapping enemy shots.
+        constexpr float SquadGain = 1.55f;
+
+        /// The squad uses this group even from the common bank in level 06.
+        constexpr std::uint8_t SquadGroup = 6;
+
+        /// The weapon and bank chosen for a positional shot.
+        struct Source
+        {
+            std::uint64_t Weapon; ///< The weapon's key, zero for a voice outside the table.
+            bool Squad;           ///< True for the squad's own bank, even in the enemy mixer group.
+        };
 
         /// Set only between the first-person report and its immediately following LF request (0x14CCE4).
         thread_local bool Replaced = false;
@@ -39,15 +51,15 @@ namespace gameplay
         /// Identifies a voice by its owning table entry, even when multiple guns share a sample key.
         ///
         /// @param voice Voice chosen by the level for this shooter.
-        /// @return The weapon key, or zero for an unknown voice.
+        /// @return The weapon and its bank, or an empty source for an unknown voice.
         /// @note WeaponSound::Definition receives the GunVoice returned by the game's lookup at 0x1457E3.
-        std::uint64_t Weapon(foundry::GPointer<const black::GunVoice> voice)
+        Source Identify(foundry::GPointer<const black::GunVoice> voice)
         {
             const black::World* const world = black::World::Get();
             const black::GunSoundTable* const table = world ? world->GunSounds.Get() : nullptr;
             if (!table || !table->Weapons)
             {
-                return 0;
+                return {};
             }
             const auto contains = [voice](foundry::GPointer<black::GunVoice> start, std::uint32_t count)
             {
@@ -56,12 +68,16 @@ namespace gameplay
             };
             for (const auto& entry : std::span(table->Weapons.Get(), table->Count))
             {
-                if (contains(entry.Common, entry.CommonCount) || contains(entry.Squad, entry.SquadCount))
+                if (contains(entry.Common, entry.CommonCount))
                 {
-                    return entry.Weapon;
+                    return { entry.Weapon, false };
+                }
+                if (contains(entry.Squad, entry.SquadCount))
+                {
+                    return { entry.Weapon, true };
                 }
             }
-            return 0;
+            return {};
         }
     }
 
@@ -117,7 +133,7 @@ namespace gameplay
             {
                 return;
             }
-            const auto* projectile = projectiles.Find(Weapon(voice));
+            const auto* projectile = projectiles.Find(Identify(voice).Weapon);
             const std::lock_guard lock(mutex);
             if (projectile && projectile->Blast && made > PlayerCount)
             {
@@ -214,7 +230,8 @@ namespace gameplay
             return false;
         }
         const std::uint64_t key = request->Sample->Key;
-        std::uint64_t weapon = key;
+        float gain = PlayerGain;
+        const ProjectileTable::Projectile* projectile = nullptr;
         bool release = false;
         if (positional)
         {
@@ -230,10 +247,18 @@ namespace gameplay
             {
                 return false;
             }
-            weapon = Weapon(voice);
+            const auto source = Identify(voice);
+            projectile = projectiles.Find(source.Weapon);
+            // BLACK multiplies the caller's gain by the stock sample trim (7x for the
+            // opening AKs). Keep attenuation and remove boosts meant for quiet recordings.
+            gain = source.Squad || request->Group == SquadGroup ? SquadGain : 1.f;
+            gain /= std::max(1.f, voice->Gain);
             release = voice->HasBursts && key == voice->End;
         }
-        const auto* projectile = positional ? projectiles.Find(weapon) : MuzzleBlast::FindReport(projectiles, key);
+        else
+        {
+            projectile = MuzzleBlast::FindReport(projectiles, key);
+        }
         if (!projectile || !projectile->Blast)
         {
             return false;
@@ -262,7 +287,7 @@ namespace gameplay
             slot.Channel = channel;
             slot.Sample.Key = key;
             request->Sample = foundry::GPointer<black::SoundSample>::Of(&slot.Sample);
-            request->Gain *= (positional ? 1.f : PlayerGain) * static_cast<float>(volume) / 100.f;
+            request->Gain *= gain * static_cast<float>(volume) / 100.f;
             return true;
         }
         return false;
