@@ -16,6 +16,7 @@ add_library(gameplay STATIC
     src/CrackSound.cpp
     src/LeadIn.cpp
     src/MachCone.cpp
+    src/MuzzleBlast.cpp
     src/NWave.cpp
     src/ProgressFile.cpp
     src/ProjectileTable.cpp
@@ -89,6 +90,11 @@ if(GAMEPLAY_BUILD_TESTS)
     add_executable(GameplayNWaveTests tests/NWaveTest.cpp)
     target_link_libraries(GameplayNWaveTests PRIVATE gameplay)
     add_test(NAME gameplay-n-wave COMMAND GameplayNWaveTests)
+    add_executable(GameplayMuzzlePreview EXCLUDE_FROM_ALL tools/MuzzlePreview.cpp)
+    target_link_libraries(GameplayMuzzlePreview PRIVATE gameplay)
+    add_executable(GameplayMuzzleBlastTests tests/MuzzleBlastTest.cpp)
+    target_link_libraries(GameplayMuzzleBlastTests PRIVATE gameplay)
+    add_test(NAME gameplay-muzzle-blast COMMAND GameplayMuzzleBlastTests "${CMAKE_CURRENT_SOURCE_DIR}/assets")
     add_executable(GameplayCrackSoundTests tests/CrackSoundTest.cpp)
     target_link_libraries(GameplayCrackSoundTests PRIVATE gameplay)
     add_test(NAME gameplay-crack-sound COMMAND GameplayCrackSoundTests)

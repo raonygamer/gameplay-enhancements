@@ -55,6 +55,19 @@ The levels in `tools/muzzle_audio.json` are provisional sound design settings. A
 
 Regenerate the catalog with `python3 tools/bake_guns.py /path/to/extracted/disc` or add `--check` to verify it. The tool checks the indexed vertices against the draw bounds and compares level copies. Building the mod uses the checked-in measurements.
 
+### Offline muzzle preview
+
+The preview synthesizes a 100 ms mono source at 48 kHz for each discharge. The initial pulse excites three damped resonances. Filtered noise supplies the gas sound, with separate decay times for the low and high bands. Each take uses a different seed. One discharge produces one report, including buckshot.
+
+From a configured Linux release build, export three dry shots with one second between starts.
+
+```sh
+cmake --build out/build/linux-release --target GameplayMuzzlePreview
+out/build/linux-release/GameplayMuzzlePreview assets BG1_AK1 ak.wav
+```
+
+Choose a new destination each time. The WAV excludes room reflections, actions, impacts and bullet cracks. The preview runs without starting BLACK.
+
 ## Sound Travel
 
 The game plays a gunshot, a bullet's impact or an explosion, and lets every AI character hear a shot or an impact, the moment it happens. Gameplay+ makes each wait for its sound: you hear it once its distance from the camera, over the speed of sound in air, 343 m/s, has passed in game time, and each AI character notices it once the sound has crossed the distance to that character. A rifle fired 340 m away is heard a second late, after a bullet faster than sound has already arrived; the bullet's impact is heard once it has landed and its sound has come back. A sound that would arrive within half a frame plays as before. Each frame the game plays only the nearest of the impacts that compete, such as several bullets striking at once, and leaves some to chance; an impact waits only once the game has chosen to play it, so the same impacts play as without Gameplay+.

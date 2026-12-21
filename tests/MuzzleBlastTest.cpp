@@ -1,0 +1,81 @@
+#include <gameplay/MuzzleBlast.hpp>
+
+#include <foundry/black/ResourceKey.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
+
+namespace
+{
+    /// One dry report at the mixer rate.
+    using Wave = std::array<std::int16_t, gameplay::MuzzleBlast::Samples>;
+
+    /// @param wave Region of the report.
+    /// @return Sum of squared PCM samples in that region.
+    double Energy(std::span<const std::int16_t> wave)
+    {
+        double energy = 0;
+        for (const double value : wave)
+        {
+            energy += value * value;
+        }
+        return energy;
+    }
+}
+
+/// @param count Argument count.
+/// @param arguments Path to the shipped assets after the program name.
+/// @return Nonzero if any profile fails to produce a repeatable, decaying report.
+int main(int count, char** arguments)
+{
+    using gameplay::MuzzleBlast;
+    using gameplay::ProjectileTable;
+    if (count != 2)
+    {
+        return 1;
+    }
+    const std::filesystem::path assets(arguments[1]);
+    auto table = ProjectileTable::Read(assets / "projectiles.json");
+    if (!table || !table->LoadMuzzles(assets / "guns.json"))
+    {
+        return 1;
+    }
+    Wave first{}, again{}, other{};
+    for (const char* name : { "BG1_PST", "BG1_GK1", "BG1_MGN", "BG1_SHG", "BG1_RM1", "BG1_SMG", "BG1_SM3", "BG1_MP1", "BG1_P90", "BG1_ASR", "BG1_AK1", "BG1_M16", "BG1_BNS", "BG1_HVY", "BG1_SNR" })
+    {
+        const auto* p = table->Find(*black::ResourceKey::Encode(name));
+        if (!p || !MuzzleBlast::Render(first, *p, 0) || !MuzzleBlast::Render(again, *p, 0) || !MuzzleBlast::Render(other, *p, 1) || first != again || first == other)
+        {
+            std::fprintf(stderr, "%s: invalid seed variation\n", name);
+            return 1;
+        }
+        const auto start = Energy(std::span(first).first(960));
+        const auto end = Energy(std::span(first).last(960));
+        if (first.back() != 0 || start < 1e8 || end >= start * 0.02 || std::ranges::max(first) >= 32767 || std::ranges::min(first) <= -32767)
+        {
+            std::fprintf(stderr, "%s: invalid attack, decay or headroom\n", name);
+            return 1;
+        }
+    }
+    ProjectileTable::Projectile example{ "BG1_AK1", 715.f, 0.00792f, 0.0268f, "7.62x39" };
+    if (MuzzleBlast::Render(first, example, 1) || Energy(first) != 0)
+    {
+        std::fprintf(stderr, "missing profile did not clear the wave\n");
+        return 1;
+    }
+    example.Blast = ProjectileTable::Muzzle{ 0.5f, 1.f };
+    MuzzleBlast::Render(first, example, 42);
+    example.Blast->PressureScale = 0.5f;
+    MuzzleBlast::Render(again, example, 42);
+    example.Blast->BarrelLength = 0.2f;
+    MuzzleBlast::Render(other, example, 42);
+    if (Energy(first) <= Energy(again) || again == other)
+    {
+        std::fprintf(stderr, "the profile did not affect the sound\n");
+        return 1;
+    }
+    return 0;
+}
