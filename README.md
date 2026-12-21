@@ -41,6 +41,14 @@ The file maps each weapon's name in the game to its speed in metres per second, 
 
 A weapon's name is up to 12 of `A`–`Z`, `0`–`9`, `_`, `-` and `/`, in either case, as the game keys it. The shipped speeds are the usual muzzle velocities of the guns the game depicts. If the file cannot be read, or has an unknown field, a name the game cannot key, a speed, diameter or length that is not a positive number, or a diameter without a length, every weapon keeps the game's timing and the log says why.
 
+## Weapon geometry
+
+`assets/guns.json` stores measurements for each weapon in `assets/projectiles.json`. The first-person and world models use different scales and origins. Each view records the mesh's `size` and an estimated `front` centre in local XYZ coordinates, with positive Z forward. The baker excludes the arms and separate attachments. It estimates the centre from vertices within 0.002 model units of the front, widening that slice to 0.01 for coarse meshes.
+
+The dimensions describe the visible model. Barrel length, bore diameter and acoustic response cannot be read directly from those bounds. Live shots have their own origin and direction in the shot trace.
+
+Regenerate the catalog with `python3 tools/bake_guns.py /path/to/extracted/disc` or add `--check` to verify it. The tool checks the indexed vertices against the draw bounds and compares level copies. Building the mod uses the checked-in measurements.
+
 ## Sound Travel
 
 The game plays a gunshot, a bullet's impact or an explosion, and lets every AI character hear a shot or an impact, the moment it happens. Gameplay+ makes each wait for its sound: you hear it once its distance from the camera, over the speed of sound in air, 343 m/s, has passed in game time, and each AI character notices it once the sound has crossed the distance to that character. A rifle fired 340 m away is heard a second late, after a bullet faster than sound has already arrived; the bullet's impact is heard once it has landed and its sound has come back. A sound that would arrive within half a frame plays as before. Each frame the game plays only the nearest of the impacts that compete, such as several bullets striking at once, and leaves some to chance; an impact waits only once the game has chosen to play it, so the same impacts play as without Gameplay+.

@@ -43,10 +43,11 @@ add_library(GameplayEnhancements SHARED
     src/SupersonicCrack.cpp
     src/ThirdSlot.cpp)
 configure_file(assets/translations/menu.json "${package}/assets/translations/menu.json" COPYONLY)
+configure_file(assets/guns.json "${package}/assets/guns.json" COPYONLY)
 configure_file(assets/projectiles.json "${package}/assets/projectiles.json" COPYONLY)
 configure_file(LICENSE "${package}/LICENSE" COPYONLY)
 set_property(TARGET GameplayEnhancements APPEND PROPERTY LINK_DEPENDS "${package}/mod.json" "${package}/assets/translations/menu.json"
-    "${package}/assets/projectiles.json" "${package}/LICENSE")
+    "${package}/assets/projectiles.json" "${package}/assets/guns.json" "${package}/LICENSE")
 target_link_libraries(GameplayEnhancements PRIVATE gameplay)
 set_target_properties(GameplayEnhancements PROPERTIES SKIP_BUILD_RPATH ON CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 if(NOT MSVC)
