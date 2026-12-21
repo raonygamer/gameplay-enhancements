@@ -4,8 +4,11 @@
 
 #include <foundry/GAllocator.hpp>
 #include <foundry/Logger.hpp>
+#include <foundry/Runner.hpp>
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/black/Game.hpp>
+
+#include <runner/dsound/DirectSound.hpp>
 
 #include <bjit/hook/Manager.hpp>
 
@@ -23,26 +26,12 @@ namespace gameplay
         /// Where to intercept each sound, in Sites order.
         enum Site : std::size_t
         {
-            Player, ///< First-person weapon.
-            Bass,   ///< Its separate low-frequency layer.
-            World,  ///< An AI weapon's channel.
-            Burst,  ///< Whether the shot starts or renews a timed burst loop.
-        };
-
-        /// The player's report replaces two stock layers and should lead nearby fire.
-        constexpr float PlayerGain = 2.2f;
-
-        /// Keep squad gunfire audible among overlapping enemy shots.
-        constexpr float SquadGain = 1.55f;
-
-        /// The squad uses this group even from the common bank in level 06.
-        constexpr std::uint8_t SquadGroup = 6;
-
-        /// The weapon and bank chosen for a positional shot.
-        struct Source
-        {
-            std::uint64_t Weapon; ///< The weapon's key, zero for a voice outside the table.
-            bool Squad;           ///< True for the squad's own bank, even in the enemy mixer group.
+            Player,   ///< First-person weapon.
+            Bass,     ///< Its separate low-frequency layer.
+            World,    ///< An AI weapon's channel.
+            Burst,    ///< Whether the shot starts or renews a timed burst loop.
+            Priority, ///< Range test before ranking AI weapons.
+            Dispatch, ///< Range test before acquiring a channel.
         };
 
         /// Set only between the first-person report and its immediately following LF request (0x14CCE4).
@@ -51,15 +40,15 @@ namespace gameplay
         /// Identifies a voice by its owning table entry, even when multiple guns share a sample key.
         ///
         /// @param voice Voice chosen by the level for this shooter.
-        /// @return The weapon and its bank, or an empty source for an unknown voice.
+        /// @return Weapon key or zero for an unknown voice.
         /// @note WeaponSound::Definition receives the GunVoice returned by the game's lookup at 0x1457E3.
-        Source Identify(foundry::GPointer<const black::GunVoice> voice)
+        std::uint64_t Weapon(foundry::GPointer<const black::GunVoice> voice)
         {
             const black::World* const world = black::World::Get();
             const black::GunSoundTable* const table = world ? world->GunSounds.Get() : nullptr;
             if (!table || !table->Weapons)
             {
-                return {};
+                return 0;
             }
             const auto contains = [voice](foundry::GPointer<black::GunVoice> start, std::uint32_t count)
             {
@@ -68,27 +57,25 @@ namespace gameplay
             };
             for (const auto& entry : std::span(table->Weapons.Get(), table->Count))
             {
-                if (contains(entry.Common, entry.CommonCount))
+                if (contains(entry.Common, entry.CommonCount) || contains(entry.Squad, entry.SquadCount))
                 {
-                    return { entry.Weapon, false };
-                }
-                if (contains(entry.Squad, entry.SquadCount))
-                {
-                    return { entry.Weapon, true };
+                    return entry.Weapon;
                 }
             }
-            return {};
+            return 0;
         }
     }
 
     /// @note The player's report at 0x14CCDD plays the weapon's own key (SG1 for a suppressor).
     ///       Its companion at 0x14CABB plays the LF sample. The AI call at 0x14B056 follows selection
     ///       of the burst, distant or silenced sample. All three have the channel and request at ESP and ESP+4.
-    constinit const std::array<foundry::game::CodeSite, 4> MuzzlePlayback::Sites = { {
+    constinit const std::array<foundry::game::CodeSite, 6> MuzzlePlayback::Sites = { {
         { { 0x0014CCDD }, "E8 ? ? ? ? 8B C7 E8 ? ? ? ? 5F 8B E5 5D C3" },
         { { 0x0014CABB }, "E8 ? ? ? ? 5F 8B E5 5D C3 CC CC CC CC" },
         { { 0x0014B056 }, "E8 ? ? ? ? 5E 8B E5 5D C2 0C 00" },
         { { 0x0013FC40 }, "84 C9 74 ? 83 78 5C 02 75 ? 0F 57 C0 F3 0F 11 40 68" },
+        { { 0x0014517F }, "0F 2F C8 0F 86 ? ? ? ? F3 0F 10 0D ? ? ? ? 0F 2F C8" },
+        { { 0x0014E226 }, "0F 2F 46 6C 0F 86 ? ? ? ? 8B 54 24 28 3B 15 ? ? ? ?" },
     } };
 
     MuzzlePlayback::MuzzlePlayback(foundry::HookGroup& hooks, const ProjectileTable& table, const foundry::ui::options::ModSettingsPage& options, std::size_t first) :
@@ -133,12 +120,41 @@ namespace gameplay
             {
                 return;
             }
-            const auto* projectile = projectiles.Find(Identify(voice).Weapon);
+            const auto* projectile = projectiles.Find(Weapon(voice));
             const std::lock_guard lock(mutex);
             if (projectile && projectile->Blast && made > PlayerCount)
             {
                 cpu.GetRegister(Register::ECX) &= ~0xffu;
             }
+        });
+        // Both comparisons precede Play. Only change the temporary limit for
+        // supported shots that BLACK would otherwise discard. Keep the real distance
+        // for prioritisation, distant sample selection, travel and spatial mixing.
+        const auto extend = [this](bjit::hook::InstructionContext& cpu, float& limit)
+        {
+            const foundry::GPointer<const black::WeaponSound> sound(cpu.GetRegister(Register::ESI));
+            if (sound->Distance < limit || sound->Distance >= MuzzleBlast::Range || !sound->Claimed || !settings.IsEnabled(enabled))
+            {
+                return;
+            }
+            const auto voice = sound->Definition.As<const black::GunVoice>();
+            const auto* projectile = projectiles.Find(Weapon(voice));
+            if (projectile && projectile->Blast)
+            {
+                const std::lock_guard lock(mutex);
+                if (made > PlayerCount)
+                {
+                    limit = MuzzleBlast::Range;
+                }
+            }
+        };
+        hooks.HookInstruction(Sites[Priority].Address, [extend](bjit::hook::InstructionContext& cpu)
+        {
+            extend(cpu, cpu.GetXMM(1).F32[0]);
+        });
+        hooks.HookInstruction(Sites[Dispatch].Address, [extend](bjit::hook::InstructionContext& cpu)
+        {
+            extend(cpu, cpu.GetXMM(0).F32[0]);
         });
     }
 
@@ -150,7 +166,7 @@ namespace gameplay
             black::Wave::Destroy(foundry::GPointer<black::Wave>::Of(&bank.Get()[--made].Wave));
         }
         black::SoundSystem* const system = black::SoundSystem::Get();
-        if (!mission || !system || !system->Arena || !system->Device)
+        if (!mission || !system || !system->Device || !foundry::GetRunner().DirectSound)
         {
             return;
         }
@@ -170,38 +186,28 @@ namespace gameplay
             foundry::Logger::Warn("muzzle: no memory for descriptors");
             return;
         }
-        // The driver sets a play region relative to its shared buffer at 0x8E42C.
-        // Only take space left in that buffer after the level's banks and cracks.
-        foundry::GPointer<std::int16_t> memory;
-        constexpr std::size_t Millisecond = MuzzleBlast::Rate / 1000;
-        constexpr std::array Lengths = { MuzzleBlast::Samples, 250 * Millisecond, 200 * Millisecond, 150 * Millisecond, 125 * Millisecond, MuzzleBlast::Minimum };
-        for (const auto length : Lengths)
+        if (!memory)
         {
-            frames = length;
-            const auto bytes = static_cast<std::uint32_t>(frames * sizeof(std::int16_t) * Count);
-            memory = black::SoundArena::Allocate(system->Arena, black::SoundArena::Level, bytes).As<std::int16_t>();
-            if (memory)
-            {
-                break;
-            }
+            constexpr std::uint32_t Bytes = Count * MuzzleBlast::Samples * sizeof(std::int16_t);
+            memory = foundry::GPointer<std::int16_t>(foundry::GetRunner().DirectSound->AllocateSampleBank(Bytes));
         }
         if (!memory)
         {
             foundry::GAllocator::Free(format);
-            foundry::Logger::Warn("muzzle: level sound memory full");
+            foundry::Logger::Warn("muzzle: cannot allocate DirectSound sample bank");
             return;
         }
         std::construct_at(format.Get());
         format->Rate = MuzzleBlast::Rate;
         format->Codec = black::WaveFormat::PCM.GetPointer();
-        format->Size = static_cast<std::uint32_t>(frames * sizeof(std::int16_t));
+        format->Size = static_cast<std::uint32_t>(MuzzleBlast::Samples * sizeof(std::int16_t));
         format->Bits = 16;
         format->Channels = 1;
         for (; made < Count; ++made)
         {
             Slot& slot = bank.Get()[made];
             slot = {};
-            const auto samples = memory + static_cast<std::ptrdiff_t>(made * frames);
+            const auto samples = memory + static_cast<std::ptrdiff_t>(made * MuzzleBlast::Samples);
             black::WavePlacement::Set(samples.As<void>(), format->Size);
             const auto wave = foundry::GPointer<black::Wave>::Of(&slot.Wave);
             if (!black::Wave::Create(system->Device, format, format, made >= PlayerCount, wave))
@@ -214,7 +220,7 @@ namespace gameplay
             slot.Sample.VariantCount = 1;
         }
         foundry::GAllocator::Free(format);
-        foundry::Logger::Info("muzzle: {} waves of {} samples", made, frames);
+        foundry::Logger::Info("muzzle: {} waves of {} samples", made, MuzzleBlast::Samples);
     }
 
     bool MuzzlePlayback::Replace(bjit::guest::Address stack, bool positional)
@@ -230,7 +236,7 @@ namespace gameplay
             return false;
         }
         const std::uint64_t key = request->Sample->Key;
-        float gain = PlayerGain;
+        float gain = 1.f;
         const ProjectileTable::Projectile* projectile = nullptr;
         bool release = false;
         if (positional)
@@ -247,12 +253,10 @@ namespace gameplay
             {
                 return false;
             }
-            const auto source = Identify(voice);
-            projectile = projectiles.Find(source.Weapon);
+            projectile = projectiles.Find(Weapon(voice));
             // BLACK multiplies the caller's gain by the stock sample trim (7x for the
             // opening AKs). Keep attenuation and remove boosts meant for quiet recordings.
-            gain = source.Squad || request->Group == SquadGroup ? SquadGain : 1.f;
-            gain /= std::max(1.f, voice->Gain);
+            gain = MuzzleBlast::WorldGain(sound->Distance, request->MinDistance, request->MaxDistance, voice->Gain);
             release = voice->HasBursts && key == voice->End;
         }
         else
@@ -279,7 +283,7 @@ namespace gameplay
                 request->Gain = 0.f;
                 return true;
             }
-            auto samples = std::span(slot.Wave.Data.As<std::int16_t>().Get(), frames);
+            auto samples = std::span(slot.Wave.Data.As<std::int16_t>().Get(), MuzzleBlast::Samples);
             if (!MuzzleBlast::Render(samples, *projectile, ++seed))
             {
                 return false;
@@ -287,6 +291,14 @@ namespace gameplay
             slot.Channel = channel;
             slot.Sample.Key = key;
             request->Sample = foundry::GPointer<black::SoundSample>::Of(&slot.Sample);
+            if (positional)
+            {
+                // BLACK pans these voices itself (0x8F6A7). Leave its linear
+                // attenuation outside the audible range so the pressure loss
+                // computed at arrival is applied exactly once.
+                request->MinDistance = std::max(request->MaxDistance, MuzzleBlast::Range);
+                request->MaxDistance = request->MinDistance + 1.f;
+            }
             request->Gain *= gain * static_cast<float>(volume) / 100.f;
             return true;
         }

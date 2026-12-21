@@ -117,7 +117,7 @@ int main(int count, char** arguments)
             std::fprintf(stderr, "%s: invalid seed variation\n", name);
             return 1;
         }
-        // Level sound budgets trim the tail without changing the first 60 ms.
+        // Short preview buffers must keep the first 60 ms of the full shot.
         for (const auto length : { MuzzleBlast::Minimum, MuzzleBlast::Rate * 3 / 20, MuzzleBlast::Rate / 5, MuzzleBlast::Rate / 4 })
         {
             auto shortened = std::span(other).first(length);
@@ -128,6 +128,15 @@ int main(int count, char** arguments)
                 std::fprintf(stderr, "%s: truncated report changed attack or crossed buffer boundary\n", name);
                 return 1;
             }
+        }
+        // The previous 150 ms buffer cut off the entire late field. Keep a
+        // measurable return beyond 400 ms even for the short pistol voices.
+        const auto early = Energy(std::span(first).subspan(4800, 2400));
+        const auto late = Energy(std::span(first).subspan(19200, 2400));
+        if (late < early * 0.00005 || late > early * 0.15)
+        {
+            std::fprintf(stderr, "%s: missing or sustained reflections\n", name);
+            return 1;
         }
         const auto start = Energy(std::span(first).first(960));
         const auto end = Energy(std::span(first).last(960));
@@ -154,6 +163,20 @@ int main(int count, char** arguments)
             std::fprintf(stderr, "%s and %s lost bass or separation (%.3f, %.3f)\n", bright, dark, sharp, deep);
             return 1;
         }
+    }
+    const auto gain = [](float distance)
+    {
+        return MuzzleBlast::WorldGain(distance, 10.f, 40.f, 1.f);
+    };
+    if (gain(0.f) != 1.f || gain(5.f) >= gain(0.f) || gain(10.f) >= gain(5.f) ||
+        std::abs(gain(320.f) / gain(160.f) - 0.5f) > 0.002f ||
+        std::abs(7.f * MuzzleBlast::WorldGain(40.f, 10.f, 40.f, 7.f) - gain(40.f)) > 1e-6f ||
+        MuzzleBlast::WorldGain(40.f, 10.f, 40.f, 0.8f) != gain(40.f) ||
+        gain(875.f) >= gain(750.f) * 0.5f || gain(999.f) <= 0.f || gain(1000.f) != 0.f ||
+        MuzzleBlast::WorldGain(1100.f, 10.f, 1200.f, 1.f) <= 0.f)
+    {
+        std::fprintf(stderr, "incorrect recording gain, pressure falloff or world range fade\n");
+        return 1;
     }
     ProjectileTable::Projectile example{ "BG1_AK1", 715.f, 0.00792f, 0.0268f, "7.62x39" };
     if (MuzzleBlast::Render(first, example, 1) || Energy(first) != 0)

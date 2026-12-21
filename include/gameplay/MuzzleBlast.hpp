@@ -8,12 +8,21 @@
 
 namespace gameplay
 {
-    /// One muzzle report with a short diffuse tail. Travel, room reverb and the bullet crack are separate.
+    /// One muzzle report with a diffuse tail. Travel, room reverb and the bullet crack are separate.
     struct MuzzleBlast
     {
         static constexpr std::size_t Rate = 48000;            ///< Mono samples per second.
-        static constexpr std::size_t Samples = Rate * 8 / 25; ///< Full report, 320 ms.
+        static constexpr std::size_t Samples = Rate * 9 / 10; ///< Full report, 900 ms.
         static constexpr std::size_t Minimum = Rate / 10;     ///< Shortest report, 100 ms.
+
+        static constexpr float Range = 1000.f; ///< Minimum audible range in metres for world gunfire.
+
+        /// @param distance Actual distance to the shooter in metres.
+        /// @param reference Level's near distance in metres.
+        /// @param originalRange Level's cutoff, retained when longer than Range.
+        /// @param trim Sample-specific gain BLACK already applied.
+        /// @return Linear pressure falloff, recording trim correction and fade near the range limit.
+        static float WorldGain(float distance, float reference, float originalRange, float trim) noexcept;
 
         /// Resolves a first-person report sample to its weapon, including silver variants.
         ///

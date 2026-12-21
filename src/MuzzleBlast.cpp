@@ -110,6 +110,61 @@ namespace gameplay
             return { weapon, 95, 670, 1.f, 1.f, 1.f };
         }
 
+        /// Return scattered copies of the report to the same spatial voice. Dense
+        /// reflections carry the weapon's own spectrum as the treble dies away.
+        ///
+        /// @param out Dry attack and storage for the fading reflections.
+        /// @param seed Per-shot jitter for the reflection times.
+        /// @param duration Relative decay time of this weapon.
+        /// @param pressure Round and barrel amplitude feeding the diffuse field.
+        void Reflections(std::span<std::int16_t> out, std::uint32_t seed, float duration, float pressure) noexcept
+        {
+            constexpr auto Rate = MuzzleBlast::Rate;
+            constexpr std::size_t Millisecond = Rate / 1000;
+            constexpr std::size_t Start = 58 * Millisecond;
+            constexpr std::size_t Fade = 40 * Millisecond;
+            const auto delay = [&](float ms)
+            {
+                return static_cast<std::size_t>((ms + 3.f * Noise(seed)) * Millisecond);
+            };
+            const auto early = delay(43.f);
+            const auto middle = delay(69.f);
+            const auto late = delay(99.f);
+            const auto far = delay(137.f);
+            const float decay = Decay(0.168f * duration);
+            float level = 7000.f * pressure;
+            float low = 0.f;
+            float band = 0.f;
+            float reflected = 0.f;
+            for (std::size_t i = Start; i < out.size(); ++i)
+            {
+                float echo = 0.13f * out[i - early];
+                if (i >= middle)
+                {
+                    echo -= 0.20f * out[i - middle];
+                }
+                if (i >= late)
+                {
+                    echo += 0.18f * out[i - late];
+                }
+                if (i >= far)
+                {
+                    echo -= 0.13f * out[i - far];
+                }
+                // Darken each return. Add diffuse noise between arrivals to break up the repeats.
+                reflected += 0.36f * (echo - reflected);
+                band += 0.19f * (Noise(seed) - band);
+                low += 0.021f * (band - low);
+                const float rise = std::min(1.f, static_cast<float>(i - Start) / (24 * Millisecond));
+                const float wet = reflected + level * (band + 2.8f * low);
+                const float room = 1.f - std::abs(static_cast<float>(out[i])) / 32768.f;
+                const float mix = out[i] + room * rise * wet;
+                const float fade = std::min(1.f, static_cast<float>(out.size() - 1 - i) / Fade);
+                out[i] = static_cast<std::int16_t>(std::clamp(mix * fade, -31000.f, 31000.f));
+                level *= decay;
+            }
+        }
+
         /// One pressure excursion and its recovery, with approximately zero net area.
         struct Pulse
         {
@@ -141,6 +196,17 @@ namespace gameplay
                 return value;
             }
         };
+    }
+
+    float MuzzleBlast::WorldGain(float distance, float reference, float originalRange, float trim) noexcept
+    {
+        const float end = std::max(originalRange, Range);
+        // Smooth the near field without a flat spot or a singularity at the ear.
+        // Beyond it, pressure halves each time the distance doubles.
+        const float radius = std::max(1.f, reference);
+        const float pressure = radius / std::hypot(radius, distance);
+        const float fade = std::clamp(4.f * (end - distance) / end, 0.f, 1.f);
+        return pressure * fade / std::max(1.f, trim);
     }
 
     /// @note BLACK maps the weapon name to its silver first-person bank at 0x1D4F4F (0x1B6030).
@@ -203,6 +269,7 @@ namespace gameplay
         {
             seed = 1;
         }
+        const auto reflectionSeed = seed;
         const auto voice = Voicing(projectile.Weapon);
         const float variation = 1.f + 0.035f * Noise(seed);
         const float span = std::clamp(projectile.Blast->BarrelLength, 0.09f, 0.8f);
@@ -258,8 +325,10 @@ namespace gameplay
         std::size_t next = 0;
         float dc = 0.f;
         float smooth = 0.f;
-        constexpr std::size_t Fade = Rate / 25;
-        for (std::size_t i = 0; i < out.size(); ++i)
+        // Keep the direct discharge short. Reflections then carry it through the rest of the wave.
+        constexpr std::size_t Direct = Rate / 5;
+        constexpr std::size_t Fade = Rate / 20;
+        for (std::size_t i = 0; i < std::min(out.size(), Direct); ++i)
         {
             if (next < surges.size() && i == surges[next])
             {
@@ -293,7 +362,7 @@ namespace gameplay
             const float limited = sample / std::sqrt(1.f + sample * sample) + bottom / std::sqrt(1.f + bottom * bottom);
             dc += dcRate * (limited - dc);
             smooth += smoothing * (limited - dc - smooth);
-            const float fade = std::min(1.f, static_cast<float>(out.size() - 1 - i) / Fade);
+            const float fade = std::min(1.f, static_cast<float>(Direct - 1 - i) / Fade);
             // Round off peaks where both bands coincide. The knee starts at unity
             // and reaches 1.4 with zero slope at 1.8.
             const float magnitude = std::min(1.8f, std::abs(smooth));
@@ -307,6 +376,11 @@ namespace gameplay
             mid *= midLoss;
             deep *= bassLoss;
         }
+        if (out.size() > Direct)
+        {
+            std::ranges::fill(out.subspan(Direct), 0);
+        }
+        Reflections(out, reflectionSeed, std::clamp(duration, 0.78f, 1.32f), pressure);
         return true;
     }
 }

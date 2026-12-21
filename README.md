@@ -51,13 +51,15 @@ The baker estimates `barrel.length` along the first-person mesh’s Z axis. It m
 
 **Audio → Supersonic → Muzzle Blast** generates a new report for each supported shot. It defaults to on. **Muzzle Volume** adjusts the reports from 0 to 200% independently of **Bullet Crack**. Switch Muzzle Blast off to restore the original samples.
 
-A player shot replaces both the main sample and its separate bass layer. The 14 silver variants use their regular weapon’s profile. The bonus M16A2 retains its own profile. The AI uses BLACK’s positional channels at the shooter, with the existing travel delay, distance rolloff and air absorption. A nearby bullet’s crack can reach you before the gunshot. The game still chooses which voices to play. Suppressed shots, unrecognized weapons and requests without an available wave keep their original audio.
+A player shot replaces both the main sample and its separate bass layer. The 14 silver variants use their regular weapon’s profile. The bonus M16A2 retains its own profile. The AI uses BLACK’s positional channels at the shooter, with the existing travel delay and air absorption. A nearby bullet’s crack can reach you before the gunshot. The game still chooses which voices to play. Suppressed shots, unrecognized weapons and requests without an available wave keep their original audio.
 
-The generator writes 48 kHz mono PCM into a dedicated buffer for each channel. After the level banks and bullet cracks load, Gameplay+ reserves up to four player waves and eight world waves. The available space sets the length of the tail, from 100 to 320 ms. If the shortest bank won’t fit, the original sounds play.
+Each shot has 900 ms of mono 48 kHz PCM. DirectSound reserves a separate 1,036,800-byte bank for four player and eight world channels and reuses it across missions. If the bank is unavailable, the original sounds play.
 
 ### Weapon and round profiles
 
-Each weapon has its own low resonance, midrange bark and timing for the first reflections. The bass and attack are limited separately so a sharp transient leaves room for the thump. The player gets a 2.2× gain to cover both original layers, and squad shots get 1.55×. Positional reports keep the game's attenuation. Boosts for quiet stock recordings are removed from generated shots, including the opening mission's 7× AK boost.
+Barrel length and round shape the attack. Each weapon has its own low resonance, midrange bark and timing for the early reflections. The attack and bass are limited separately. After 58 ms, filtered reflections and diffuse noise carry the sound through the decay.
+
+Player and squad shots have no extra gain. Generated shots drop the boosts for quiet stock recordings, including the opening mission's 7× AK boost. AI gunfire falls off from the listener using `r / sqrt(r² + d²)`, where `d` is the distance at arrival and `r` is the weapon’s near distance. Beyond the near field, doubling the distance costs about 6 dB. Shots can reach 1,000 m, or the level's original limit when longer. The last quarter of that range fades to silence.
 
 At startup Gameplay+ looks up `guns.json` by weapon ID, then `pressure_scale` by the exact `round` ID in `projectiles.json`. A missing pair leaves the muzzle profile unset. Projectile speed and supersonic cracks work independently.
 
@@ -67,7 +69,7 @@ Regenerate the catalog with `python3 tools/bake_guns.py /path/to/extracted/disc`
 
 ### Offline muzzle preview
 
-The preview runs the game’s generator with its full 320 ms tail. The initial pulse and short, irregular surges give way to a slower low-frequency swell. Five noise bands decay at different rates. Each discharge gets a fresh seed, including a single report for a whole load of buckshot.
+The preview runs the game’s generator with its full 900 ms report. The initial pulse and short, irregular surges give way to a slower low-frequency swell. Five noise bands decay at different rates. Each discharge gets a fresh seed, including a single report for a whole load of buckshot.
 
 From a configured Linux release build, export three dry shots with one second between starts.
 
@@ -108,7 +110,7 @@ A save without this file loads with INSANE unplayed, and the next save writes it
 
 ## Install
 
-The release `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries for bRunner 1.0.443 and bFoundry 1.1.310 (mod API 62). Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
+The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. This build requires bRunner with DirectSound sample banks (commit `73028d0` or later) and its matching bFoundry. Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
 
 ## Build
 

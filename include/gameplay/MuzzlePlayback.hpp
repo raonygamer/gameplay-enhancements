@@ -15,12 +15,12 @@
 namespace gameplay
 {
     /// Replaces only the samples in BLACK's outgoing weapon requests. The game owns the channels,
-    /// the travel delay and every spatial and mixer setting.
+    /// the travel delay, spatial routing and distance rolloff.
     class MuzzlePlayback
     {
     public:
-        /// The main report, its bass layer, AI playback and the AI burst decision.
-        static const std::array<foundry::game::CodeSite, 4> Sites;
+        /// The report, bass layer, AI playback, burst selection and both AI range gates.
+        static const std::array<foundry::game::CodeSite, 6> Sites;
 
         /// Installs the weapon sound hooks for the lifetime of the mod.
         ///
@@ -61,7 +61,7 @@ namespace gameplay
         std::size_t enabled;                                   ///< Index of the enable switch.
         std::mutex mutex;                                      ///< Protects the bank during level transitions.
         foundry::GPointer<Slot> bank;                          ///< Guest descriptors, retained for the title.
-        std::size_t frames = 0;                                ///< Samples per wave in this mission.
+        foundry::GPointer<std::int16_t> memory;                ///< PCM bank owned by DirectSound across missions.
         std::size_t made = 0;                                  ///< Live waves at the start of the bank.
         std::uint32_t seed = 0;                                ///< Sequence of report variations.
     };
