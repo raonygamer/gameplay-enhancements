@@ -47,7 +47,7 @@ class Models:
         name = model + self.read(model + self.read(model + 76) + 4 * (slot - 1))
         return self.read(name, "32s").split(b"\0", 1)[0].decode("ascii").upper()
 
-    def vertices(self, batch, stride):
+    def vertices(self, batch, stride, groups, bones):
         """Check the indexed positions against each draw's authored bounds."""
         if self.read(batch + 20) != stride:
             raise ValueError(f"{self.path} + {batch:#x}: unexpected vertex stride")
@@ -57,7 +57,17 @@ class Models:
             if count < 3 or self.read(draw + 32) != 6:
                 raise ValueError(f"{self.path} + {draw:#x}: expected a triangle strip")
             indices = self.read(draw + self.read(draw + 40), f"{count}H")
-            points = [self.read(start + j * stride, "3f") for j in set(indices)]
+            points = []
+            for index in set(indices):
+                vertex = start + index * stride
+                point = self.read(vertex, "3f")
+                points.append(point)
+                if bones:
+                    # The first skin index addresses a three-row transform.
+                    bone, remainder = divmod(self.read(vertex + 16, "H"), 3)
+                    if remainder or bone >= len(bones):
+                        raise ValueError(f"{self.path} + {vertex:#x}: invalid skin index")
+                    groups.setdefault(bones[bone], []).append(point)
             for axis, low, high in zip(zip(*points), self.read(draw + 16, "3f"), self.read(draw, "3f")):
                 if not all(map(math.isfinite, axis)) or not math.isclose(min(axis), low, abs_tol=1e-4) or not math.isclose(max(axis), high, abs_tol=1e-4):
                     raise ValueError(f"{self.path} + {draw:#x}: inconsistent vertex bounds")
@@ -68,6 +78,12 @@ class Models:
         for model in self.models(first_person):
             points = []
             names = set()
+            groups = {}
+            bones = []
+            if first_person:
+                for slot in self.entries(model + self.read(model + 96), self.read(model + 92), 4):
+                    label = self.read(model + self.read(slot), "24s").split(b"\0", 1)[0]
+                    bones.append(label.decode("ascii"))
             parts = self.entries(model + self.read(model + 32), self.read(model + 36), 6)
             for j, part in enumerate(parts):
                 name = self.texture(model, part)
@@ -75,12 +91,15 @@ class Models:
                     continue
                 names.add(name)
                 batch = model + self.read(model + 28) + 28 * j
-                points.extend(self.vertices(batch, 36 if first_person else 24))
+                points.extend(self.vertices(batch, 36 if first_person else 24, groups, bones))
             if len(names) != 1:
                 raise ValueError(f"{self.path} + {model:#x}: ambiguous weapon")
             weapon = self.path.stem.upper() if first_person else names.pop().removesuffix("_LOD")
             if weapon in weapons:
-                yield weapon, dimensions(points)
+                values = dimensions(points)
+                if first_person:
+                    values["barrel"] = estimate_barrel(weapon, max(p[2] for p in points), groups)
+                yield weapon, values
 
 
 def dimensions(points):
@@ -94,6 +113,48 @@ def dimensions(points):
             centre = [(min(axis) + max(axis)) / 2 for axis in zip(*rim)]
             return {"size": size, "front": [round(v, 4) for v in (*centre, front)]}
     raise ValueError("Insufficient vertices at the front of the weapon")
+
+
+def estimate_barrel(weapon, front, groups):
+    """Estimate the visible run to the front from the best available FP rig landmark."""
+    # Prefer the named barrel itself. The remaining models give us an
+    # approximate feed position. Ignore the silver M16's secondary launcher.
+    for label in ("Pistol_Barrel", "Shotgun_Shell", "Bullets", "SMG_Bullets", "Heavy_Bullet1",
+                  "Pistol_Magazine", "SMG_Magazine", "AssualtRifle_Magazine"):
+        if label not in groups:
+            continue
+        points = groups[label]
+        if label == "Pistol_Barrel":
+            start = min(z for x, y, z in points)
+            front = max(z for x, y, z in points)
+            source = "barrel"
+        elif weapon == "BG1_P90":
+            # The horizontal magazine spans the receiver. Its front edge is
+            # a poor feed landmark. Use its midpoint as a rough proxy.
+            start = (min(p[2] for p in points) + max(p[2] for p in points)) / 2
+            source = "magazine_midpoint"
+        elif label.endswith("_Magazine"):
+            top = max(y for x, y, z in points)
+            start = max(z for x, y, z in points if y >= top - 0.01)
+            source = "magazine_top"
+        else:
+            start = max(z for x, y, z in points)
+            source = "shell" if label == "Shotgun_Shell" else "cartridge"
+        length = round(front - start, 4)
+        if not math.isfinite(length) or length <= 0:
+            raise ValueError(f"{weapon}: invalid barrel estimate from {label}")
+        return {"length": length, "source": source}
+    raise ValueError(f"{weapon}: no barrel or feed landmark")
+
+
+def audio_pressure(profile, length):
+    """Apply a gentle, bounded length correction to a round's relative audio level."""
+    reference = profile["reference_span"]
+    scale = profile["pressure_scale"]
+    if not all(type(v) in (float, int) and math.isfinite(v) and v > 0 for v in (length, reference, scale)):
+        raise ValueError("Expected positive finite muzzle audio parameters")
+    # Artistic curve in model units. Limit the effect of uncertain landmarks.
+    return round(scale * max(0.8, min(1.25, (reference / length) ** 0.25)), 4)
 
 
 def bake(root):
@@ -110,6 +171,14 @@ def bake(root):
         missing = [name for name in weapons if view not in result[name]]
         if missing:
             raise ValueError(f"Missing {view} geometry for {', '.join(missing)}")
+    profiles = json.loads(Path(__file__).with_name("muzzle_audio.json").read_text(encoding="utf-8"))
+    for name, views in result.items():
+        ammo = weapons[name].get("round")
+        if ammo not in profiles:
+            raise ValueError(f"{name}: no muzzle audio profile for {ammo}")
+        barrel = views["first_person"].pop("barrel")
+        views["barrel"] = barrel
+        views["pressure_scale"] = {ammo: audio_pressure(profiles[ammo], barrel["length"])}
     return {"weapons": result}
 
 

@@ -29,12 +29,12 @@ The rank stays the game's own. Once every mission of the game is complete, the r
 
 The game launches the player's bullets at its own speed, and delays other shots' distant hits as if every weapon fired at 144 m/s. Gameplay+ gives each weapon listed in `assets/projectiles.json` its own speed: its bullets travel at it, and its delayed hits wait their distance over it. Weapons the file leaves out keep the game's timing.
 
-The file maps each weapon's name in the game to its speed in metres per second, optionally its bullet's `diameter` and `length` in millimetres, both or neither, and an optional `name` for people reading it:
+The file maps each weapon's name in the game to its speed in metres per second, optionally its bullet's `diameter` and `length` in millimetres, both or neither. The optional `round` identifies the ammunition for muzzle audio. The optional `name` is for people reading the file.
 
 ```json
 {
   "weapons": {
-    "BG1_SNR": { "name": "Walther WA2000, .300 Winchester Magnum", "speed": 940, "diameter": 7.82, "length": 35.6 }
+    "BG1_SNR": { "round": "300_mag", "name": "Walther WA2000, .300 Winchester Magnum", "speed": 940, "diameter": 7.82, "length": 35.6 }
   }
 }
 ```
@@ -45,7 +45,13 @@ A weapon's name is up to 12 of `A`–`Z`, `0`–`9`, `_`, `-` and `/`, in either
 
 `assets/guns.json` stores measurements for each weapon in `assets/projectiles.json`. The first-person and world models use different scales and origins. Each view records the mesh's `size` and an estimated `front` centre in local XYZ coordinates, with positive Z forward. The baker excludes the arms and separate attachments. It estimates the centre from vertices within 0.002 model units of the front, widening that slice to 0.01 for coarse meshes.
 
-The dimensions describe the visible model. Barrel length, bore diameter and acoustic response cannot be read directly from those bounds. Live shots have their own origin and direction in the shot trace.
+The baker estimates `barrel.length` along the first-person mesh’s Z axis. It measures the Glock’s barrel directly. Other models use the distance from a cartridge, shell or magazine feed landmark to the front. The P90’s horizontal magazine makes its midpoint a rough estimate. Each record gives its `source`. These lengths are in model units. Live shots use the origin and direction in the shot trace.
+
+## Muzzle audio profiles
+
+At startup Gameplay+ looks up `guns.json` by weapon ID, then `pressure_scale` by the exact `round` ID in `projectiles.json`. A missing pair leaves the muzzle profile unset. Projectile speed and supersonic cracks work independently.
+
+The levels in `tools/muzzle_audio.json` are provisional sound design settings. A scale of 1 means unity amplitude. The baker multiplies each round’s scale by the fourth root of its reference span divided by the estimated barrel span, limiting that correction to 0.8–1.25. This produces a small level difference between guns using the same round. The scale has no physical pressure units. BLACK’s original firing sounds remain active.
 
 Regenerate the catalog with `python3 tools/bake_guns.py /path/to/extracted/disc` or add `--check` to verify it. The tool checks the indexed vertices against the draw bounds and compares level copies. Building the mod uses the checked-in measurements.
 
