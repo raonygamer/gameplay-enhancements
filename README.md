@@ -1,6 +1,6 @@
 # Gameplay+
 
-Gameplay+ adds the **INSANE** difficulty to BLACK's campaign and counts it on the **Operator Profile**, fires each weapon's shots at its own projectile speed, synthesizes gunfire and supersonic bullet cracks, and models travel time and air absorption for sounds in the world.
+Gameplay+ adds the **INSANE** difficulty to BLACK's campaign and counts it on the **Operator Profile**, fires each weapon's shots at its own projectile speed, lets gunfire, impacts and explosions be heard only once their sound has travelled, duller the farther it came, and gives supersonic bullets their crack.
 
 ## INSANE
 
@@ -29,56 +29,17 @@ The rank stays the game's own. Once every mission of the game is complete, the r
 
 The game launches the player's bullets at its own speed, and delays other shots' distant hits as if every weapon fired at 144 m/s. Gameplay+ gives each weapon listed in `assets/projectiles.json` its own speed: its bullets travel at it, and its delayed hits wait their distance over it. Weapons the file leaves out keep the game's timing.
 
-The file maps each weapon's name in the game to its speed in metres per second, optionally its bullet's `diameter` and `length` in millimetres, both or neither. The optional `round` identifies the ammunition for muzzle audio. The optional `name` is for people reading the file.
+The file maps each weapon's name in the game to its speed in metres per second, optionally its bullet's `diameter` and `length` in millimetres, both or neither, and an optional `name` for people reading it:
 
 ```json
 {
   "weapons": {
-    "BG1_SNR": { "round": "300_mag", "name": "Walther WA2000, .300 Winchester Magnum", "speed": 940, "diameter": 7.82, "length": 35.6 }
+    "BG1_SNR": { "name": "Walther WA2000, .300 Winchester Magnum", "speed": 940, "diameter": 7.82, "length": 35.6 }
   }
 }
 ```
 
 A weapon's name is up to 12 of `A`–`Z`, `0`–`9`, `_`, `-` and `/`, in either case, as the game keys it. The shipped speeds are the usual muzzle velocities of the guns the game depicts. If the file cannot be read, or has an unknown field, a name the game cannot key, a speed, diameter or length that is not a positive number, or a diameter without a length, every weapon keeps the game's timing and the log says why.
-
-## Weapon geometry
-
-`assets/guns.json` stores measurements for each weapon in `assets/projectiles.json`. The first-person and world models use different scales and origins. Each view records the mesh's `size` and an estimated `front` centre in local XYZ coordinates, with positive Z forward. The baker excludes the arms and separate attachments. It estimates the centre from vertices within 0.002 model units of the front, widening that slice to 0.01 for coarse meshes.
-
-The baker estimates `barrel.length` along the first-person mesh’s Z axis. It measures the Glock’s barrel directly. Other models use the distance from a cartridge, shell or magazine feed landmark to the front. The P90’s horizontal magazine makes its midpoint a rough estimate. Each record gives its `source`. These lengths are in model units. Live shots use the origin and direction in the shot trace.
-
-## Muzzle Blast
-
-**Audio → Supersonic → Muzzle Blast** generates a new report for each supported shot. It defaults to on. **Muzzle Volume** adjusts the reports from 0 to 200% independently of **Bullet Crack**. Switch Muzzle Blast off to restore the original samples.
-
-A player shot replaces both the main sample and its separate bass layer. The 14 silver variants use their regular weapon’s profile. The bonus M16A2 retains its own profile. The AI uses BLACK’s positional channels at the shooter, with the existing travel delay and air absorption. A nearby bullet’s crack can reach you before the gunshot. The game still chooses which voices to play. Suppressed shots, unrecognized weapons and requests without an available wave keep their original audio.
-
-Each shot has 900 ms of mono 48 kHz PCM. DirectSound reserves a separate 1,036,800-byte bank for four player and eight world channels and reuses it across missions. If the bank is unavailable, the original sounds play.
-
-### Weapon and round profiles
-
-Barrel length and round shape the attack. Each weapon has its own low resonance, midrange bark and timing for the early reflections. The attack and bass are limited separately. After 58 ms, filtered reflections and diffuse noise carry the sound through the decay.
-
-Player and squad shots have no extra gain. Generated shots drop the boosts for quiet stock recordings, including the opening mission's 7× AK boost. AI gunfire falls off from the listener using `r / sqrt(r² + d²)`, where `d` is the distance at arrival and `r` is the weapon’s near distance. Beyond the near field, doubling the distance costs about 6 dB. Shots can reach 1,000 m, or the level's original limit when longer. The last quarter of that range fades to silence.
-
-At startup Gameplay+ looks up `guns.json` by weapon ID, then `pressure_scale` by the exact `round` ID in `projectiles.json`. A missing pair leaves the muzzle profile unset. Projectile speed and supersonic cracks work independently.
-
-The levels in `tools/muzzle_audio.json` are provisional sound design settings. A scale of 1 means unity amplitude. The baker multiplies each round’s scale by the fourth root of its reference span divided by the estimated barrel span, limiting that correction to 0.8–1.25. This produces a small level difference between guns using the same round. The scale has no physical pressure units.
-
-Regenerate the catalog with `python3 tools/bake_guns.py /path/to/extracted/disc` or add `--check` to verify it. The tool checks the indexed vertices against the draw bounds and compares level copies. Building the mod uses the checked-in measurements.
-
-### Offline muzzle preview
-
-The preview runs the game’s generator with its full 900 ms report. The initial pulse and short, irregular surges give way to a slower low-frequency swell. Five noise bands decay at different rates. Each discharge gets a fresh seed, including a single report for a whole load of buckshot.
-
-From a configured Linux release build, export three dry shots with one second between starts.
-
-```sh
-cmake --build out/build/linux-release --target GameplayMuzzlePreview
-out/build/linux-release/GameplayMuzzlePreview assets BG1_AK1 ak.wav
-```
-
-Choose a new destination each time. The WAV excludes room reflections, actions, impacts and bullet cracks. The preview runs without starting BLACK.
 
 ## Sound Travel
 
@@ -86,7 +47,7 @@ The game plays a gunshot, a bullet's impact or an explosion, and lets every AI c
 
 Some of the game's impact recordings begin with a silence of their own, which Gameplay+ takes off their wait. A bullet's hit on a body is the longest, 114 ms or more before it can be heard: one within about 39 m plays the moment it lands, as in the game, and a farther one is heard once its sound has travelled.
 
-A weapon using BLACK’s burst loop keeps the delay its burst started with until it stops firing. Generated automatic fire uses individual shot signals so the loop timer cannot add shots. An AI character hears a shot that is still on its way even if the shooter has since died or dropped the weapon. An explosion's blast, the part the game schedules to follow it and its bass wait for its sound; the debris the game scatters around the camera and the sounds of buildings and vehicles breaking apart keep the game's timing. The player's own gunshots play at once, as the player is where they are fired.
+An automatic weapon keeps the delay its burst started with until it stops firing, so its bursts keep their rhythm. An AI character hears a shot that is still on its way even if the shooter has since died or dropped the weapon. An explosion's blast, the part the game schedules to follow it and its bass wait for its sound; the debris the game scatters around the camera and the sounds of buildings and vehicles breaking apart keep the game's timing. The player's own gunshots play at once, as the player is where they are fired.
 
 Far sounds are also duller. Air absorbs a sound's high frequencies much more than its low ones, about as the square of the frequency, which the game's sounds do not model: they only grow quieter with distance. Gameplay+ filters each sound the game places in the world by the air between it and the camera, as ISO 9613-1 gives it for air at 20 °C and 50 % humidity: 44 dB a kilometre at 5 kHz, so a rifle 200 m away has lost 9 dB at 5 kHz, and one 400 m away 18 dB, while its low boom loses almost nothing. This needs bRunner's mixer from 30637c1 or later.
 
@@ -110,7 +71,7 @@ A save without this file loads with INSANE unplayed, and the next save writes it
 
 ## Install
 
-The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. This build requires bRunner with DirectSound sample banks (commit `73028d0` or later) and its matching bFoundry. Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
+The release `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries for bRunner 1.0.443 and bFoundry 1.1.310 (mod API 62). Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
 
 ## Build
 

@@ -5,9 +5,7 @@
     "gameplay-enhancements/supersonic": "SUPERSONIC",
     "gameplay-enhancements/supersonic_crack": "BULLET CRACK",
     "gameplay-enhancements/crack_volume": "CRACK VOLUME",
-    "gameplay-enhancements/own_bullet_whiz": "OWN BULLET WHIZ",
-    "gameplay-enhancements/muzzle_blast": "MUZZLE BLAST",
-    "gameplay-enhancements/muzzle_volume": "MUZZLE VOLUME"
+    "gameplay-enhancements/own_bullet_whiz": "OWN BULLET WHIZ"
   },
   "translations": {
     "fr": {
@@ -16,9 +14,7 @@
       "gameplay-enhancements/supersonic": "SUPERSONIQUE",
       "gameplay-enhancements/supersonic_crack": "CLAQUEMENT DES BALLES",
       "gameplay-enhancements/crack_volume": "VOLUME DU CLAQUEMENT",
-      "gameplay-enhancements/own_bullet_whiz": "SIFFLEMENT DE VOS BALLES",
-      "gameplay-enhancements/muzzle_blast": "DÉTONATION",
-      "gameplay-enhancements/muzzle_volume": "VOLUME DE LA DÉTONATION"
+      "gameplay-enhancements/own_bullet_whiz": "SIFFLEMENT DE VOS BALLES"
     },
     "de": {
       "gameplay-enhancements/insane": "WAHNSINNIG",
@@ -26,9 +22,7 @@
       "gameplay-enhancements/supersonic": "ÜBERSCHALL",
       "gameplay-enhancements/supersonic_crack": "GESCHOSSKNALL",
       "gameplay-enhancements/crack_volume": "KNALL-LAUTSTÄRKE",
-      "gameplay-enhancements/own_bullet_whiz": "PFEIFEN EIGENER KUGELN",
-      "gameplay-enhancements/muzzle_blast": "MÜNDUNGSKNALL",
-      "gameplay-enhancements/muzzle_volume": "LAUTSTÄRKE MÜNDUNGSKNALL"
+      "gameplay-enhancements/own_bullet_whiz": "PFEIFEN EIGENER KUGELN"
     },
     "it": {
       "gameplay-enhancements/insane": "FOLLE",
@@ -36,9 +30,7 @@
       "gameplay-enhancements/supersonic": "SUPERSONICO",
       "gameplay-enhancements/supersonic_crack": "SCHIOCCO DEI PROIETTILI",
       "gameplay-enhancements/crack_volume": "VOLUME DELLO SCHIOCCO",
-      "gameplay-enhancements/own_bullet_whiz": "SIBILO DEI TUOI PROIETTILI",
-      "gameplay-enhancements/muzzle_blast": "SPARO",
-      "gameplay-enhancements/muzzle_volume": "VOLUME SPARO"
+      "gameplay-enhancements/own_bullet_whiz": "SIBILO DEI TUOI PROIETTILI"
     },
     "es": {
       "gameplay-enhancements/insane": "DEMENCIAL",
@@ -46,9 +38,7 @@
       "gameplay-enhancements/supersonic": "SUPERSÓNICO",
       "gameplay-enhancements/supersonic_crack": "CHASQUIDO DE BALAS",
       "gameplay-enhancements/crack_volume": "VOLUMEN DEL CHASQUIDO",
-      "gameplay-enhancements/own_bullet_whiz": "SILBIDO DE TUS BALAS",
-      "gameplay-enhancements/muzzle_blast": "DETONACIÓN",
-      "gameplay-enhancements/muzzle_volume": "VOLUMEN DE DETONACIÓN"
+      "gameplay-enhancements/own_bullet_whiz": "SILBIDO DE TUS BALAS"
     }
   }
 }

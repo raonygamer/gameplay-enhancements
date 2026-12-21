@@ -43,11 +43,9 @@ namespace gameplay
         /// The SUPERSONIC page's settings, by their index in its definitions.
         enum Setting : std::size_t
         {
-            Enabled,      ///< Whether the supersonic weapons crack, in place of their bullet-bys.
-            Volume,       ///< The cracks' volume, in percent.
-            OwnWhiz,      ///< Whether the player's own bullets keep the game's bullet-by.
-            Reports,      ///< Whether to replace unsuppressed weapon sounds.
-            ReportVolume, ///< Output level of generated reports.
+            Enabled, ///< Whether the supersonic weapons crack, in place of their bullet-bys.
+            Volume,  ///< The cracks' volume, in percent.
+            OwnWhiz, ///< Whether the player's own bullets keep the game's bullet-by.
             SettingCount,
         };
 
@@ -164,25 +162,19 @@ namespace gameplay
 
     static_assert(Site::SiteCount == std::tuple_size_v<decltype(SupersonicCrack::Sites)>);
 
-    SupersonicCrack::SupersonicCrack(foundry::ModContext& context, const ProjectileTable& table, const Air& air, bool reports) :
+    SupersonicCrack::SupersonicCrack(foundry::ModContext& context, const ProjectileTable& table, const Air& air) :
         projectiles(table),
         pressure(air.Pressure * PascalsPerKilopascal),
         settings(context, {
                               ModSetting::Toggle("supersonic_crack", "gameplay-enhancements/supersonic_crack", true),
                               ModSetting::Range("crack_volume", "gameplay-enhancements/crack_volume", 100, 0, 200, 10, "%"),
                               ModSetting::Toggle("own_bullet_whiz", "gameplay-enhancements/own_bullet_whiz", false),
-                              ModSetting::Toggle("muzzle_blast", "gameplay-enhancements/muzzle_blast", true),
-                              ModSetting::Range("muzzle_volume", "gameplay-enhancements/muzzle_volume", 100, 0, 200, 10, "%"),
                           })
     {
-        static_assert(Setting::SettingCount == 5);
-        if (reports)
-        {
-            muzzle.emplace(context.Hooks, table, settings, Reports);
-        }
+        static_assert(Setting::SettingCount == 3);
         held.reserve(Capacity);
         const auto& sound = foundry::ui::options::pages::Sound;
-        foundry::GetRuntime().GetOptions().Page(sound.ID, std::string(sound.Title), sound.Order)->Add(settings.MakeLink(std::string(PageKey), Enabled, reports ? SettingCount : Reports), PageOrder);
+        foundry::GetRuntime().GetOptions().Page(sound.ID, std::string(sound.Title), sound.Order)->Add(settings.MakeLink(std::string(PageKey), Enabled, SettingCount), PageOrder);
 
         foundry::HookGroup& hooks = context.Hooks;
         hooks.HookFunction(black::FireMode::Fire, [this](auto& original, foundry::GPointer<black::FireMode> mode)
@@ -280,12 +272,7 @@ namespace gameplay
             const bool started = original(mode, output);
             if (output && output->Setup != before)
             {
-                const bool mission = mode == black::SoundOutput::Mission;
-                Prepare(mission);
-                if (muzzle)
-                {
-                    muzzle->Prepare(mission);
-                }
+                Prepare(mode == black::SoundOutput::Mission);
             }
             return started;
         });

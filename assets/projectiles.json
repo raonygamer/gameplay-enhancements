@@ -1,19 +1,19 @@
 {
   "weapons": {
-    "BG1_PST": { "round": "9x19", "name": "DC3 Elite, fictional: between a Beretta 92FS and a Desert Eagle, 9x19 mm", "speed": 425, "diameter": 9.01, "length": 15.6 },
-    "BG1_GK1": { "round": "9x19", "name": "Glock 17, 9x19 mm", "speed": 375, "diameter": 9.01, "length": 15.6 },
-    "BG1_MGN": { "round": "357_mag", "name": ".357 Magnum", "speed": 440, "diameter": 9.07, "length": 17.0 },
-    "BG1_SHG": { "round": "00_buck", "name": "SPAS-12, 00 buckshot", "speed": 400, "diameter": 8.38, "length": 8.38 },
-    "BG1_RM1": { "round": "00_buck", "name": "Remington 870, 00 buckshot", "speed": 400, "diameter": 8.38, "length": 8.38 },
-    "BG1_SMG": { "round": "9x19", "name": "Uzi, 9x19 mm", "speed": 400, "diameter": 9.01, "length": 15.6 },
-    "BG1_SM3": { "round": "9x19", "name": "MAC-10, 9x19 mm", "speed": 366, "diameter": 9.01, "length": 15.6 },
-    "BG1_MP1": { "round": "9x19", "name": "MP5, 9x19 mm", "speed": 400, "diameter": 9.01, "length": 15.6 },
-    "BG1_P90": { "round": "5.7x28", "name": "P90, 5.7x28 mm", "speed": 715, "diameter": 5.70, "length": 21.6 },
-    "BG1_ASR": { "round": "5.56x45", "name": "G36C, 5.56x45 mm", "speed": 722, "diameter": 5.70, "length": 23.0 },
-    "BG1_AK1": { "round": "7.62x39", "name": "AK-47, 7.62x39 mm", "speed": 715, "diameter": 7.92, "length": 26.8 },
-    "BG1_M16": { "round": "5.56x45", "name": "M16A2, 5.56x45 mm", "speed": 948, "diameter": 5.70, "length": 23.0 },
-    "BG1_BNS": { "round": "5.56x45", "name": "Silver M16A2, 5.56x45 mm", "speed": 948, "diameter": 5.70, "length": 23.0 },
-    "BG1_HVY": { "round": "5.56x45", "name": "M249, 5.56x45 mm", "speed": 915, "diameter": 5.70, "length": 23.0 },
-    "BG1_SNR": { "round": "300_mag", "name": "Walther WA2000, .300 Winchester Magnum", "speed": 940, "diameter": 7.82, "length": 35.6 }
+    "BG1_PST": { "name": "DC3 Elite, fictional: between a Beretta 92FS and a Desert Eagle, 9x19 mm", "speed": 425, "diameter": 9.01, "length": 15.6 },
+    "BG1_GK1": { "name": "Glock 17, 9x19 mm", "speed": 375, "diameter": 9.01, "length": 15.6 },
+    "BG1_MGN": { "name": ".357 Magnum", "speed": 440, "diameter": 9.07, "length": 17.0 },
+    "BG1_SHG": { "name": "SPAS-12, 00 buckshot", "speed": 400, "diameter": 8.38, "length": 8.38 },
+    "BG1_RM1": { "name": "Remington 870, 00 buckshot", "speed": 400, "diameter": 8.38, "length": 8.38 },
+    "BG1_SMG": { "name": "Uzi, 9x19 mm", "speed": 400, "diameter": 9.01, "length": 15.6 },
+    "BG1_SM3": { "name": "MAC-10, 9x19 mm", "speed": 366, "diameter": 9.01, "length": 15.6 },
+    "BG1_MP1": { "name": "MP5, 9x19 mm", "speed": 400, "diameter": 9.01, "length": 15.6 },
+    "BG1_P90": { "name": "P90, 5.7x28 mm", "speed": 715, "diameter": 5.70, "length": 21.6 },
+    "BG1_ASR": { "name": "G36C, 5.56x45 mm", "speed": 722, "diameter": 5.70, "length": 23.0 },
+    "BG1_AK1": { "name": "AK-47, 7.62x39 mm", "speed": 715, "diameter": 7.92, "length": 26.8 },
+    "BG1_M16": { "name": "M16A2, 5.56x45 mm", "speed": 948, "diameter": 5.70, "length": 23.0 },
+    "BG1_BNS": { "name": "Silver M16A2, 5.56x45 mm", "speed": 948, "diameter": 5.70, "length": 23.0 },
+    "BG1_HVY": { "name": "M249, 5.56x45 mm", "speed": 915, "diameter": 5.70, "length": 23.0 },
+    "BG1_SNR": { "name": "Walther WA2000, .300 Winchester Magnum", "speed": 940, "diameter": 7.82, "length": 35.6 }
   }
 }

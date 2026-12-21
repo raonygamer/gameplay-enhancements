@@ -151,10 +151,6 @@ namespace gameplay
                 if (auto read = ProjectileTable::Read(context.Directory / ProjectileTable::Asset))
                 {
                     table.emplace(std::move(*read));
-                    if (const auto profiles = table->LoadMuzzles(context.Directory / ProjectileTable::MuzzleAsset); !profiles)
-                    {
-                        foundry::Logger::Warn("muzzle audio: {} unavailable: {}", ProjectileTable::MuzzleAsset, profiles.error());
-                    }
                 }
                 else
                 {
@@ -186,7 +182,7 @@ namespace gameplay
                 }
                 if (table && IsSupersonicCrackSupported(code))
                 {
-                    crack.emplace(context, *table, Air{}, foundry::game::Present(code, "muzzle playback", MuzzlePlayback::Sites));
+                    crack.emplace(context, *table, Air{});
                 }
             }
 

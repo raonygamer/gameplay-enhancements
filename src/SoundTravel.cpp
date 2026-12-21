@@ -197,15 +197,12 @@ namespace gameplay
             delay = Distance(position, camera->Position) / SpeedOfSound;
             burstDelay.insert_or_assign(listener, delay);
         }
-        // WeaponSound::Update signals the AI sound player after its turn for this frame.
-        // The channel starts on the next step (0x14E240, 0x14B056). Count that step once.
-        const float wait = std::max(0.f, delay - clock->Step);
-        if (!lastDue && wait < clock->Step / 2)
+        if (!lastDue && delay < clock->Step / 2)
         {
             return false;
         }
         // No shot passes one its weapon fired earlier.
-        const float due = std::max(clock->Now + wait, lastDue.value_or(0.f));
+        const float due = std::max(clock->Now + delay, lastDue.value_or(0.f));
         return Put(shotLine, listener, due, { sound->Definition, position, interval });
     }
 
