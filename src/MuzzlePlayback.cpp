@@ -233,7 +233,7 @@ namespace gameplay
             weapon = Weapon(voice);
             release = voice->HasBursts && key == voice->End;
         }
-        const auto* projectile = projectiles.Find(weapon);
+        const auto* projectile = positional ? projectiles.Find(weapon) : MuzzleBlast::FindReport(projectiles, key);
         if (!projectile || !projectile->Blast)
         {
             return false;

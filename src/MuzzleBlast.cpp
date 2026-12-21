@@ -1,5 +1,7 @@
 #include <gameplay/MuzzleBlast.hpp>
 
+#include <foundry/black/ResourceKey.hpp>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -93,6 +95,51 @@ namespace gameplay
                 return value;
             }
         };
+    }
+
+    /// @note BLACK maps the weapon name to its silver first-person bank at 0x1D4F4F (0x1B6030).
+    ///       The report carries that bank's key while the fire mode keeps the weapon's original key.
+    ///       The bonus rifle BG1_BNS has its own profile. Suppressed samples use separate SG1 keys.
+    const ProjectileTable::Projectile* MuzzleBlast::FindReport(const ProjectileTable& table, std::uint64_t sample) noexcept
+    {
+        if (const auto* exact = table.Find(sample))
+        {
+            return exact;
+        }
+        using black::ResourceKey;
+        switch (sample)
+        {
+        case *ResourceKey::Encode("BG1_PS5"):
+            return table.Find(*ResourceKey::Encode("BG1_PST"));
+        case *ResourceKey::Encode("BG1_GK5"):
+            return table.Find(*ResourceKey::Encode("BG1_GK1"));
+        case *ResourceKey::Encode("BG1_MG5"):
+            return table.Find(*ResourceKey::Encode("BG1_MGN"));
+        case *ResourceKey::Encode("BG1_SH5"):
+            return table.Find(*ResourceKey::Encode("BG1_SHG"));
+        case *ResourceKey::Encode("BG1_RM5"):
+            return table.Find(*ResourceKey::Encode("BG1_RM1"));
+        case *ResourceKey::Encode("BG1_SM5"):
+            return table.Find(*ResourceKey::Encode("BG1_SMG"));
+        case *ResourceKey::Encode("BG1_MC5"):
+            return table.Find(*ResourceKey::Encode("BG1_SM3"));
+        case *ResourceKey::Encode("BG1_MP5"):
+            return table.Find(*ResourceKey::Encode("BG1_MP1"));
+        case *ResourceKey::Encode("BG1_P95"):
+            return table.Find(*ResourceKey::Encode("BG1_P90"));
+        case *ResourceKey::Encode("BG1_AS5"):
+            return table.Find(*ResourceKey::Encode("BG1_ASR"));
+        case *ResourceKey::Encode("BG1_AK5"):
+            return table.Find(*ResourceKey::Encode("BG1_AK1"));
+        case *ResourceKey::Encode("BG1_M45"):
+            return table.Find(*ResourceKey::Encode("BG1_M16"));
+        case *ResourceKey::Encode("BG1_HV5"):
+            return table.Find(*ResourceKey::Encode("BG1_HVY"));
+        case *ResourceKey::Encode("BG1_SN5"):
+            return table.Find(*ResourceKey::Encode("BG1_SNR"));
+        default:
+            return nullptr;
+        }
     }
 
     bool MuzzleBlast::Render(std::span<std::int16_t> out, const ProjectileTable::Projectile& projectile, std::uint32_t seed) noexcept

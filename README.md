@@ -51,7 +51,7 @@ The baker estimates `barrel.length` along the first-person mesh’s Z axis. It m
 
 **Audio → Supersonic → Muzzle Blast** generates a new report for each supported shot. It defaults to on. **Muzzle Volume** adjusts the reports from 0 to 200% independently of **Bullet Crack**. Switch Muzzle Blast off to restore the original samples.
 
-A player shot replaces both the main sample and its separate bass layer. The AI uses BLACK’s positional channels at the shooter, with the existing travel delay, distance rolloff and air absorption. A nearby bullet’s crack can reach you before the gunshot. The game still chooses which voices to play. Suppressed shots, unrecognized weapons and requests without an available wave keep their original audio.
+A player shot replaces both the main sample and its separate bass layer. The 14 silver variants use their regular weapon’s profile. The bonus M16A2 retains its own profile. The AI uses BLACK’s positional channels at the shooter, with the existing travel delay, distance rolloff and air absorption. A nearby bullet’s crack can reach you before the gunshot. The game still chooses which voices to play. Suppressed shots, unrecognized weapons and requests without an available wave keep their original audio.
 
 The generator writes 48 kHz mono PCM into a dedicated buffer for each channel. After the level banks and bullet cracks load, Gameplay+ reserves up to four player waves and eight world waves. The available space sets the length of the tail, from 100 to 320 ms. If the shortest bank won’t fit, the original sounds play.
 

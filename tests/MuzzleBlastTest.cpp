@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <string_view>
 
 namespace
 {
@@ -43,10 +44,43 @@ int main(int count, char** arguments)
     {
         return 1;
     }
+    // The silver bank changes the first-person sample key only. Check the irregular
+    // names as well as the two distinct M16s and the suppressed weapon namespace.
+    const auto report = [&](std::string_view name)
+    {
+        return MuzzleBlast::FindReport(*table, *black::ResourceKey::Encode(name));
+    };
+    if (report("SG1_ASR") || report("SG1_AK5") || report("BG1_AS5LF") || report("BG1_RPG"))
+    {
+        std::fprintf(stderr, "unrelated sample mistaken for a silver report\n");
+        return 1;
+    }
+    constexpr const char* Banks[][2] = {
+        { "BG1_PST", "BG1_PS5" },
+        { "BG1_GK1", "BG1_GK5" },
+        { "BG1_MGN", "BG1_MG5" },
+        { "BG1_SHG", "BG1_SH5" },
+        { "BG1_RM1", "BG1_RM5" },
+        { "BG1_SMG", "BG1_SM5" },
+        { "BG1_SM3", "BG1_MC5" },
+        { "BG1_MP1", "BG1_MP5" },
+        { "BG1_P90", "BG1_P95" },
+        { "BG1_ASR", "BG1_AS5" },
+        { "BG1_AK1", "BG1_AK5" },
+        { "BG1_M16", "BG1_M45" },
+        { "BG1_BNS", "BG1_BNS" },
+        { "BG1_HVY", "BG1_HV5" },
+        { "BG1_SNR", "BG1_SN5" },
+    };
     Wave first{}, again{}, other{};
-    for (const char* name : { "BG1_PST", "BG1_GK1", "BG1_MGN", "BG1_SHG", "BG1_RM1", "BG1_SMG", "BG1_SM3", "BG1_MP1", "BG1_P90", "BG1_ASR", "BG1_AK1", "BG1_M16", "BG1_BNS", "BG1_HVY", "BG1_SNR" })
+    for (const auto& [name, silver] : Banks)
     {
         const auto* p = table->Find(*black::ResourceKey::Encode(name));
+        if (report(silver) != p || report(name) != p)
+        {
+            std::fprintf(stderr, "%s: wrong weapon for sample %s\n", name, silver);
+            return 1;
+        }
         if (!p || !MuzzleBlast::Render(first, *p, 0) || !MuzzleBlast::Render(again, *p, 0) || !MuzzleBlast::Render(other, *p, 1) || first != again || first == other)
         {
             std::fprintf(stderr, "%s: invalid seed variation\n", name);

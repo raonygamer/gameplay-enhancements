@@ -28,7 +28,7 @@ int main(int count, char** arguments)
         std::fprintf(stderr, "Cannot read the profiles or encode the weapon ID\n");
         return 1;
     }
-    const auto* projectile = table->Find(*key);
+    const auto* projectile = MuzzleBlast::FindReport(*table, *key);
     if (!projectile || !projectile->Blast)
     {
         std::fprintf(stderr, "Missing muzzle profile for %s\n", arguments[2]);

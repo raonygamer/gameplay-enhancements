@@ -15,6 +15,14 @@ namespace gameplay
         static constexpr std::size_t Samples = Rate * 8 / 25; ///< Full report, 320 ms.
         static constexpr std::size_t Minimum = Rate / 10;     ///< Shortest report, 100 ms.
 
+        /// Resolves a first-person report sample to its weapon, including silver variants.
+        ///
+        /// @param table Weapon and round profiles.
+        /// @param sample SoundSample::Key from the player's main report.
+        /// @return The explicitly listed weapon, its regular counterpart for a silver sample,
+        ///         or null when neither is available.
+        static const ProjectileTable::Projectile* FindReport(const ProjectileTable& table, std::uint64_t sample) noexcept;
+
         /// Renders one discharge, including for a round with multiple pellets.
         ///
         /// @param out Destination for 16-bit PCM, Minimum to Samples frames.
