@@ -186,7 +186,7 @@ namespace gameplay
                 }
                 if (table && IsSupersonicCrackSupported(code))
                 {
-                    crack.emplace(context, *table, Air{});
+                    crack.emplace(context, *table, Air{}, foundry::game::Present(code, "muzzle playback", MuzzlePlayback::Sites));
                 }
             }
 

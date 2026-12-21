@@ -42,6 +42,7 @@ add_library(GameplayEnhancements SHARED
     src/SoundTravel.cpp
     src/AirAbsorption.cpp
     src/SupersonicCrack.cpp
+    src/MuzzlePlayback.cpp
     src/ThirdSlot.cpp)
 configure_file(assets/translations/menu.json "${package}/assets/translations/menu.json" COPYONLY)
 configure_file(assets/guns.json "${package}/assets/guns.json" COPYONLY)

@@ -52,6 +52,18 @@ int main(int count, char** arguments)
             std::fprintf(stderr, "%s: invalid seed variation\n", name);
             return 1;
         }
+        // Level sound budgets trim the tail without changing the first 60 ms.
+        for (const auto length : { MuzzleBlast::Minimum, MuzzleBlast::Rate * 3 / 20, MuzzleBlast::Rate / 5, MuzzleBlast::Rate / 4 })
+        {
+            auto shortened = std::span(other).first(length);
+            other[length] = 123;
+            if (!MuzzleBlast::Render(shortened, *p, 0) || shortened.back() != 0 || other[length] != 123 ||
+                !std::ranges::equal(shortened.first(2880), std::span(first).first(2880)))
+            {
+                std::fprintf(stderr, "%s: truncated report changed attack or crossed buffer boundary\n", name);
+                return 1;
+            }
+        }
         const auto start = Energy(std::span(first).first(960));
         const auto end = Energy(std::span(first).last(960));
         if (first.back() != 0 || start < 1e8 || end >= start * 0.02 || std::ranges::max(first) >= 32767 || std::ranges::min(first) <= -32767)
@@ -71,6 +83,12 @@ int main(int count, char** arguments)
     example.Blast->PressureScale = 0.5f;
     MuzzleBlast::Render(again, example, 42);
     example.Blast->BarrelLength = 0.2f;
+    auto tooShort = std::span(other).first(MuzzleBlast::Minimum - 1);
+    if (MuzzleBlast::Render(tooShort, example, 42) || Energy(tooShort) != 0)
+    {
+        std::fprintf(stderr, "undersized report was not silenced\n");
+        return 1;
+    }
     MuzzleBlast::Render(other, example, 42);
     if (Energy(first) <= Energy(again) || again == other)
     {

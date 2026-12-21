@@ -95,9 +95,9 @@ namespace gameplay
         };
     }
 
-    bool MuzzleBlast::Render(std::span<std::int16_t, Samples> out, const ProjectileTable::Projectile& projectile, std::uint32_t seed) noexcept
+    bool MuzzleBlast::Render(std::span<std::int16_t> out, const ProjectileTable::Projectile& projectile, std::uint32_t seed) noexcept
     {
-        if (!projectile.Blast || !(projectile.Blast->BarrelLength > 0.f && projectile.Blast->PressureScale > 0.f && projectile.Speed > 0.f && projectile.Diameter > 0.f && projectile.Length > 0.f))
+        if (out.size() < Minimum || out.size() > Samples || !projectile.Blast || !(projectile.Blast->BarrelLength > 0.f && projectile.Blast->PressureScale > 0.f && projectile.Speed > 0.f && projectile.Diameter > 0.f && projectile.Length > 0.f))
         {
             std::ranges::fill(out, 0);
             return false;
@@ -119,52 +119,65 @@ namespace gameplay
         const float weight = std::clamp((projectile.Length - 0.012f) / 0.024f, 0.f, 1.f);
         const float body = (0.40f + 0.7f * span + 0.54f * weight + 0.84f * buck) * variation;
         const float colour = variation * (1.01f + 0.34f * fast - 0.52f * width * fast - 0.48f * buck);
-        Band edge(4700.f * colour, 0.5f);
-        Band gas(1420.f * colour, 0.52f);
-        Band bodyNoise(312.f / body, 0.62f);
-        Band bass(94.f / std::sqrt(body), 0.8f);
-        Pulse attack(1.6f, 0.00032f * body);
-        Pulse push(1.12f, 0.0016f * body);
-        Pulse recovery(-0.66f, 0.0025f * body);
+        Band edge(5200.f * colour, 0.72f);
+        Band gas(2400.f * colour, 0.78f);
+        Band bark(670.f / body, 0.9f);
+        Band bodyNoise(260.f / body, 1.15f);
+        Band bass(108.f / std::sqrt(body), 1.2f);
+        Pulse attack(2.7f, 0.00024f * body);
+        Pulse push(1.5f, 0.00082f * body);
+        Pulse recovery(0.65f, 0.0011f * body);
         const float scaledRate = body * Rate;
-        const auto pushAt = static_cast<std::size_t>(scaledRate * 0.00032f);
-        const auto recoverAt = static_cast<std::size_t>(scaledRate * 0.00093f);
-        // Short irregular surges interrupt the decay instead of repeating a pitched impulse.
-        std::array<std::size_t, 6> surges{};
+        const auto pushAt = static_cast<std::size_t>(scaledRate * 0.00025f);
+        const auto recoverAt = static_cast<std::size_t>(scaledRate * 0.00145f);
+        // Clusters of short reflections interrupt the front. Two independent excitations
+        // keep their bright edges from tracking the lower, slower pressure fluctuations.
+        std::array<std::size_t, 12> surges{};
         for (std::size_t j = 0; j < surges.size(); ++j)
         {
-            surges[j] = static_cast<std::size_t>(scaledRate * (0.0045f + 0.0049f * static_cast<float>(j) + 0.0024f * Noise(seed)));
+            const float delay = static_cast<float>(j) + 1.f + 0.45f * Noise(seed);
+            surges[j] = static_cast<std::size_t>(scaledRate * delay * (0.0015f + 0.00025f * delay));
         }
+        const float spread = std::sqrt(body);
+        const float edgeLoss = Decay(0.0023f * body);
+        const float rushLoss = Decay(0.016f * spread);
+        const float gasLoss = Decay(0.033f * spread);
+        const float barkLoss = Decay(0.056f * spread);
+        const float midLoss = Decay(0.088f * spread);
+        const float bassLoss = Decay(0.13f * spread);
+        const float swellAt = scaledRate * (0.005f + 0.002f * Noise(seed));
+        const float rise = 1.f / (scaledRate * 0.009f);
+        const float dcRate = 1.f - std::exp(-Radians * 44.f);
+        const float smoothing = 1.f - std::exp(-Radians * 10700.f);
+        const float drive = 1.31f * pressure;
+        float sharp = 0.94f * colour;
+        float rush = 0.44f;
+        float hiss = 0.40f;
+        float barkGain = 0.13f;
+        float mid = 0.21f;
+        float deep = 0.29f + 0.07f * weight + 0.09f * buck;
+        std::array<float, 4> history{};
         std::size_t next = 0;
-        const float edgeLoss = Decay(0.0034f * body);
-        const float gasLoss = Decay(0.0065f * body);
-        const float midLoss = Decay(0.012f * body);
-        const float bassLoss = Decay(0.019f * body);
-        const float rise = 1.f / (0.015f * scaledRate);
-        const float rumble = 1.f / (0.023f * scaledRate);
-        const float dcRate = 1.f - std::exp(-Radians * 42.f);
-        float sharp = 0.72f * colour;
-        float rush = 0.42f;
-        float mid = 0.25f;
-        float deep = 0.37f;
-        float last = 0.f;
-        float older = 0.f;
         float dc = 0.f;
-        constexpr std::size_t Fade = Rate / 100;
-        for (std::size_t i = 0; i < Samples; ++i)
+        float smooth = 0.f;
+        constexpr std::size_t Fade = Rate / 25;
+        for (std::size_t i = 0; i < out.size(); ++i)
         {
             if (next < surges.size() && i == surges[next])
             {
-                sharp += (0.42f + 0.25f * Noise(seed)) * (1.f - 0.1f * static_cast<float>(next));
+                sharp += (0.54f + 0.24f * Noise(seed)) * (1.f - 0.088f * static_cast<float>(next));
                 ++next;
             }
-            const float random = Noise(seed);
-            const float difference = random - older;
-            older = last;
-            last = random;
-            const float t = static_cast<float>(i);
-            const float air = std::max(0.f, 1.f - std::abs(t * rise - 1.f));
-            const float low = std::max(0.f, 1.f - std::abs(t * rumble - 1.f));
+            const float bright = Noise(seed);
+            const float dark = Noise(seed);
+            const auto index = 2 * (i % 2);
+            const float high = bright - history[index];
+            const float low = dark - history[index + 1];
+            history[index] = bright;
+            history[index + 1] = dark;
+            const float age = (static_cast<float>(i) - swellAt) * rise;
+            const float swell = std::max(0.f, 1.f - std::abs(age - 1.f));
+            const float thump = std::max(0.f, 1.f - std::abs(age * 0.63f - 1.f));
             float raw = attack.Run();
             if (i >= pushAt)
             {
@@ -174,16 +187,19 @@ namespace gameplay
             {
                 raw += recovery.Run();
             }
-            raw += edge.Run(difference) * (sharp + 0.19f * colour * air) + gas.Run(difference) * (rush + 0.21f * air);
-            raw += bodyNoise.Run(difference) * mid + bass.Run(difference) * (deep + (0.17f + 0.18f * weight + 0.22f * buck) * low);
-            // Saturate the combined source, then remove bias before the final fade.
-            const float sample = raw * pressure * 2.25f;
+            raw += edge.Run(high) * (sharp + rush) + gas.Run(high) * (hiss + 0.4f * sharp);
+            raw += bark.Run(low) * (barkGain + 0.23f * swell) + bodyNoise.Run(low) * (mid + 0.49f * swell);
+            raw += bass.Run(low) * (deep + 0.38f * thump);
+            const float sample = raw * drive;
             const float limited = sample / std::sqrt(1.f + sample * sample);
             dc += dcRate * (limited - dc);
-            const float fade = std::min(1.f, static_cast<float>(Samples - 1 - i) / Fade);
-            out[i] = static_cast<std::int16_t>(std::clamp((limited - dc) * fade * 19500.f, -32767.f, 32767.f));
-            sharp *= edgeLoss;
-            rush *= gasLoss;
+            smooth += smoothing * (limited - dc - smooth);
+            const float fade = std::min(1.f, static_cast<float>(out.size() - 1 - i) / Fade);
+            out[i] = static_cast<std::int16_t>(std::clamp(smooth * fade * 21400.f, -31000.f, 31000.f));
+            sharp = sharp > 1e-12f ? sharp * edgeLoss : 0.f;
+            rush *= rushLoss;
+            hiss *= gasLoss;
+            barkGain *= barkLoss;
             mid *= midLoss;
             deep *= bassLoss;
         }

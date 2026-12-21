@@ -2,6 +2,7 @@
 
 #include <gameplay/Air.hpp>
 #include <gameplay/CrackSound.hpp>
+#include <gameplay/MuzzlePlayback.hpp>
 #include <gameplay/ProjectileTable.hpp>
 
 #include <foundry/GPointer.hpp>
@@ -39,7 +40,8 @@ namespace gameplay
     /// camera is, behind them.
     ///
     /// Its settings are on AUDIO's SUPERSONIC page: the crack itself, its volume, and whether the player's own
-    /// bullets keep the game's bullet-by.
+    /// bullets keep the game's bullet-by. MuzzlePlayback shares the page and level setup. Its
+    /// weapon reports work independently of the crack switch and the speed of the round.
     ///
     /// @note Runs on the title's threads. Without the waves, outside a mission or with the level's sound memory
     ///       full, every bullet-by plays as the game plays it. Held cracks go when the level changes, when its
@@ -71,7 +73,8 @@ namespace gameplay
         /// @param context The mod's context: its hooks and settings, which outlive this.
         /// @param projectiles The weapons' speeds and calibres, which outlive this.
         /// @param air The air the cracks travel through.
-        SupersonicCrack(foundry::ModContext& context, const ProjectileTable& projectiles, const Air& air);
+        /// @param reports Whether the muzzle playback sites matched.
+        SupersonicCrack(foundry::ModContext& context, const ProjectileTable& projectiles, const Air& air, bool reports);
 
         /// Keeps one owner of the hooks.
         SupersonicCrack(const SupersonicCrack&) = delete;
@@ -134,6 +137,7 @@ namespace gameplay
         const ProjectileTable& projectiles;             ///< The weapons' speeds and calibres.
         float pressure;                                 ///< The air's pressure, in pascals.
         foundry::ui::options::ModSettingsPage settings; ///< The SUPERSONIC page's settings.
+        std::optional<MuzzlePlayback> muzzle;           ///< Generated gun reports where the native calls match.
 
         std::mutex mutex;                     ///< Guards the held cracks and the clock's last reading.
         std::vector<Crack> held;              ///< Cracks on their way.
