@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/FlashTarget.hpp>
+
 #include <foundry/Mod.hpp>
 #include <foundry/game/CodeSite.hpp>
 
@@ -27,9 +29,14 @@ namespace gameplay
         MuzzleFlash& operator=(const MuzzleFlash&) = delete;
 
     private:
-        /// Submits the draw using only the snapshot carried with the marker.
+        /// Remembers the depth used to draw the weapon before BLACK composites its effects.
         /// @param backend Renderer playing this frame.
-        /// @param pass Attachments used by the weapon.
+        /// @param pass Just completed attachments.
+        void PassEnd(runner::render::Backend& backend, const runner::render::PassInfo& pass) override;
+
+        /// Submits the flash against the depth of the same frame and colour target.
+        /// @param backend Renderer playing this frame.
+        /// @param pass Last pass before the billboard draw, sometimes colour only.
         /// @param data One FlashProjection from the title thread.
         void MarkedPass(runner::render::Backend& backend, const runner::render::PassInfo& pass, std::span<const std::byte> data) override;
 
@@ -37,6 +44,7 @@ namespace gameplay
         runner::render::ShaderHandle vertex;   ///< Projects the local plane.
         runner::render::ShaderHandle fragment; ///< Evaluates emission and cooling smoke.
         runner::render::TextureHandle noise;   ///< Immutable four-channel noise tile shared by every shot.
+        FlashTarget surface;                   ///< Matches the weapon and flash on the playback thread.
         std::uint32_t seed = 0;                ///< Advanced only when BLACK accepts a flash.
     };
 }

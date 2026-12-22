@@ -164,27 +164,35 @@ namespace gameplay
         renderer.DestroyShader(vertex);
     }
 
+    void MuzzleFlash::PassEnd(runner::render::Backend&, const runner::render::PassInfo& pass)
+    {
+        surface.Observe(pass);
+    }
+
     void MuzzleFlash::MarkedPass(runner::render::Backend& backend, const runner::render::PassInfo& pass, std::span<const std::byte> data)
     {
         using namespace runner::render;
-        if (data.size() != sizeof(FlashProjection) || !pass.Color || !pass.Size.Width || !pass.Size.Height)
+        const auto target = surface.Resolve(pass);
+        if (!target || data.size() != sizeof(FlashProjection))
             return;
         DrawCall draw = {};
         draw.Count = 6;
         draw.Pipeline.VertexShader = vertex;
         draw.Pipeline.FragmentShader = fragment;
         draw.Pipeline.ColorFormat = backend.GetCapabilities().TitleColor;
-        draw.Pipeline.DepthFormat = pass.Depth ? Format::Depth24Stencil8 : Format::Unknown;
+        draw.Pipeline.DepthFormat = Format::Depth24Stencil8;
         draw.Pipeline.Blend.Enable = true;
         draw.Pipeline.Blend.DestinationColor = BlendFactor::InverseSourceAlpha;
         draw.Pipeline.Blend.WriteMask = 7;
         draw.State.Viewport = { 0, 0, pass.Size.Width, pass.Size.Height };
         draw.State.Scissor = draw.State.Viewport;
-        draw.State.DepthTest = static_cast<bool>(pass.Depth);
+        draw.State.OffsetX = target->Sample.X;
+        draw.State.OffsetY = target->Sample.Y;
+        draw.State.DepthTest = true;
         draw.VertexUniforms.Bytes = data;
         draw.Textures[0].Texture = noise;
-        backend.BeginPass(pass);
-        backend.Draw(pass, draw);
-        backend.EndPass(pass);
+        backend.BeginPass(*target);
+        backend.Draw(*target, draw);
+        backend.EndPass(*target);
     }
 }

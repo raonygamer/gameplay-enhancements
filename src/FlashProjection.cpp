@@ -18,9 +18,9 @@ namespace gameplay
         if (!(width > 0.f && height > 0.f && width < 4.f && height < 4.f && std::abs(left) <= 1.f + width && std::abs(up) <= 1.f + height))
             return std::nullopt;
 
-        // Project along local +Z. Magnify the small parallax seen straight down a barrel, but
-        // let it collapse to zero naturally when looking through the sights.
-        const float forward = 2.8f / (w[3] + w[2]);
+        // Project the point one local half extent down the bore. The title has
+        // already applied weapon scale and zoom to both ends of this segment.
+        const float forward = 1.f / (w[3] + w[2]);
         const float dx = (x[2] - left * w[2]) * forward / width;
         const float dy = (y[2] - up * w[2]) * forward / height;
         const float length = std::hypot(dx, dy);

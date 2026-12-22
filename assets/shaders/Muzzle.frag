@@ -25,7 +25,7 @@ void main()
     float late = step(1.5, shot.w);
     float t = .16 + .14 * shot.w;
     vec2 dir = barrel.xy;
-    vec2 drift = dir * (.49 + .21 * late) + vec2(0., .043 * late);
+    vec2 drift = dir * (.49 + .21 * late);
     vec2 p = plane - drift;
     float radius = length(plane);
     vec2 flow = plane - dir * t;

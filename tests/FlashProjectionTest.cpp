@@ -1,4 +1,5 @@
 #include <gameplay/FlashProjection.hpp>
+#include <gameplay/FlashTarget.hpp>
 
 #include <cmath>
 #include <cstdio>
@@ -29,10 +30,39 @@ namespace
         const float half = size * .2f;
         return { { { half, 0, 0, 0 }, { 0, -half, 0, 0 }, { 0, 0, half, .92f }, { 0, 0, half, 1 } } };
     }
+
+    /// Replays the viewmodel, offscreen glow and colour-only composite seen before a flash in Tivliz.
+    void CheckDepth()
+    {
+        gameplay::FlashTarget surface;
+        const runner::render::PassInfo weapon = {
+            .Frame = 432, .Index = 3, .Color = { 21 }, .Depth = { 22 }, .Material = { 24 }, .Size = { 1280, 720 }, .BackBuffer = true, .Sample = { .X = .25f, .Y = -.125f }
+        };
+        runner::render::PassInfo glow = {
+            .Frame = 432, .Index = 20, .Color = { 21 }, .Size = { 1280, 720 }, .BackBuffer = true
+        };
+        Check(!surface.Resolve(glow), "skip a flash with no depth");
+        surface.Observe(weapon);
+        const auto direct = surface.Resolve(weapon);
+        Check(direct && direct->Depth == weapon.Depth && !direct->Material, "test depth without overwriting material");
+        surface.Observe({ .Frame = 432, .Index = 10, .Color = { 29 }, .Depth = { 30 }, .Size = { 160, 90 } });
+        surface.Observe(glow);
+        const auto composite = surface.Resolve(glow);
+        Check(composite && composite->Index == glow.Index && composite->Depth == weapon.Depth && composite->Sample.X == weapon.Sample.X && composite->Sample.Y == weapon.Sample.Y, "restore weapon depth and sample offset after glow");
+        auto other = glow;
+        other.Color = { 33 };
+        Check(!surface.Resolve(other), "reject a different back buffer");
+        other = glow;
+        other.Size = { 1920, 1080 };
+        Check(!surface.Resolve(other), "reject a different raster size");
+        ++glow.Frame;
+        Check(!surface.Resolve(glow), "never reuse last frame's depth");
+    }
 }
 
 int main()
 {
+    CheckDepth();
     const auto heavy = FlashProjection::Project(Plane(2.f), 2, 50, 1234);
     const auto small = FlashProjection::Project(Plane(.7f), 2, 25, 1234);
     Check(heavy && small && std::abs(heavy->Shape[0] * .7f - small->Shape[0] * 2.f) < .00001f, "M249 and Uzi keep the title's size ratio");
@@ -47,6 +77,26 @@ int main()
     } };
     const auto first = FlashProjection::Project(matrix, 1, 100, 1234);
     Check(first && first->Origin[0] > 0 && first->Origin[1] > 0 && first->Shape[2] < 0 && first->Shape[3] > 0, "muzzle points toward the sights");
+    const auto aligned = [](const FlashProjection::Transform& transform)
+    {
+        const auto draw = FlashProjection::Project(transform, 1, 100, 1234);
+        if (!draw)
+            return false;
+        const auto& [x, y, z, w] = transform;
+        const auto& origin = draw->Origin;
+        const auto& shape = draw->Shape;
+        return std::abs(origin[0] - x[3] / w[3]) < .00001f &&
+               std::abs(origin[1] + y[3] / w[3]) < .00001f &&
+               std::abs(origin[2] - z[3] / w[3]) < .00001f &&
+               std::abs(origin[0] + shape[0] * shape[2] - (x[3] + x[2]) / (w[3] + w[2])) < .00001f &&
+               std::abs(origin[1] - shape[1] * shape[3] + (y[3] + y[2]) / (w[3] + w[2])) < .00001f;
+    };
+    Check(aligned(matrix), "jet starts at the crown and follows the projected bore");
+    auto zoomed = matrix;
+    for (int i = 0; i < 2; ++i)
+        for (auto& component : zoomed[i])
+            component *= 2.f;
+    Check(aligned(zoomed), "aim applies zoom once to both ends of the jet");
     for (auto& row : matrix)
     {
         std::swap(row[0], row[1]);
