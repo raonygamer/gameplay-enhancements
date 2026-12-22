@@ -78,6 +78,12 @@ cmake --build out/build/linux-release --target GameplayMuzzlePreview
 out/build/linux-release/GameplayMuzzlePreview assets BG1_AK1 ak.wav
 ```
 
+For the M249 reference, render four shots and then eight, 100 ms apart. The shots overlap through their full decay. The preview scales the complete burst recording to a peak of 29,500 in 16-bit PCM. Use the isolated shots to compare volume between weapons.
+
+```sh
+out/build/linux-release/GameplayMuzzlePreview assets BG1_HVY m249-burst.wav --burst
+```
+
 Choose a new destination each time. The WAV excludes room reflections, actions, impacts and bullet cracks. The preview runs without starting BLACK.
 
 ## Sound Travel
