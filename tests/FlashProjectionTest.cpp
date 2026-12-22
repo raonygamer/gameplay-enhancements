@@ -74,8 +74,9 @@ int main()
         return 1;
     const auto port = VentProjection::Project(*ak, Plane(1.f), 0.f, 1.f, 0.f, {});
     const auto slot = VentProjection::Project(*g36, Plane(.9f), 0.f, .9f, 0.f, {});
-    Check(!port.Segments && !slot.Segments && std::abs(port.Origin[3] - .437f) < 1.e-5f && std::abs(slot.Origin[3] - .627f) < 1.e-5f, "ports are recessed at their own distances from the muzzle");
-    Check(port.Lateral[0] == 0.f && std::abs(port.Lateral[3] - .016f) < 1.e-5f && port.Vertical[1] < 0.f, "the slot runs along the receiver");
+    Check(!port.Segments && !slot.Segments && std::abs(port.Origin[3] - .444f) < 1.e-5f && std::abs(slot.Origin[3] - .627f) < 1.e-5f, "ports are recessed at their own distances from the muzzle");
+    Check(port.Lateral[0] == 0.f && std::abs(port.Lateral[3] - .006f) < 1.e-5f && port.Vertical[1] < 0.f, "the slot runs along the receiver");
+    Check(std::abs(port.Origin[1] + .0022f) < 1.e-5f && std::hypot(ak->Right - .42f, ak->Up + .93f + ak->HalfHeight) < 8.55f, "AK glow fits inside the chamber mouth");
     // Two texture rolls and two stage sizes of the same revolver pose.
     const auto straight = VentProjection::Project(*magnum, Plane(.5f), 0.f, .5f, 0.f, {});
     auto spin = Plane(1.f);

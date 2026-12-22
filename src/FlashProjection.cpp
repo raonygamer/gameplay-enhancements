@@ -78,9 +78,10 @@ namespace gameplay
         // Pistol_Magazine ends at 30.43, the frame at 31.20. Centre the
         // sheet between them, on the cylinder axis (0.8, 44.97).
         static constexpr Opening Magnum = { .8f, -8.13f, 186.69f, 34.f, 28.f, true };
-        // Inset the lights into the front of the AssualtRifle_Slide cutouts.
-        // The animated slide occludes them as the action closes.
-        static constexpr Opening AK = { 9.f, 15.f, 563.f, 16.f, 4.f, false };
+        // The AK chamber ends at (.42, 52.17, 122.74) in bind space with
+        // an 8.55 mm inner radius. Keep the glow behind that lip, inside
+        // the cutout, so the returning bolt covers it.
+        static constexpr Opening AK = { 2.6f, 2.2f, 556.f, 6.f, 3.f, false };
         static constexpr Opening G36 = { 10.f, -3.f, 373.f, 11.f, 3.f, false };
         switch (weapon)
         {
