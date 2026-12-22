@@ -33,6 +33,15 @@ namespace gameplay
         NWave Reflected; ///< The wave off the ground, before GroundReflection; of zero peak for none.
         float Delay;     ///< Seconds from the direct wave's front shock to the reflected one's.
 
+        /// Maps the crack volume to linear gain before the channel and peak limits.
+        ///
+        /// @param percent Crack Volume on the Supersonic page, from 0 to 200.
+        /// @return Twice unity at 100%, independent of the muzzle report level.
+        static constexpr float VolumeGain(float percent) noexcept
+        {
+            return 2.f * percent / 100.f;
+        }
+
         /// @return Channel gain for the direct wave, capped at unity.
         float GetGain() const noexcept;
 

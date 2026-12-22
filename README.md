@@ -104,7 +104,7 @@ Gameplay+ replaces the bullet-by for supersonic rounds with a known calibre. It 
 
 The two edges of the N wave are separated by the calculated shock duration. At 48 kHz that can be just ten samples. The ground reflection has its own delay and duration. Gameplay+ models the scattered tail with echoes at eighth-sample intervals and a 30 ms decay. Shorter pulses get denser echoes to maintain the playback level. The decay and scattering are tuned by ear. The crack also feeds BLACK’s reverb, so the current room controls the longer echoes.
 
-Under **Audio → Supersonic**, **Bullet Crack** switches between synthesized cracks and the original bullet-bys. **Crack Volume** runs from 0 to 200%. The channel gain follows sound exposure and reaches unity around a 7.62 mm pass at 5 m. Extra gain applies before a soft peak limiter. **Own Bullet Whiz** restores the original bullet-by on the player’s own hits.
+Under **Audio → Supersonic**, **Bullet Crack** switches between synthesized cracks and the original bullet-bys. **Crack Volume** runs from 0 to 200%. At 100%, cracks play at the previous 200% setting. The distance response follows sound exposure and reaches unity around a 7.62 mm pass at 5 m. Gain above channel unity goes through a soft peak limiter. **Muzzle Volume** stays independent. **Own Bullet Whiz** restores the original bullet-by on the player’s own hits.
 
 The cracks play from a few short waves Gameplay+ keeps in the level's sound memory, 75 KB in all. If a level leaves no room for them, its bullet-bys play as the game plays them and the log says so.
 

@@ -441,7 +441,7 @@ namespace gameplay
         {
             return;
         }
-        const float volume = static_cast<float>(settings.Value(Setting::Volume)) / 100.f;
+        const float volume = CrackSound::VolumeGain(static_cast<float>(settings.Value(Setting::Volume)));
         const std::lock_guard lock(soundMutex);
         if (!made)
         {
