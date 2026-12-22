@@ -1,0 +1,9 @@
+{
+  "9x19":      { "reference_span": 0.20, "pressure_scale": 0.65 },
+  "357_mag":   { "reference_span": 0.18, "pressure_scale": 0.95 },
+  "00_buck":   { "reference_span": 0.50, "pressure_scale": 1.10 },
+  "5.7x28":    { "reference_span": 0.40, "pressure_scale": 0.75 },
+  "5.56x45":   { "reference_span": 0.50, "pressure_scale": 1.00 },
+  "7.62x39":   { "reference_span": 0.50, "pressure_scale": 1.05 },
+  "300_mag":   { "reference_span": 0.55, "pressure_scale": 1.25 }
+}

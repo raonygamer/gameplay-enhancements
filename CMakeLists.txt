@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.8.6 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.8.14 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
@@ -16,6 +16,7 @@ add_library(gameplay STATIC
     src/CrackSound.cpp
     src/LeadIn.cpp
     src/MachCone.cpp
+    src/MuzzleBlast.cpp
     src/NWave.cpp
     src/ProgressFile.cpp
     src/ProjectileTable.cpp
@@ -41,12 +42,14 @@ add_library(GameplayEnhancements SHARED
     src/SoundTravel.cpp
     src/AirAbsorption.cpp
     src/SupersonicCrack.cpp
+    src/MuzzlePlayback.cpp
     src/ThirdSlot.cpp)
 configure_file(assets/translations/menu.json "${package}/assets/translations/menu.json" COPYONLY)
+configure_file(assets/guns.json "${package}/assets/guns.json" COPYONLY)
 configure_file(assets/projectiles.json "${package}/assets/projectiles.json" COPYONLY)
 configure_file(LICENSE "${package}/LICENSE" COPYONLY)
 set_property(TARGET GameplayEnhancements APPEND PROPERTY LINK_DEPENDS "${package}/mod.json" "${package}/assets/translations/menu.json"
-    "${package}/assets/projectiles.json" "${package}/LICENSE")
+    "${package}/assets/projectiles.json" "${package}/assets/guns.json" "${package}/LICENSE")
 target_link_libraries(GameplayEnhancements PRIVATE gameplay)
 set_target_properties(GameplayEnhancements PROPERTIES SKIP_BUILD_RPATH ON CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 if(NOT MSVC)
@@ -88,6 +91,11 @@ if(GAMEPLAY_BUILD_TESTS)
     add_executable(GameplayNWaveTests tests/NWaveTest.cpp)
     target_link_libraries(GameplayNWaveTests PRIVATE gameplay)
     add_test(NAME gameplay-n-wave COMMAND GameplayNWaveTests)
+    add_executable(GameplayMuzzlePreview EXCLUDE_FROM_ALL tools/MuzzlePreview.cpp)
+    target_link_libraries(GameplayMuzzlePreview PRIVATE gameplay)
+    add_executable(GameplayMuzzleBlastTests tests/MuzzleBlastTest.cpp)
+    target_link_libraries(GameplayMuzzleBlastTests PRIVATE gameplay)
+    add_test(NAME gameplay-muzzle-blast COMMAND GameplayMuzzleBlastTests "${CMAKE_CURRENT_SOURCE_DIR}/assets")
     add_executable(GameplayCrackSoundTests tests/CrackSoundTest.cpp)
     target_link_libraries(GameplayCrackSoundTests PRIVATE gameplay)
     add_test(NAME gameplay-crack-sound COMMAND GameplayCrackSoundTests)

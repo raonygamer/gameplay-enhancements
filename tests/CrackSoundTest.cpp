@@ -135,7 +135,17 @@ int main()
     };
     const float normal = power(0.9f);
     Check(normal > 0.005f && normal < 0.025f, "a short rifle crack stays near the reference playback level");
-    Check(power(1.8f) > 2.f * normal, "boost is audible above channel unity");
-    Check(power(0.f) == 0.f, "zero amplitude is silent");
+    Check(CrackSound::VolumeGain(50.f) == 1.f && CrackSound::VolumeGain(100.f) == 2.f, "the former maximum is now the default");
+    const float standard = power(0.9f * CrackSound::VolumeGain(100.f));
+    const float maximum = power(0.9f * CrackSound::VolumeGain(200.f));
+    Check(standard > 2.f * normal, "boost is audible above channel unity");
+    Check(maximum > 2.f * standard, "200 percent adds energy even after soft limiting");
+    Check(power(CrackSound::VolumeGain(0.f)) == 0.f, "zero volume is silent");
+    overlapping.Render(loud, Rate, 0.9f * CrackSound::VolumeGain(200.f), 1);
+    Check(std::ranges::none_of(loud, [](std::int16_t sample)
+    {
+        return std::abs(static_cast<int>(sample)) >= 32767;
+    }),
+          "the loudest coincident shocks retain headroom at 200 percent");
     return failures;
 }

@@ -26,6 +26,7 @@
 #include <foundry/black/Weapon.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
+#include <foundry/mods/ModVersion.hpp>
 
 #include <memory>
 #include <optional>
@@ -133,6 +134,22 @@ namespace gameplay
             return foundry::game::Present(code, "supersonic crack", SupersonicCrack::Sites);
         }
 
+        /// @param runner Host providing DirectSound and its release version.
+        /// @param code Search over the loaded title image.
+        /// @return Whether this host and title can play reports outside console RAM.
+        /// @note Earlier banks consume the pages needed to reopen the menu video on mission exit.
+        bool IsMuzzlePlaybackSupported(const runner::Context& runner, const foundry::game::CodeSearch& code)
+        {
+            using foundry::mods::ModVersion;
+            const auto version = ModVersion::Parse(runner.RunnerVersion);
+            if (!runner.DirectSound || !version || *version < ModVersion{ 1, 0, 452, {} })
+            {
+                foundry::Logger::Warn("muzzle: separate sample banks unavailable, requires bRunner 1.0.452");
+                return false;
+            }
+            return foundry::game::Present(code, "muzzle playback", MuzzlePlayback::Sites);
+        }
+
         /// A mod lifetime owns each feature whose game code is where Gameplay+ expects it, each on its own.
         class Gameplay
         {
@@ -151,6 +168,10 @@ namespace gameplay
                 if (auto read = ProjectileTable::Read(context.Directory / ProjectileTable::Asset))
                 {
                     table.emplace(std::move(*read));
+                    if (const auto profiles = table->LoadMuzzles(context.Directory / ProjectileTable::MuzzleAsset); !profiles)
+                    {
+                        foundry::Logger::Warn("muzzle audio: {} unavailable: {}", ProjectileTable::MuzzleAsset, profiles.error());
+                    }
                 }
                 else
                 {
@@ -182,7 +203,7 @@ namespace gameplay
                 }
                 if (table && IsSupersonicCrackSupported(code))
                 {
-                    crack.emplace(context, *table, Air{});
+                    crack.emplace(context, *table, Air{}, IsMuzzlePlaybackSupported(context.Runner, code));
                 }
             }
 

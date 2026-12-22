@@ -30,8 +30,9 @@ namespace gameplay
     /// out of the frame it was queued in, and queued again, not contesting, before the impact player finds the
     /// rules of a later frame's. Its recording's LeadIn counts towards its wait, so that what is heard of it, rather
     /// than the silence before, comes when its sound does. The parts of an explosion the game schedules for later
-    /// wait as long again. A weapon keeps the delay it started firing with while it fires, so that its shots keep
-    /// their spacing and a looping weapon's loop holds. A delay under half a step of the level's time is not held.
+    /// wait as long again. A looping weapon keeps the delay it started firing with. One step of each shot's
+    /// travel runs between the weapon update and its channel starting. A remaining wait under half a step
+    /// goes straight to the game.
     ///
     /// @note Runs on the title's threads. A shot is replayed only to the weapon sound that fired it, still claimed
     ///       for the same sound, and a noise heard only by the same character's brain. What a level held goes when
