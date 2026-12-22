@@ -240,6 +240,38 @@ int main(int count, char** arguments)
             return 1;
         }
     }
+    // The suppressed MP5 and M16 have a brief midrange attack and a second
+    // contact above the decaying muzzle noise, at different points in their cycles.
+    for (const auto* key : { "SG1_MP1", "SG1_M16" })
+    {
+        const auto quiet = report(key);
+        if (!quiet.Suppressed || !quiet.Profile)
+        {
+            return 1;
+        }
+        constexpr auto Millisecond = MuzzleBlast::Rate / 1000;
+        const auto contact = quiet.Profile->Weapon == "BG1_MP1" ? 55 : 70;
+        double attack = 0;
+        double before = 0;
+        double closing = 0;
+        constexpr std::uint32_t Shots = 12;
+        for (std::uint32_t seed = 0; seed < Shots; ++seed)
+        {
+            if (!MuzzleBlast::Render(first, *quiet.Profile, seed, true))
+            {
+                return 1;
+            }
+            const auto wave = std::span(first);
+            attack += PresenceEnergy(wave.subspan(5 * Millisecond, 20 * Millisecond));
+            before += PresenceEnergy(wave.subspan((contact - 12) * Millisecond, 10 * Millisecond));
+            closing += PresenceEnergy(wave.subspan(contact * Millisecond, 10 * Millisecond));
+        }
+        if (attack < 0.011 * 32768 * 32768 * Shots * 20 * Millisecond || closing < 1.2 * before)
+        {
+            std::fprintf(stderr, "%s: suppressed attack or cycling action lost in the report\n", key);
+            return 1;
+        }
+    }
     // Same-round pairs used to have almost identical spectra. Each brighter gun
     // should keep its sharper attack across seeds without losing the low end.
     constexpr const char* Pairs[][2] = {
