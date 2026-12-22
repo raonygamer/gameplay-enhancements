@@ -1,7 +1,7 @@
 {
   "weapons": {
     "BG1_PST": { "round": "9x19", "name": "DC3 Elite, fictional: between a Beretta 92FS and a Desert Eagle, 9x19 mm", "speed": 425, "diameter": 9.01, "length": 15.6 },
-    "BG1_GK1": { "round": "9x19", "name": "Glock 17, 9x19 mm", "speed": 375, "diameter": 9.01, "length": 15.6 },
+    "BG1_GK1": { "round": "9x19", "name": "Glock 19, 9x19 mm", "speed": 375, "diameter": 9.01, "length": 15.6 },
     "BG1_MGN": { "round": "357_mag", "name": ".357 Magnum", "speed": 440, "diameter": 9.07, "length": 17.0 },
     "BG1_SHG": { "round": "00_buck", "name": "SPAS-12, 00 buckshot", "speed": 400, "diameter": 8.38, "length": 8.38 },
     "BG1_RM1": { "round": "00_buck", "name": "Remington 870, 00 buckshot", "speed": 400, "diameter": 8.38, "length": 8.38 },
