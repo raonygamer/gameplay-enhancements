@@ -111,6 +111,8 @@ int main()
     sights.Apply(1.7f, 1, Glock, false, 0.f, muzzle, pose);
     sights.Apply(1.8f, 2, DC3, false, .7f, muzzle, pose);
     sights.Apply(1.9f, 2, *black::ResourceKey::Encode("BG1_AK1"), true, 1.f, muzzle, pose);
+    sights.Apply(1.91f, 2, *black::ResourceKey::Encode("BG1_P90"), true, 1.f, muzzle, pose);
+    sights.Apply(1.92f, 2, *black::ResourceKey::Encode("BG1_P95"), true, 1.f, muzzle, pose);
     sights.Apply(2.f, 2, DC3, true, 1.f, {}, pose);
     if (pose.Position != Identity.Position || pose.Forward != Identity.Forward)
         return 8;
@@ -249,5 +251,46 @@ int main()
         if (!Centred(pose, stock, Aperture, .1f) || !Centred(pose, stock, Blade))
             return 23;
     }
+    // Both compact SMGs have a long stroke with little rotation. Repeated
+    // shots should kick either way, with the stronger response on the MAC.
+    const auto compact = [&](std::uint64_t model, black::Vector4 rear, black::Vector4 front, float climb, float side)
+    {
+        auto back = stock;
+        back.Position[2] -= .1f;
+        float time = 12.f;
+        pose = Identity;
+        sights.Apply(time, 5, model, true, 1.f, stock, pose);
+        if (!Centred(pose, stock, rear, .16f) || !Centred(pose, stock, front))
+            return false;
+        const auto rest = pose;
+        for (const int direction : { -1, 1, 1, -1 })
+        {
+            sights.Fire(time, 5, direction < 0 ? 0x80ff00u : 0x8000ffu, 1.f);
+            pose = Identity;
+            sights.Apply(time + .035f, 5, model, true, 1.f, back, pose);
+            if (std::abs(pose.Forward[1] - rest.Forward[1] - climb) > .001f ||
+                direction * (pose.Forward[0] - rest.Forward[0]) < side || -direction * pose.Right[1] < side)
+                return false;
+            const auto notch = View(pose, back, rear);
+            const auto tip = View(pose, back, front);
+            if (notch[2] < .16f || std::abs(notch[0] - tip[0] * notch[2] / tip[2]) > .002f)
+                return false;
+            time += .133f;
+        }
+        pose = Identity;
+        sights.Apply(time + .15f, 5, model, true, 1.f, stock, pose);
+        if (!Centred(pose, stock, rear, .16f) || !Centred(pose, stock, front))
+            return false;
+        sights.Fire(time + .16f, 5, 0xffffffff, 0.f);
+        pose = Identity;
+        sights.Apply(time + .195f, 5, model, true, 1.f, back, pose);
+        return pose.Forward == rest.Forward && pose.Right == rest.Right;
+    };
+    for (const auto model : { "BG1_SMG", "BG1_SM5" })
+        if (!compact(*black::ResourceKey::Encode(model), { .000058f, .04674382f, -.39671541f }, { .000255f, .03898882f, -.11899441f }, .032f, .029f))
+            return 24;
+    for (const auto model : { "BG1_SM3", "BG1_MC5" })
+        if (!compact(*black::ResourceKey::Encode(model), { .00039434f, .06021318f, -.15572371f }, { .00036384f, .06980618f, -.05601271f }, .042f, .041f))
+            return 25;
     return 0;
 }

@@ -49,8 +49,27 @@ namespace gameplay
             float MinimumAlignment = .86f; ///< Smallest forward and up components of a usable pose.
             float Peak = .076f;            ///< Seconds to peak lateral impulse.
             float SideKick = 1.f;          ///< Scale of the shot's yaw and roll.
+            float Climb = 0.f;             ///< Extra pitch per metre of rearward travel.
             bool Recock = false;           ///< Follow the wrist through the hammer stroke.
         };
+
+        /// @param pivot Distance from the muzzle to a pivot near the eye, in metres.
+        /// @param sideways Scale of the shot's yaw and roll.
+        /// @param climb Pitch per metre of setback for the compact weapons.
+        /// @return A quick kick that can restart before the previous shot settles.
+        constexpr Recoil SMG(float pivot, float sideways, float climb = 0.f) noexcept
+        {
+            return {
+                .Scale = 1.f,
+                .Travel = .12f,
+                .GripToMuzzle = pivot,
+                .ReturnStart = .12f,
+                .ReturnEnd = .22f,
+                .Peak = .035f,
+                .SideKick = sideways,
+                .Climb = climb,
+            };
+        }
 
         /// The muzzle transform that puts the rear sight and front post on the camera axis.
         struct SightLine
@@ -84,7 +103,7 @@ namespace gameplay
         /// @param model First-person weapon resource key.
         /// @return Calibrated line of sight or null for an unmeasured model.
         /// @note Sight landmarks come from the first-person meshes. The Glock
-        /// and DC3 use Pistol_Slide, the Magnum and MP5 use the weapon root.
+        /// and DC3 use Pistol_Slide, the Magnum and SMGs use the weapon root.
         /// Muzzle offsets were measured against each root's skin matrix.
         const SightLine* Find(std::uint64_t model) noexcept
         {
@@ -116,21 +135,24 @@ namespace gameplay
                 static const SightLine Magnum({ .000769f, .07759f, -.023416f }, { .000873f, .077765f, .180244f }, { 0.f, .05308813f, .21739811f }, Response);
                 return &Magnum;
             }
+            case *black::ResourceKey::Encode("BG1_SMG"):
+            case *black::ResourceKey::Encode("BG1_SM5"): {
+                // Look between the rear ears, just above the charging handle.
+                static const SightLine Uzi({ .000058f, .084286f, -.141791f }, { .000255f, .076531f, .13593f }, { 0.f, .03754218f, .25492441f }, SMG(.56f, 1.15f, .32f), .18f);
+                return &Uzi;
+            }
+            case *black::ResourceKey::Encode("BG1_SM3"):
+            case *black::ResourceKey::Encode("BG1_MC5"): {
+                // Sight over the near lip of the notch, level with the tip inside the hood.
+                static const SightLine MAC10({ .0003895f, .103681f, -.018704f }, { .000359f, .113274f, .081007f }, { -.00000484f, .04346782f, .13701971f }, SMG(.37f, 1.45f, .42f), .23f);
+                return &MAC10;
+            }
             case *black::ResourceKey::Encode("BG1_MP1"):
             case *black::ResourceKey::Encode("BG1_MP5"): {
                 // Both finishes share the same drum and hood. Pivot close to the
                 // eye and limit travel so the small aperture stays readable as
                 // the firing animation pulls the receiver back by up to 52 mm.
-                constexpr Recoil Response = {
-                    .Scale = 1.f,
-                    .Travel = .12f,
-                    .GripToMuzzle = .53f,
-                    .ReturnStart = .12f,
-                    .ReturnEnd = .22f,
-                    .Peak = .035f,
-                    .SideKick = .50f,
-                };
-                static const SightLine MP5({ .00022f, .11760f, -.06584f }, { .000173f, .116653f, .269892f }, { 0.f, .07022874f, .37153414f }, Response, .11f);
+                static const SightLine MP5({ .00022f, .11760f, -.06584f }, { .000173f, .116653f, .269892f }, { 0.f, .07022874f, .37153414f }, SMG(.53f, .50f), .11f);
                 return &MP5;
             }
             default:
@@ -172,6 +194,7 @@ namespace gameplay
             return static_cast<float>(value & 255u) / 127.5f - 1.f;
         };
         fired = time;
+        motion = strength;
         lateral = sample(seed) * strength;
         twist = sample(seed >> 8) * strength;
         const float weight = std::min(1.f, strength);
@@ -234,14 +257,17 @@ namespace gameplay
         // Drive yaw and roll from the shot instead of inheriting the clip's right turn.
         const float recovery = 1.f - Smooth((elapsed - kick.ReturnStart) / (kick.ReturnEnd - kick.ReturnStart));
         const float scale = kick.Scale * recovery;
-        const float rise = (reference.Forward[1] - elevation) * scale;
+        // The Uzi and MAC-10 clips drive the receiver back by up to 12 cm
+        // with almost no pitch. Carry that motion into the muzzle climb.
+        const float setback = origin[2] - grip[2];
+        const float rise = (reference.Forward[1] - elevation + motion * kick.Climb * std::clamp(setback, 0.f, .12f)) * scale;
         const float u = elapsed / kick.Peak;
         const float impulse = .58f * std::clamp(rise / .106f, 0.f, 1.f) + .48f * u * std::exp(1.f - u) * recovery;
         float yaw = kick.SideKick * std::clamp(.042f * lateral * impulse, -.065f, .065f);
         float roll = kick.SideKick * std::clamp((.0275f * twist - .0176f * lateral) * impulse, -.06f, .06f);
         const auto& atRest = line->Target;
         float pitch = atRest.Forward[1];
-        Point travel = { 0.f, 0.f, (grip[2] - origin[2]) * scale * kick.Travel };
+        Point travel = { 0.f, 0.f, -setback * scale * kick.Travel };
         if (kick.Recock)
         {
             // BLACK turns the wrist about 24 degrees as the thumb reaches

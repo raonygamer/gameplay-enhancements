@@ -44,6 +44,7 @@ namespace gameplay
         float fired = -1.f;                    ///< Time of the latest kick.
         float lateral = 0.f;                   ///< Signed horizontal impulse.
         float twist = 0.f;                     ///< Signed twist about the bore.
+        float motion = 0.f;                    ///< Extra motion requested for this shot.
         float turn = 0.f;                      ///< Left turn while drawing the hammer, in radians.
         float lift = 1.f;                      ///< Scale of the native pitch impulse.
     };

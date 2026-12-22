@@ -51,7 +51,9 @@ The baker estimates `barrel.length` along the first-person mesh’s Z axis. It m
 
 **Picture Setup → Camera → Weapon Motion** scales the sideways kick, roll, backward travel and vibration of the first-person weapon. The default is 100%. Set it to 0% to disable the extra kick. Standard zoom reduces the extra movement to 35%. Bullet direction and camera aim stay under the game’s control.
 
-**Iron Sights** aligns the Glock 19, DC3 Elite, .357 Magnum and MP5 with the centre of the screen while aiming. The MP5 uses the opening in its rear drum and the tip of the front post. Weapon Motion scales the sideways kick and roll. The Magnum follows the original recoil and wrist motion. It tips up and left as the thumb draws the hammer, with a slightly different angle on each shot. BLACK still controls the cylinder, hammer and timing of the next shot. Turn Iron Sights off to use BLACK’s original zoom pose.
+**Iron Sights** centres the Glock 19, DC3 Elite, .357 Magnum, MP5, Uzi and MAC-10 Elite while aiming. The MP5 lines up the rear drum with the front post. The Uzi and MAC-10 kick sideways, roll and climb more during bursts, with the strongest kick on the MAC-10. Weapon Motion scales that extra movement. The P90 keeps its original zoom. Turn Iron Sights off to use BLACK’s original zoom pose on all weapons.
+
+The Magnum follows the original recoil and wrist motion. It tips up and left as the thumb draws the hammer, with a slightly different angle on each shot. BLACK still controls the cylinder, hammer and timing of the next shot.
 
 ## Muzzle flash
 
