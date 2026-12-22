@@ -1,0 +1,54 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+
+namespace gameplay
+{
+    /// Refines supported first-person sights as their model files stream in.
+    class SightMesh
+    {
+    public:
+        /// Centre of the MP5 rear aperture in bind space, in metres.
+        static constexpr std::array<float, 3> MP5Rear = { .00022f, .11760f, -.06584f };
+        /// Centre of the AK rear leaf's upper edge in bind space, in metres.
+        static constexpr std::array<float, 3> AKRear = { .000026f, .102200f, .150736f };
+        /// Centre of the AK blade's top in bind space, in metres.
+        static constexpr std::array<float, 3> AKFront = { -.000262f, .102638f, .558510f };
+
+        /// @param size Bytes returned by a single disc read.
+        /// @return Whether the file could be a supported first-person weapon.
+        static bool MatchesSize(std::size_t size) noexcept;
+
+        /// @param package Complete, unrelocated first-person model file.
+        /// @return Modified range, empty for an unknown or already modified mesh.
+        static std::span<std::byte> Open(std::span<std::byte> package) noexcept;
+
+    private:
+        /// Original lengths of the two triangle strips, in indices.
+        static constexpr unsigned MP5Count = 7042, AKCount = 5878;
+        /// Size of a skinned vertex in both first-person models.
+        static constexpr unsigned Stride = 36;
+        /// First index in the weapon batch. Earlier slots are available for the new geometry.
+        static constexpr unsigned First = 1465;
+        /// Vertex slots reserved for the relocated strip.
+        static constexpr unsigned Skip = 1024;
+
+        /// @param x Horizontal normal component.
+        /// @param y Vertical normal component.
+        /// @return Packed 11:11:10 normal in the plane of a sight.
+        static std::uint32_t Normal(float x, float y) noexcept;
+
+        /// @param vertices Weapon batch, independent of the arms.
+        /// @param indices Copy of the original strip with space for the additional geometry.
+        /// @return Length of the strip including the new aperture.
+        static std::uint16_t RoundMP5(std::byte* vertices, std::span<std::uint16_t> indices) noexcept;
+
+        /// @param vertices Weapon batch, independent of the arms.
+        /// @param indices Copy of the original strip with space for the additional geometry.
+        /// @return Length of the strip including the new post and notch.
+        static std::uint16_t ShapeAK47(std::byte* vertices, std::span<std::uint16_t> indices) noexcept;
+    };
+}

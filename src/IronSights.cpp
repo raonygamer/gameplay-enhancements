@@ -1,5 +1,5 @@
 #include <gameplay/IronSights.hpp>
-#include <gameplay/MP5Sight.hpp>
+#include <gameplay/SightMesh.hpp>
 
 #include <foundry/black/ResourceKey.hpp>
 
@@ -150,9 +150,8 @@ namespace gameplay
             }
             case *black::ResourceKey::Encode("BG1_AK1"):
             case *black::ResourceKey::Encode("BG1_AK5"): {
-                // Align the pointed post with the shoulders of the V at the
-                // near edge of the rear leaf. Both sights move with the receiver.
-                static const SightLine AK47({ .000026f, .102200f, .150736f }, { -.000262f, .102638f, .558510f }, { 0.f, .05308812f, .67732315f }, Automatic(.765f, .68f), .245f);
+                // The sight mesh retains the original sight line on both finishes.
+                static const SightLine AK47(SightMesh::AKRear, SightMesh::AKFront, { 0.f, .05308812f, .67732315f }, Automatic(.765f, .68f), .245f);
                 return &AK47;
             }
             case *black::ResourceKey::Encode("BG1_MP1"):
@@ -160,7 +159,7 @@ namespace gameplay
                 // Both finishes share the same drum and hood. Pivot close to the
                 // eye and limit travel so the small aperture stays readable as
                 // the firing animation pulls the receiver back by up to 52 mm.
-                static const SightLine MP5(MP5Sight::Rear, { .000173f, .116653f, .269892f }, { 0.f, .07022874f, .37153414f }, Automatic(.53f, .50f), .11f);
+                static const SightLine MP5(SightMesh::MP5Rear, { .000173f, .116653f, .269892f }, { 0.f, .07022874f, .37153414f }, Automatic(.53f, .50f), .11f);
                 return &MP5;
             }
             default:

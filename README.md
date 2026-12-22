@@ -51,9 +51,9 @@ The baker estimates `barrel.length` along the first-person mesh’s Z axis. It m
 
 **Picture Setup → Camera → Weapon Motion** scales the sideways kick, roll, backward travel and vibration of the first-person weapon. The default is 100%. Set it to 0% to disable the extra kick. Standard zoom reduces the extra movement to 35%. Bullet direction and camera aim stay under the game’s control.
 
-**Iron Sights** centres the Glock 19, DC3 Elite, .357 Magnum, MP5, Uzi, MAC-10 Elite and AK-47 while aiming. The AK-47’s front post sits level with the top of the rear V-notch. The MP5 lines up the rear drum with the front post. The Uzi and MAC-10 kick sideways, roll and climb more during bursts, with the strongest kick on the MAC-10. Weapon Motion scales that extra movement. The P90 keeps its original zoom. Turn Iron Sights off to use BLACK’s original zoom pose on all weapons.
+**Iron Sights** centres the Glock 19, DC3 Elite, .357 Magnum, MP5, Uzi, MAC-10 Elite and AK-47 while aiming. The AK-47’s front post sits level with the top of the rear notch. The MP5 lines up the rear drum with the front post. The Uzi and MAC-10 kick sideways, roll and climb more during bursts, with the strongest kick on the MAC-10. Weapon Motion scales that extra movement. The P90 keeps its original zoom. Turn Iron Sights off to use BLACK’s original zoom pose on all weapons.
 
-With Iron Sights enabled, Gameplay+ rounds and slightly widens the MP5 aperture when the first-person model loads. The original drum, eye position and front post stay in place. Changes to the zoom pose take effect immediately. The aperture updates the next time the model loads.
+With Iron Sights enabled, Gameplay+ rounds and slightly widens the MP5 aperture when the first-person model loads. The AK-47 gets a narrow U-notch and a flat-topped front post. Both keep the original sight line and work with either finish. Changes to the zoom pose take effect immediately. The sight geometry updates the next time the model loads.
 
 The Magnum follows the original recoil and wrist motion. It tips up and left as the thumb draws the hammer, with a slightly different angle on each shot. BLACK still controls the cylinder, hammer and timing of the next shot.
 
