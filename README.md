@@ -51,7 +51,7 @@ The baker estimates `barrel.length` along the first-person mesh’s Z axis. It m
 
 **Picture Setup → Camera → Weapon Motion** scales the sideways kick, roll, backward travel and vibration of the first-person weapon. The default is 100%. Set it to 0% to disable the extra kick. Standard zoom reduces the extra movement to 35%. Bullet direction and camera aim stay under the game’s control.
 
-**Pistol Sights** aligns the Glock 17, DC3 Elite and .357 Magnum with the centre of the screen while aiming. Weapon Motion scales the sideways kick and roll. The Magnum kicks harder, then tips up and left as the thumb draws the hammer. The angle varies with each shot. BLACK still controls the cylinder, hammer and timing of the next shot. Turn Pistol Sights off to use BLACK’s original zoom pose.
+**Pistol Sights** aligns the Glock 17, DC3 Elite and .357 Magnum with the centre of the screen while aiming. Weapon Motion scales the sideways kick and roll. The Magnum follows the original recoil and wrist motion. It tips up and left as the thumb draws the hammer, with a slightly different angle on each shot. BLACK still controls the cylinder, hammer and timing of the next shot. Turn Pistol Sights off to use BLACK’s original zoom pose.
 
 ## Muzzle flash
 

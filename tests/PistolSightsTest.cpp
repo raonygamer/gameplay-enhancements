@@ -131,53 +131,69 @@ int main()
     if (!Centred(pose, ready, Notch) || !Centred(pose, ready, Post))
         return 11;
 
-    // The barrel is still high after the shorter pistol clips have settled.
+    // Sample the Magnum's clip at recoil, thumb reach, hammer pull and
+    // follow-through. Compare the composed axes, as the renderer sees them.
+    const auto apply = [&](float time, const black::MuzzleTransform& rig, bool aiming = true)
+    {
+        pose = Identity;
+        sights.Apply(time, 3, Magnum, aiming, 1.f, rig, pose);
+        const auto axis = [&](const black::Vector4& v)
+        {
+            black::Vector4 result = {};
+            for (unsigned i = 0; i < 3; ++i)
+                result[i] = pose.Right[i] * v[0] + pose.Up[i] * v[1] + pose.Forward[i] * v[2];
+            return result;
+        };
+        auto position = axis(rig.Position);
+        for (unsigned i = 0; i < 3; ++i)
+            position[i] += pose.Position[i];
+        return black::MuzzleTransform{ axis(rig.Right), axis(rig.Up), axis(rig.Forward), position };
+    };
+    constexpr black::MuzzleTransform High = {
+        { .9974f, -.0519f, -.0479f }, { .0053f, .731f, -.6822f }, { .0706f, .6802f, .7295f }, { -.0926f, .2015f, .3162f }
+    };
+    constexpr black::MuzzleTransform Reach = {
+        { .9191f, .3882f, .0668f }, { -.3908f, .8784f, .2747f }, { .0482f, -.2786f, .9592f }, { -.0917f, -.1392f, .5373f }
+    };
+    constexpr black::MuzzleTransform Hammer = {
+        { .9548f, .2948f, -.0401f }, { -.2942f, .9557f, .0058f }, { .0402f, .0061f, .9991f }, { -.0758f, -.0482f, .5233f }
+    };
+    constexpr black::MuzzleTransform Flick = {
+        { .9212f, .3183f, -.2236f }, { -.3881f, .7884f, -.4771f }, { .0246f, .5262f, .85f }, { -.084f, .0901f, .4384f }
+    };
     sights.Fire(4.f, 3, 0x808080, 1.f);
-    constexpr float Diagonal = .70710678f;
-    raised.Up = { 0.f, Diagonal, -Diagonal, 0.f };
-    raised.Forward = { 0.f, Diagonal, Diagonal, 0.f };
-    raised.Position = { -.09f, .21f, .30f, 1.f };
-    pose = Identity;
-    sights.Apply(4.34f, 3, Magnum, true, 1.f, raised, pose);
-    const float elevation = Diagonal * (pose.Up[1] + pose.Forward[1]);
-    if (!(elevation > .24f && elevation < .3f))
+    const auto peak = apply(4.34f, High);
+    if (!(peak.Forward[1] > .65f && peak.Forward[1] < .78f && peak.Position[2] > .33f))
         return 12;
-
-    // With the grip lowered, the barrel tilts up and to camera left.
-    auto hammer = Muzzle(0);
-    hammer.Position[2] = .535f;
-    pose = Identity;
-    sights.Apply(4.86f, 3, Magnum, true, 1.f, hammer, pose);
-    const auto first = pose;
-    const float height = pose.Position[1] + pose.Right[1] * hammer.Position[0] + pose.Up[1] * hammer.Position[1] + pose.Forward[1] * hammer.Position[2];
-    if (!(pose.Forward[0] > .09f && pose.Forward[1] > .07f && pose.Right[1] < -.05f && height < -.02f))
+    const auto reach = apply(4.86f, Reach);
+    if (!(reach.Forward[0] > .08f && reach.Forward[1] > .05f && reach.Right[1] > .23f && reach.Position[1] > -.01f))
         return 13;
-
-    // Aim-out must continue to follow the rotating wrist. The same snapshot
-    // at full zoom must not jump back to the muzzle before the shot.
-    auto wrist = Muzzle(.26f);
-    pose = Identity;
-    sights.Apply(4.86f, 3, Magnum, false, 1.f, wrist, pose);
-    const float x = pose.Right[0] * wrist.Forward[0] + pose.Forward[0] * wrist.Forward[2];
-    if (std::abs(x - first.Forward[0]) > .000001f)
+    const auto pull = apply(5.13f, Hammer);
+    const auto flick = apply(5.27f, Flick, false);
+    if (!(pull.Forward[1] < .2f && flick.Forward[1] > .45f && flick.Forward[1] < .6f))
         return 14;
-    pose = Identity;
-    sights.Apply(5.55f, 3, Magnum, true, 1.f, ready, pose);
-    if (!Centred(pose, ready, Notch) || !Centred(pose, ready, Post))
+
+    // Keep following the wrist if the player leaves aim during the flick.
+    const auto release = apply(5.27f, Flick);
+    if (std::abs(release.Forward[1] - flick.Forward[1]) > .00001f)
         return 15;
-    sights.Fire(6.f, 3, 0xffffffff, 1.f);
-    pose = Identity;
-    sights.Apply(6.86f, 3, Magnum, true, 1.f, hammer, pose);
-    if (!(pose.Forward[0] > first.Forward[0] + .03f && pose.Forward[1] > first.Forward[1]))
-        return 16;
-    pose = Identity;
-    sights.Apply(.01f, 3, Magnum, true, 1.f, ready, pose);
+    apply(5.8f, ready);
     if (!Centred(pose, ready, Notch) || !Centred(pose, ready, Post))
+        return 16;
+
+    // Delay the thumb reach. The turn must follow the pose on this frame
+    // even when the shot clock has not advanced.
+    sights.Fire(6.f, 3, 0xffffffff, 1.f);
+    const auto idle = apply(6.94f, ready);
+    const auto later = apply(6.94f, Reach);
+    if (!(std::abs(idle.Forward[0]) < .001f && later.Forward[0] > reach.Forward[0] + .03f))
         return 17;
+    apply(.01f, ready);
+    if (!Centred(pose, ready, Notch) || !Centred(pose, ready, Post))
+        return 18;
 
     // With extra motion disabled only the calibrated yaw remains.
     sights.Fire(.1f, 3, 0xffffffff, 0.f);
-    pose = Identity;
-    sights.Apply(.96f, 3, Magnum, true, 1.f, hammer, pose);
-    return std::abs(pose.Forward[0]) < .001f && pose.Right[1] == 0.f ? 0 : 18;
+    const auto still = apply(.96f, Reach);
+    return std::abs(still.Forward[0]) < .001f && still.Right[1] > .23f ? 0 : 19;
 }

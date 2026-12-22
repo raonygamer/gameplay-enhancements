@@ -38,7 +38,8 @@ namespace gameplay
         std::uint64_t key = 0;                 ///< Also identifies changes that reuse an instance.
         black::MuzzleTransform reference = {}; ///< Attachment at the last aligned frame.
         float elevation = 0.f;                 ///< Vertical barrel component before the kick.
-        float depth = 0.f;                     ///< Muzzle depth before the kick, in metres.
+        black::Vector4 origin = {};            ///< Resting grip or muzzle before the kick, in metres.
+        float bank = 0.f;                      ///< Vertical component of the resting right axis.
         float last = 0.f;                      ///< Last aim sample on the level clock.
         float fired = -1.f;                    ///< Time of the latest kick.
         float lateral = 0.f;                   ///< Signed horizontal impulse.

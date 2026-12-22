@@ -46,8 +46,8 @@ namespace gameplay
             float ReturnStart = .175f;     ///< Seconds before damping the native motion.
             float ReturnEnd = .31f;        ///< Seconds until the first kick settles.
             float MinimumAlignment = .86f; ///< Smallest forward and up components of a usable pose.
-            float Rotation = 1.f;          ///< Angular kick relative to grip travel.
-            bool Recock = false;           ///< Lower the frame as the thumb draws the hammer.
+            float SideKick = 1.f;          ///< Scale of the shot's yaw and roll.
+            bool Recock = false;           ///< Follow the wrist through the hammer stroke.
         };
 
         /// The muzzle transform that places both sight tops on the camera axis.
@@ -102,12 +102,12 @@ namespace gameplay
                 // The Magnum holds a 45-degree tilt before the hammer returns. Its
                 // grip centre lies about 83 mm behind the root along the bore.
                 constexpr Recoil Response = {
-                    .Scale = .30f,
+                    .Scale = 1.f,
                     .GripToMuzzle = .30f,
-                    .ReturnStart = .10f,
-                    .ReturnEnd = .78f,
+                    .ReturnStart = 1.55f,
+                    .ReturnEnd = 1.76f,
                     .MinimumAlignment = .60f,
-                    .Rotation = 1.85f,
+                    .SideKick = 1.85f,
                     .Recock = true,
                 };
                 static const SightLine Magnum({ .000769f, .07759f, -.023416f }, { .000873f, .077765f, .180244f }, { 0.f, .05308813f, .21739811f }, Response);
@@ -182,12 +182,11 @@ namespace gameplay
 
         const auto& kick = line->Kick;
         const float elapsed = time - fired;
-        const bool shot = fired >= 0.f && elapsed >= 0.f;
-        const bool recocking = shot && kick.Recock && elapsed < 1.48f;
+        const bool active = fired >= 0.f && elapsed >= 0.f && elapsed < kick.ReturnEnd;
         // Follow the hammer even during aim-out. Otherwise releasing aim snaps
         // back to the pose before the shot. Freeze the last aligned frame for
         // ordinary aim-out so that reloading can move the gun independently.
-        if (aiming || recocking)
+        if (aiming || (active && kick.Recock))
             reference = muzzle;
         // Discard the lowered or uninitialised rig. Leave room for the longer
         // DC3 animation, where the muzzle comes back to about .29 m before sway.
@@ -196,10 +195,17 @@ namespace gameplay
             Reset();
             return;
         }
-        if (!shot || (!recocking && elapsed >= kick.ReturnEnd))
+        // The revolver pitches through 45 degrees. Track travel at the grip
+        // so that the barrel's rotation does not also push it into the eye.
+        const float lever = kick.Recock ? kick.GripToMuzzle : 0.f;
+        auto grip = reference.Position;
+        for (unsigned i = 0; i < 3; ++i)
+            grip[i] -= lever * reference.Forward[i];
+        if (!active)
         {
             elevation = reference.Forward[1];
-            depth = reference.Position[2];
+            origin = grip;
+            bank = reference.Right[1];
             Align(reference, line->Target, Smooth(zoom), pose);
             return;
         }
@@ -208,33 +214,35 @@ namespace gameplay
         // Drive yaw and roll from the shot instead of inheriting the clip's right turn.
         const float recovery = 1.f - Smooth((elapsed - kick.ReturnStart) / (kick.ReturnEnd - kick.ReturnStart));
         const float scale = kick.Scale * recovery;
-        float rise = (reference.Forward[1] - elevation) * scale * kick.Rotation;
-        if (rise < 0.f)
-            rise *= .23f;
+        const float rise = (reference.Forward[1] - elevation) * scale;
         const float u = elapsed / .076f;
         const float impulse = .58f * std::clamp(rise / .106f, 0.f, 1.f) + .48f * u * std::exp(1.f - u) * recovery;
-        float yaw = kick.Rotation * std::clamp(.042f * lateral * impulse, -.065f, .065f);
-        float roll = kick.Rotation * std::clamp((.0275f * twist - .0176f * lateral) * impulse, -.06f, .06f);
-        float pitch = lift * rise;
-        float drop = 0.f;
-        if (recocking)
-        {
-            // The thumb crosses the sight line twice between .55 and 1.2 s.
-            // Lower the grip first, then turn the barrel up and to camera left
-            // (positive X) as the thumb finds the hammer.
-            const float grip = Smooth((elapsed - .38f) / .24f) * (1.f - Smooth((elapsed - 1.05f) / .43f));
-            const float hammer = Smooth((elapsed - .48f) / .36f) * (1.f - Smooth((elapsed - .91f) / .57f));
-            drop = .026f * grip;
-            pitch += .085f * lift * hammer;
-            yaw += turn * hammer;
-            roll -= turn * hammer;
-        }
+        float yaw = kick.SideKick * std::clamp(.042f * lateral * impulse, -.065f, .065f);
+        float roll = kick.SideKick * std::clamp((.0275f * twist - .0176f * lateral) * impulse, -.06f, .06f);
         const auto& atRest = line->Target;
-        auto target = Orientation(std::clamp(atRest.Forward[1] + pitch, -.4f, .4f), line->Yaw + yaw, roll);
+        float pitch = atRest.Forward[1];
+        Point travel = { 0.f, 0.f, (grip[2] - origin[2]) * scale };
+        if (kick.Recock)
+        {
+            // BLACK turns the wrist about 24 degrees as the thumb reaches
+            // across, snaps the hammer back, then turns the hand upright.
+            // Follow that turn to carry the barrel up and to camera left.
+            const float wrist = std::clamp((reference.Right[1] - bank) / .4f, 0.f, 1.f) * recovery;
+            pitch += rise * (rise < 0.f ? .18f : 1.08f) * (1.f + .45f * (lift - 1.f));
+            pitch += wrist * (.14f - .4f * std::max(0.f, rise));
+            yaw = yaw * (1.f - wrist) + turn * wrist;
+            roll += .28f * wrist;
+            travel[0] = .45f * (grip[0] - origin[0]) * wrist;
+            travel[1] = .45f * (grip[1] - origin[1]) * recovery;
+            travel[2] *= .38f;
+        }
+        else
+        {
+            pitch = std::clamp(pitch + lift * rise * (rise < 0.f ? .23f : 1.f), -.4f, .4f);
+        }
+        auto target = Orientation(std::clamp(pitch, -.8f, .8f), line->Yaw + yaw, roll);
         for (unsigned i = 0; i < 3; ++i)
-            target.Position[i] = atRest.Position[i] + kick.GripToMuzzle * (target.Forward[i] - atRest.Forward[i]);
-        target.Position[1] -= drop;
-        target.Position[2] += (reference.Position[2] - depth) * scale;
+            target.Position[i] = atRest.Position[i] + travel[i] + kick.GripToMuzzle * (target.Forward[i] - atRest.Forward[i]);
         Align(reference, target, Smooth(zoom), pose);
     }
 }
