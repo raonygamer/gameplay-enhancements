@@ -1,5 +1,8 @@
 #pragma once
 
+#include <foundry/black/Camera.hpp>
+#include <foundry/black/Muzzle.hpp>
+
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -24,6 +27,13 @@ namespace gameplay
         /// @param seed Stable for one accepted shot.
         /// @return Draw parameters, or none when the original draw should run.
         static std::optional<FlashProjection> Project(const Transform& matrix, unsigned stage, unsigned alpha, std::uint32_t seed) noexcept;
+
+        /// Builds the clip transform for an actor's muzzle in the opaque scene camera.
+        /// @param camera World to viewport transform before the viewmodel projection.
+        /// @param muzzle Final attachment, including the barrel and suppressor.
+        /// @param size Stage half extent in weapon units.
+        /// @return A camera-facing plane whose third axis follows the bore.
+        static Transform World(const black::RenderCamera& camera, const black::MuzzleTransform& muzzle, float size) noexcept;
     };
 
     static_assert(sizeof(FlashProjection) == 12 * sizeof(float));

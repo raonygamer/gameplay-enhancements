@@ -1,11 +1,13 @@
 #pragma once
 
+#include <gameplay/FlashProjection.hpp>
 #include <gameplay/FlashTarget.hpp>
 
+#include <foundry/HookGroup.hpp>
 #include <foundry/Mod.hpp>
 #include <foundry/game/CodeSite.hpp>
 
-#include <runner/render/PassObserver.hpp>
+#include <runner/nv2a/GPU.hpp>
 
 #include <array>
 #include <cstdint>
@@ -13,15 +15,19 @@
 
 namespace gameplay
 {
-    /// Draws the player's flash at BLACK's first-person billboard draw, before the HUD.
-    class MuzzleFlash final : private runner::render::PassObserver
+    /// Draws weapon flashes with the depth of the world and the first-person model.
+    class MuzzleFlash final : private runner::nv2a::SceneObserver
     {
     public:
         /// The accepted-shot reset, particle selection, billboard setup and immediate draw.
         static const std::array<foundry::game::CodeSite, 8> Sites;
 
+        /// Attached weapon update and end of the world effects draw.
+        static const std::array<foundry::game::CodeSite, 2> ActorSites;
+
         /// @param context Borrowed runner and lifetime hooks for the active mod.
-        explicit MuzzleFlash(foundry::ModContext& context);
+        /// @param actors Whether the host and both attachment sites support world flashes.
+        MuzzleFlash(foundry::ModContext& context, bool actors);
         /// Retires outstanding markers before the GPU resources and callback are released.
         ~MuzzleFlash();
 
@@ -29,6 +35,33 @@ namespace gameplay
         MuzzleFlash& operator=(const MuzzleFlash&) = delete;
 
     private:
+        /// One attached burst on the title thread. Repeated shots replace the same barrel's fading jet.
+        struct Burst
+        {
+            std::uint32_t Owner;           ///< Weapon address, used as an identity within one frame.
+            black::MuzzleTransform Muzzle; ///< Final transform from the attachment update.
+            float Size;                    ///< Half extent in weapon units.
+            float Start;                   ///< World clock when fired.
+            unsigned Stage;                ///< Expansion phase.
+            unsigned Alpha;                ///< Opacity of this phase.
+            std::uint32_t Seed;            ///< Stable across updates of this effect.
+        };
+
+        /// @param context Title hooks, retained by the mod.
+        void ObserveActors(foundry::ModContext& context);
+        /// @param cpu Registers at the attachment update.
+        void Capture(bjit::hook::InstructionContext& cpu);
+        /// @param camera Projection before the first-person pass changes it.
+        void Project(const black::RenderCamera& camera);
+
+        /// @param registers NV2A state at the sprite batch.
+        /// @param fragment Fragment combiner description.
+        /// @param call Native draw, still readable by lighting observers after colour writes are disabled.
+        void SceneDraw(const runner::nv2a::Kelvin& registers, const runner::shader::nv2a::FragmentShaderKey& fragment, runner::render::DrawCall& call) noexcept override;
+        /// @param data Visibility marker or projected flash batch.
+        /// @return Only draws require a playback pass.
+        std::span<const std::byte> RecordMarker(std::span<const std::byte> data) noexcept override;
+
         /// Remembers the depth used to draw the weapon before BLACK composites its effects.
         /// @param backend Renderer playing this frame.
         /// @param pass Just completed attachments.
@@ -37,14 +70,22 @@ namespace gameplay
         /// Submits the flash against the depth of the same frame and colour target.
         /// @param backend Renderer playing this frame.
         /// @param pass Last pass before the billboard draw, sometimes colour only.
-        /// @param data One FlashProjection from the title thread.
+        /// @param data Consecutive FlashProjection records from the title thread.
         void MarkedPass(runner::render::Backend& backend, const runner::render::PassInfo& pass, std::span<const std::byte> data) override;
 
-        runner::Context& host;                 ///< Services borrowed until mod shutdown.
-        runner::render::ShaderHandle vertex;   ///< Projects the local plane.
-        runner::render::ShaderHandle fragment; ///< Evaluates emission and cooling smoke.
-        runner::render::TextureHandle noise;   ///< Immutable four-channel noise tile shared by every shot.
-        FlashTarget surface;                   ///< Matches the weapon and flash on the playback thread.
-        std::uint32_t seed = 0;                ///< Advanced only when BLACK accepts a flash.
+        static constexpr std::size_t Capacity = 80;  ///< BLACK's attachment pool at 0x176C27.
+        std::array<Burst, Capacity> bursts;          ///< Title-thread attachments for this frame.
+        std::array<FlashProjection, Capacity> draws; ///< Title-thread scene batch.
+        std::size_t count = 0;                       ///< Live barrels in bursts.
+        std::size_t visible = 0;                     ///< Visible projections in draws.
+        std::uint32_t frame = 0;                     ///< Title frame owning both arrays.
+        bool observing = false;                      ///< Owns a scene observer slot until shutdown.
+        std::optional<std::uint64_t> replacing;      ///< Recording thread only. Frame currently drawing replacement effects.
+        runner::Context& host;                       ///< Services borrowed until mod shutdown.
+        runner::render::ShaderHandle vertex;         ///< Projects the local plane.
+        runner::render::ShaderHandle fragment;       ///< Evaluates emission and cooling smoke.
+        runner::render::TextureHandle noise;         ///< Immutable four-channel noise tile shared by every shot.
+        FlashTarget surface;                         ///< Matches the weapon and flash on the playback thread.
+        std::uint32_t seed = 0;                      ///< Advanced only when BLACK accepts a flash.
     };
 }

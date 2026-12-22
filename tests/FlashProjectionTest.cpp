@@ -63,6 +63,19 @@ namespace
 int main()
 {
     CheckDepth();
+    black::RenderCamera camera = {};
+    camera.NearPlane = .1f;
+    camera.FarPlane = 100;
+    camera.Projection[0].Direction = { .5f, 0, 0 };
+    camera.Projection[1].Direction = { 0, -1, 0 };
+    camera.Projection[2].Direction = { .5f, .5f, 1 };
+    black::MuzzleTransform gun = {};
+    gun.Forward = { 0, 0, -1, 0 };
+    gun.Position = { 1, 1, 5, 1 };
+    const auto enemy = FlashProjection::Project(FlashProjection::World(camera, gun, 1.5f), 1, 180, 5);
+    Check(enemy && std::abs(enemy->Origin[0] - .2f) < 1e-5f && std::abs(enemy->Origin[1] + .4f) < 1e-5f && std::abs(enemy->Origin[2] - 4.9f / 4.995f) < 1e-5f && std::abs(enemy->Shape[0] - .06f) < 1e-5f && std::abs(enemy->Shape[1] - .12f) < 1e-5f && enemy->Shape[2] > 0, "actor shooting towards camera, with world depth");
+    gun.Position[2] = .15f;
+    Check(!FlashProjection::Project(FlashProjection::World(camera, gun, 1.5f), 1, 180, 5), "bore crosses the eye");
     const auto heavy = FlashProjection::Project(Plane(2.f), 2, 50, 1234);
     const auto small = FlashProjection::Project(Plane(.7f), 2, 25, 1234);
     Check(heavy && small && std::abs(heavy->Shape[0] * .7f - small->Shape[0] * 2.f) < .00001f, "M249 and Uzi keep the title's size ratio");

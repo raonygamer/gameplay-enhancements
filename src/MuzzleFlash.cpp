@@ -2,6 +2,8 @@
 
 #include <gameplay/FlashProjection.hpp>
 
+#include <foundry/black/Display.hpp>
+#include <foundry/black/Game.hpp>
 #include <foundry/black/ResourceKey.hpp>
 #include <foundry/black/Weapon.hpp>
 
@@ -12,6 +14,9 @@
 
 #include <bjit/hook/Manager.hpp>
 
+#include <algorithm>
+#include <bit>
+#include <string_view>
 #include <vector>
 
 namespace gameplay
@@ -41,16 +46,16 @@ namespace gameplay
                    (definition.Name == *black::ResourceKey::Encode("BG1_SHG") || definition.Name == *black::ResourceKey::Encode("BG1_RM1"));
         }
 
-        /// @param flash Active effect on the title thread.
+        /// @param definition Weapon selected at the time of emission.
+        /// @param stage Active phase of the burst.
         /// @return Native alpha, or an envelope for the SPAS profile whose texture alphas are all zero.
-        unsigned Alpha(const black::MuzzleFlash& flash)
+        unsigned Alpha(const black::WeaponDefinition& definition, unsigned stage)
         {
             constexpr std::array<unsigned, 3> ParticleAlpha = { 190, 130, 48 };
-            const auto& definition = *flash.Definition;
             const auto& profile = *definition.Flash;
             if (ParticleOnly(definition) && profile.Alpha == std::array<std::uint32_t, 3>{})
-                return ParticleAlpha[flash.Stage];
-            return profile.Alpha[flash.Stage];
+                return ParticleAlpha[stage];
+            return profile.Alpha[stage];
         }
 
         /// Compiled from assets/shaders, in the same portable form as the title shaders.
@@ -84,7 +89,12 @@ namespace gameplay
         { { 0x0016B27C }, "85 DB 0F 84 ? ? ? ? 8B 0D ? ? ? ? F3 0F" },
     } };
 
-    MuzzleFlash::MuzzleFlash(foundry::ModContext& context) :
+    constinit const std::array<foundry::game::CodeSite, 2> MuzzleFlash::ActorSites = { {
+        { { 0x00176DDD }, "50 8D 44 24 24 E9 ? ? ? ? 8B CB 6B C9 70" },
+        { { 0x00178CE0 }, "8D B3 F0 E1 04 00 E8 ? ? ? ? 5F 5E 5B 59 C2 04 00" },
+    } };
+
+    MuzzleFlash::MuzzleFlash(foundry::ModContext& context, bool actors) :
         host(context.Runner)
     {
         using namespace runner::render;
@@ -98,6 +108,8 @@ namespace gameplay
         noise = renderer.CreateTexture({ TextureType::Texture2D, { Side, Side } });
         renderer.UpdateTexture(noise, 0, 0, std::as_bytes(std::span(tile)), Side * sizeof(std::uint32_t));
         renderer.AddObserver(*this);
+        if (actors && vertex && fragment && noise)
+            ObserveActors(context);
 
         context.Hooks.HookInstruction(Sites[Start].Address, [this](bjit::hook::InstructionContext&)
         {
@@ -126,7 +138,7 @@ namespace gameplay
             if (!cpu.GetRegister(Register::EBX))
             {
                 const foundry::GPointer<const black::MuzzleFlash> flash(cpu.GetRegister(Register::ESI));
-                cpu.GetRegister(Register::EBX) = Alpha(*flash);
+                cpu.GetRegister(Register::EBX) = Alpha(*flash->Definition, flash->Stage);
             }
         });
         context.Hooks.HookInstruction(Sites[Draw].Address, [this](bjit::hook::InstructionContext& cpu)
@@ -145,7 +157,7 @@ namespace gameplay
             if (stage >= profile.Size.size() || !(profile.Size[stage] > 0.f))
                 return;
             const foundry::GPointer<const FlashProjection::Transform> matrix(stack + 0x20);
-            if (const auto draw = FlashProjection::Project(*matrix, stage, Alpha(*flash), Mix(seed)))
+            if (const auto draw = FlashProjection::Project(*matrix, stage, Alpha(*flash->Definition, flash->Stage), Mix(seed)))
             {
                 host.Direct3D->MarkPass(*this, std::as_bytes(std::span(&*draw, 1)));
                 cpu.Skip();
@@ -153,11 +165,125 @@ namespace gameplay
         });
     }
 
+    void MuzzleFlash::ObserveActors(foundry::ModContext& context)
+    {
+        observing = host.GPU->AttachScene(*this);
+        if (!observing)
+            return;
+        context.Hooks.HookInstruction(ActorSites[0].Address, [this](bjit::hook::InstructionContext& cpu)
+        {
+            Capture(cpu);
+        });
+        context.Hooks.HookFunction(black::DrawList::Draw, [this](auto& original, foundry::GPointer<black::DrawList> list)
+        {
+            if (count && frame == *black::GameTimer::Frame)
+            {
+                const auto* display = black::Display::Get();
+                if (display && list.Get() == display->SceneLists.data() && display->Camera.Render)
+                    Project(*display->Camera.Render);
+            }
+            original(list);
+        });
+        context.Hooks.HookInstruction(ActorSites[1].Address, [this](bjit::hook::InstructionContext&)
+        {
+            if (visible && frame == *black::GameTimer::Frame)
+                host.Direct3D->MarkPass(*this, std::as_bytes(std::span(draws).first(visible)));
+            visible = count = 0;
+        });
+    }
+
+    void MuzzleFlash::Capture(bjit::hook::InstructionContext& cpu)
+    {
+        const foundry::GPointer<const black::AttachedEffect> effect(cpu.GetRegister(Register::EAX));
+        const auto* world = black::World::Get();
+        if (!world || !effect || !effect->Definition || !std::string_view(effect->Definition.Get(), 12).starts_with("MZ_A_"))
+            return;
+        // The attachment is created before the simulation advances. Its first update
+        // must show a burst even if the whole envelope fits in one long frame.
+        const float age = world->Timer.Time - effect->Start;
+        if (!(age >= 0.f) || (effect->Layers.front() && age > .101f))
+            return;
+        const foundry::GPointer<const black::WeaponInstance> weapon(cpu.GetRegister(Register::EDI));
+        if (!weapon || !weapon->Definition || !weapon->Definition->Flash)
+            return;
+        const auto& definition = *weapon->Definition;
+        if (definition.Name == *black::ResourceKey::Encode("BG1_RPG") || definition.Name == *black::ResourceKey::Encode("BG1_GRL"))
+            return;
+        const unsigned stage = !effect->Layers.front() || age < .034f ? 0 : age < .068f ? 1
+                                                                                        : 2;
+        const auto alpha = Alpha(definition, stage);
+        const auto size = definition.Flash->Size[stage];
+        if (!alpha || !(size > 0.f))
+            return;
+        if (frame != *black::GameTimer::Frame)
+        {
+            frame = *black::GameTimer::Frame;
+            visible = count = 0;
+        }
+        std::size_t i = 0;
+        while (i < count && bursts[i].Owner != weapon.GetAddress())
+            ++i;
+        if (i == Capacity || (i < count && bursts[i].Start > effect->Start))
+            return;
+        const foundry::GPointer<const black::MuzzleTransform> muzzle(cpu.GetRegister(Register::ESP) + 0x20);
+        const auto salt = std::bit_cast<std::uint32_t>(effect->Start) ^ effect.GetAddress();
+        bursts[i] = { weapon.GetAddress(), *muzzle, size, effect->Start, stage, alpha, Mix(salt) };
+        count = std::max(count, i + 1);
+    }
+
+    void MuzzleFlash::Project(const black::RenderCamera& camera)
+    {
+        visible = 0;
+        for (const auto& burst : std::span(bursts).first(count))
+        {
+            const auto matrix = FlashProjection::World(camera, burst.Muzzle, burst.Size);
+            if (const auto draw = FlashProjection::Project(matrix, burst.Stage, burst.Alpha, burst.Seed))
+                draws[visible++] = *draw;
+        }
+        if (visible)
+        {
+            // Consumed on the recording thread without breaking the world's render pass.
+            constexpr std::byte begin{ 1 };
+            host.Direct3D->MarkPass(*this, { &begin, 1 });
+        }
+    }
+
+    std::span<const std::byte> MuzzleFlash::RecordMarker(std::span<const std::byte> data) noexcept
+    {
+        if (data.size() == 1)
+        {
+            replacing = host.Renderer->GetFrameIndex();
+            return {};
+        }
+        replacing.reset();
+        return data;
+    }
+
+    void MuzzleFlash::SceneDraw(const runner::nv2a::Kelvin& registers, const runner::shader::nv2a::FragmentShaderKey& fragmentKey, runner::render::DrawCall& call) noexcept
+    {
+        using runner::render::BlendFactor;
+        const auto& blend = call.Pipeline.Blend;
+        if (!replacing || !blend.Enable || call.State.DepthWrite || blend.SourceColor != BlendFactor::SourceAlpha || blend.DestinationColor != BlendFactor::One ||
+            call.Pipeline.Bindings[0].Stride != 28 || fragmentKey.StageProgram != 1 || fragmentKey.FinalInputs0 != 0xC || *replacing != host.Renderer->GetFrameIndex())
+            return;
+        // MZ_A's six-point sprite. The smoke, sparks and warm bloom are separate textures.
+        // Preserve the original binding, vertices and tint for any scene lighting observer.
+        constexpr std::uint64_t Star = 0x6f953c2a1dfbc79dULL;
+        const auto stage = runner::nv2a::TextureStageState::Capture(registers, 0);
+        if (host.GPU->GetTextureCache().FindFingerprint(stage) == Star)
+        {
+            call.Pipeline.Blend.WriteMask = 0;
+            call.Fallback.Blend.WriteMask = 0;
+        }
+    }
+
     MuzzleFlash::~MuzzleFlash()
     {
         if (host.GPUThread)
             host.GPUThread->Finish();
         auto& renderer = *host.Renderer;
+        if (observing)
+            host.GPU->DetachScene(*this);
         renderer.RemoveObserver(*this);
         renderer.DestroyTexture(noise);
         renderer.DestroyShader(fragment);
@@ -173,7 +299,7 @@ namespace gameplay
     {
         using namespace runner::render;
         const auto target = surface.Resolve(pass);
-        if (!target || data.size() != sizeof(FlashProjection))
+        if (!target || data.empty() || data.size() % sizeof(FlashProjection))
             return;
         DrawCall draw = {};
         draw.Count = 6;
@@ -189,10 +315,14 @@ namespace gameplay
         draw.State.OffsetX = target->Sample.X;
         draw.State.OffsetY = target->Sample.Y;
         draw.State.DepthTest = true;
-        draw.VertexUniforms.Bytes = data;
         draw.Textures[0].Texture = noise;
         backend.BeginPass(*target);
-        backend.Draw(*target, draw);
+        while (!data.empty())
+        {
+            draw.VertexUniforms.Bytes = data.first(sizeof(FlashProjection));
+            backend.Draw(*target, draw);
+            data = data.subspan(sizeof(FlashProjection));
+        }
         backend.EndPass(*target);
     }
 }

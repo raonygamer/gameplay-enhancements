@@ -183,7 +183,12 @@ namespace gameplay
                 if (context.Runner.Direct3D && context.Runner.Renderer && context.Runner.Renderer->GetCapabilities().Backend != runner::render::BackendKind::Null &&
                     foundry::game::Present(code, "first-person flash", MuzzleFlash::Sites))
                 {
-                    flash.emplace(context);
+                    // Earlier runners reserve their only recording observer for scene lighting.
+                    using foundry::mods::ModVersion;
+                    const auto version = ModVersion::Parse(context.Runner.RunnerVersion);
+                    const bool actors = context.Runner.GPU && version && *version >= ModVersion{ 1, 0, 456, {} } &&
+                                        foundry::game::Present(code, "actor flash", MuzzleFlash::ActorSites);
+                    flash.emplace(context, actors);
                 }
                 if (IsInsaneSupported(code))
                 {
@@ -224,7 +229,7 @@ namespace gameplay
         private:
             std::unique_ptr<foundry::I18n::Source> texts; ///< The mod's translations.
             std::optional<ProjectileTable> table;         ///< The weapons' speeds and calibres, where the table reads.
-            std::optional<MuzzleFlash> flash;             ///< First-person flashes where the renderer and draw sites are available.
+            std::optional<MuzzleFlash> flash;             ///< Weapon flashes where the renderer and draw sites are available.
             std::optional<Insane> insane;                 ///< INSANE, where its code matches.
             std::optional<ProjectileSpeed> projectiles;   ///< Projectile speeds, where their code matches and the table reads.
             std::optional<SoundTravel> sound;             ///< Sounds heard once they travelled, where their code matches.

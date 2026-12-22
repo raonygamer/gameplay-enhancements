@@ -51,7 +51,9 @@ The baker estimates `barrel.length` along the first-person mesh’s Z axis. It m
 
 Gameplay+ draws first-person gunfire at the game's flash attachment. Each shot seeds one turbulent plume. The primary jet and bright disk give way to a wider flame and cooling smoke. The weapon's size curves, aiming transform and suppressor offset come from BLACK. The M249 expands to 2.0 on its last stage and the Uzi reaches 0.7.
 
-The SPAS-12 and Remington use the same projected sizes in place of their separate particle flashes. The SPAS-12 has no billboard opacity, so Gameplay+ supplies its fade. Launchers and other characters keep their original effects. The shader uses bRunner's renderer directly and works without bGraphics.
+The SPAS-12 and Remington use the same projected sizes in place of their separate particle flashes. The SPAS-12 has no billboard opacity, so Gameplay+ supplies its fade. Launchers keep their original effects.
+
+On bRunner 1.0.456 and newer, soldiers use their animated barrel attachments. Gameplay+ hides the six-point sprite during the replacement burst. The original particle geometry and tint still reach the scene lighting pass, and smoke and sparks keep drawing. bGraphics is optional. Older runners retain the original third-person flash.
 
 For comparisons, start bRunner with the [writable HTTP debugger](https://github.com/raonygamer/bFoundry/blob/dev/docs/debug-http.md) and a ready mission. Send `player` with `{"action":"weapon","weapon":"BG1_HVY","rounds":100}` for the M249 or use `BG1_SMG` for the Uzi. The weapon keys are in [guns.json](assets/guns.json). The swap command requires bFoundry 1.1.323 or newer.
 
