@@ -74,6 +74,7 @@ namespace gameplay
             float Edge;              ///< Brightness and strength of the initial crack.
             float Timing;            ///< Spacing and decay of the short reflections.
             float Weight;            ///< Low-band amplitude.
+            float Presence;          ///< Strength and sustain of the discharge relative to the base voice.
         };
 
         /// @param weapon The projectile table's weapon ID.
@@ -81,20 +82,20 @@ namespace gameplay
         Voice Voicing(std::string_view weapon) noexcept
         {
             static constexpr Voice Voices[] = {
-                { "BG1_GK1", 135, 1180, 1.22f, 0.70f, 0.93f },
-                { "BG1_PST", 101, 590, 0.82f, 1.02f, 1.12f },
-                { "BG1_MGN", 76, 430, 1.12f, 1.39f, 1.23f },
-                { "BG1_SMG", 124, 1450, 1.17f, 0.88f, 0.92f },
-                { "BG1_SM3", 107, 870, 1.34f, 0.60f, 1.02f },
-                { "BG1_MP1", 91, 510, 0.72f, 0.84f, 1.10f },
-                { "BG1_P90", 115, 1720, 1.28f, 0.66f, 0.92f },
-                { "BG1_ASR", 103, 1150, 1.32f, 0.73f, 1.00f },
-                { "BG1_M16", 84, 650, 0.76f, 1.19f, 1.08f },
-                { "BG1_HVY", 95, 1330, 0.77f, 0.96f, 1.19f },
-                { "BG1_AK1", 74, 375, 0.69f, 1.05f, 1.18f },
-                { "BG1_SHG", 88, 820, 1.46f, 0.72f, 1.04f },
-                { "BG1_RM1", 63, 350, 0.68f, 1.17f, 1.20f },
-                { "BG1_SNR", 68, 585, 1.15f, 1.44f, 1.12f },
+                { "BG1_GK1", 132, 1410, 1.35f, 0.91f, 1.23f, 1.10f },
+                { "BG1_PST", 101, 810, 0.83f, 1.13f, 1.28f, 0.95f },
+                { "BG1_MGN", 76, 840, 1.28f, 1.48f, 1.44f, 1.33f },
+                { "BG1_SMG", 114, 1560, 1.28f, 1.01f, 1.24f, 1.12f },
+                { "BG1_SM3", 107, 1040, 1.34f, 0.76f, 1.20f, 1.25f },
+                { "BG1_MP1", 91, 815, 0.76f, 0.96f, 1.30f, 0.98f },
+                { "BG1_P90", 115, 1730, 1.28f, 0.85f, 0.92f, 0.90f },
+                { "BG1_ASR", 103, 1240, 1.32f, 0.82f, 1.00f, 0.82f },
+                { "BG1_M16", 84, 1080, 0.76f, 1.19f, 1.08f, 0.96f },
+                { "BG1_HVY", 95, 1330, 0.77f, 0.96f, 1.19f, 0.00f },
+                { "BG1_AK1", 74, 805, 0.69f, 1.09f, 1.18f, 1.12f },
+                { "BG1_SHG", 88, 1100, 1.46f, 0.84f, 1.04f, 0.88f },
+                { "BG1_RM1", 63, 760, 0.68f, 1.17f, 1.20f, 1.08f },
+                { "BG1_SNR", 68, 962, 1.15f, 1.44f, 1.12f, 0.87f },
             };
             if (weapon == "BG1_BNS")
             {
@@ -107,7 +108,7 @@ namespace gameplay
                     return voice;
                 }
             }
-            return { weapon, 95, 670, 1.f, 1.f, 1.f };
+            return { weapon, 95, 670, 1.f, 1.f, 1.f, 0.f };
         }
 
         /// Return scattered copies of the report to the same spatial voice. Dense
@@ -196,6 +197,31 @@ namespace gameplay
                 return value;
             }
         };
+
+        /// The revolver opens with a narrow, fast-decaying snap. Leave a short dip
+        /// before the full report so it stays audible over the low pressure band.
+        ///
+        /// @param front Leading samples reserved for the cylinder gap.
+        /// @param seed Excitation for this shot.
+        /// @param pressure Strength of the discharge.
+        void CylinderGap(std::span<std::int16_t> front, std::uint32_t seed, float pressure) noexcept
+        {
+            Band snap(4100.f, 1.3f);
+            Pulse pulse(3.f, 0.00013f);
+            const float loss = Decay(0.0019f);
+            float level = 2.2f * pressure;
+            float previous = 0.f;
+            float older = 0.f;
+            for (auto& sample : front)
+            {
+                const float noise = Noise(seed);
+                const float value = level * (pulse.Run() + snap.Run(noise - older));
+                sample = static_cast<std::int16_t>(26000.f * value / std::sqrt(1.f + value * value));
+                older = previous;
+                previous = noise;
+                level *= loss;
+            }
+        }
     }
 
     float MuzzleBlast::WorldGain(float distance, float reference, float originalRange, float trim) noexcept
@@ -274,6 +300,12 @@ namespace gameplay
         const float variation = 1.f + 0.035f * Noise(seed);
         const float span = std::clamp(projectile.Blast->BarrelLength, 0.09f, 0.8f);
         const float pressure = std::min(2.f, projectile.Blast->PressureScale);
+        if (voice.Weapon == "BG1_MGN")
+        {
+            const auto gap = static_cast<std::size_t>(0.007f * Rate * variation);
+            CylinderGap(out.first(gap), seed, pressure);
+            out = out.subspan(gap);
+        }
         const float fast = std::clamp((projectile.Speed - 330.f) / 620.f, 0.f, 1.f);
         const float width = std::clamp((projectile.Diameter - 0.005f) / 0.004f, 0.f, 1.f);
         const float buck = projectile.Round == "00_buck" ? 1.f : 0.f;
@@ -281,9 +313,10 @@ namespace gameplay
         const float body = (0.40f + 0.7f * span + 0.54f * weight + 0.84f * buck) * variation;
         const float colour = variation * (1.01f + 0.34f * fast - 0.52f * width * fast - 0.48f * buck);
         const float spread = std::sqrt(body);
+        const float presence = voice.Presence;
         Band edge(5200.f * colour * voice.Edge, 0.87f);
-        Band gas(2400.f * colour * voice.Edge, 1.2f);
-        Band bark(voice.Bark / spread, 3.6f);
+        Band gas(2400.f * colour * voice.Edge + 300.f * presence, 1.2f);
+        Band bark(voice.Bark / spread, 3.6f / (1.f + 0.42f * presence));
         Band bodyNoise(260.f / spread, 1.15f);
         Band bass(voice.Bass * variation, 1.42f);
         Pulse attack(2.7f, 0.00024f * body);
@@ -303,20 +336,27 @@ namespace gameplay
         const float duration = spread * voice.Timing;
         const float edgeLoss = Decay(0.0023f * body * voice.Timing);
         const float rushLoss = Decay(0.016f * duration);
-        const float gasLoss = Decay(0.032f * duration);
-        const float barkLoss = Decay(0.053f * duration);
-        const float midLoss = Decay(0.088f * spread);
-        const float bassLoss = Decay(0.095f * spread);
+        const float sustain = 0.009f * presence;
+        const float gasLoss = Decay(0.032f * duration + sustain);
+        const float barkLoss = Decay(0.053f * duration + sustain);
+        const float midLoss = Decay(0.088f * spread + sustain);
+        const float bassLoss = Decay(0.095f * spread + sustain);
         const float swellAt = scaledRate * (0.005f + 0.002f * Noise(seed));
         const float rise = 1.f / (scaledRate * 0.009f);
         const float dcRate = 1.f - std::exp(-Radians * 34.f);
-        const float smoothing = 1.f - std::exp(-Radians * 10700.f);
-        const float drive = 1.31f * pressure;
-        float sharp = 0.94f * colour;
-        float rush = 0.44f * voice.Edge;
-        float hiss = 0.40f * voice.Edge;
-        float barkGain = 0.54f;
-        float mid = 0.21f;
+        const float smoothing = 1.f - std::exp(-Radians * (10700.f + 1300.f * presence));
+        const float drive = 1.31f * pressure * (1.f + 0.24f * presence);
+        // Widen the soft knee for stronger voices. Both bands can peak at
+        // once, but the curve always reaches 1.4 with zero slope.
+        const float kneeExtension = 0.12f * presence;
+        const float knee = 1.f - kneeExtension;
+        const float ceiling = 1.8f + kneeExtension;
+        const float curvature = 0.25f / (0.4f + kneeExtension);
+        float sharp = 0.94f * colour + 0.45f * presence;
+        float rush = 0.44f * voice.Edge + 0.18f * presence;
+        float hiss = 0.40f * voice.Edge + 0.13f * presence;
+        float barkGain = 0.54f + 0.18f * presence;
+        float mid = 0.21f + 0.11f * presence;
         const float bassDrive = drive * voice.Weight;
         // Excite the low resonance with the muzzle front before the turbulent tail.
         bass.Run(-0.19f);
@@ -332,7 +372,7 @@ namespace gameplay
         {
             if (next < surges.size() && i == surges[next])
             {
-                sharp += (0.54f + 0.24f * Noise(seed)) * (1.f - 0.088f * static_cast<float>(next));
+                sharp += (0.54f + 0.24f * Noise(seed) + 0.36f * presence) * (1.f - 0.088f * static_cast<float>(next));
                 ++next;
             }
             const float bright = Noise(seed);
@@ -363,11 +403,9 @@ namespace gameplay
             dc += dcRate * (limited - dc);
             smooth += smoothing * (limited - dc - smooth);
             const float fade = std::min(1.f, static_cast<float>(Direct - 1 - i) / Fade);
-            // Round off peaks where both bands coincide. The knee starts at unity
-            // and reaches 1.4 with zero slope at 1.8.
-            const float magnitude = std::min(1.8f, std::abs(smooth));
-            const float excess = std::max(0.f, magnitude - 1.f);
-            const float peak = magnitude - 0.625f * excess * excess;
+            const float magnitude = std::min(ceiling, std::abs(smooth));
+            const float excess = std::max(0.f, magnitude - knee);
+            const float peak = magnitude - curvature * excess * excess;
             out[i] = static_cast<std::int16_t>(std::copysign(peak, smooth) * fade * 21400.f);
             sharp = sharp > 1e-12f ? sharp * edgeLoss : 0.f;
             rush *= rushLoss;
@@ -380,7 +418,7 @@ namespace gameplay
         {
             std::ranges::fill(out.subspan(Direct), 0);
         }
-        Reflections(out, reflectionSeed, std::clamp(duration, 0.78f, 1.32f), pressure);
+        Reflections(out, reflectionSeed, std::clamp(duration, 0.78f, 1.32f), pressure * (1.f + 0.31f * presence));
         return true;
     }
 }

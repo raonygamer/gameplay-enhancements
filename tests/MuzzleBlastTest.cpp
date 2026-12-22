@@ -26,6 +26,22 @@ namespace
         return energy;
     }
 
+    /// @param wave Main discharge, after the sharp front.
+    /// @return Energy between two one-pole low passes at roughly 900 Hz and 4.4 kHz.
+    double PresenceEnergy(std::span<const std::int16_t> wave)
+    {
+        double low = 0;
+        double high = 0;
+        double energy = 0;
+        for (const double sample : wave)
+        {
+            low += 0.11 * (sample - low);
+            high += 0.44 * (sample - high);
+            energy += (high - low) * (high - low);
+        }
+        return energy;
+    }
+
     /// Compare the sharp attack to the low end independently of overall gain.
     ///
     /// @param projectile Weapon and round to audition.
@@ -116,6 +132,29 @@ int main(int count, char** arguments)
         {
             std::fprintf(stderr, "%s: invalid seed variation\n", name);
             return 1;
+        }
+        // A loud initial click or a louder bass layer can mask a muffled report.
+        // Check both the level (about -18 dBFS) and balance from 15 to 85 ms.
+        constexpr auto Millisecond = MuzzleBlast::Rate / 1000;
+        const auto a = std::span(first).subspan(15 * Millisecond, 70 * Millisecond);
+        const auto b = std::span(other).subspan(15 * Millisecond, 70 * Millisecond);
+        const double presence = PresenceEnergy(a) + PresenceEnergy(b);
+        if (presence < 0.016 * 32768 * 32768 * (a.size() + b.size()) || presence < 0.14 * (Energy(a) + Energy(b)))
+        {
+            std::fprintf(stderr, "%s: weak midrange after the attack\n", name);
+            return 1;
+        }
+        if (p->Weapon == "BG1_MGN")
+        {
+            const auto wave = std::span(first);
+            const double snap = Energy(wave.first(2 * Millisecond));
+            const double dip = Energy(wave.subspan(9 * Millisecond / 2, 2 * Millisecond));
+            const double body = Energy(wave.subspan(9 * Millisecond, 2 * Millisecond));
+            if (std::min(snap, body) <= 8 * dip)
+            {
+                std::fprintf(stderr, "missing revolver snap or main discharge\n");
+                return 1;
+            }
         }
         // Short preview buffers must keep the first 60 ms of the full shot.
         for (const auto length : { MuzzleBlast::Minimum, MuzzleBlast::Rate * 3 / 20, MuzzleBlast::Rate / 5, MuzzleBlast::Rate / 4 })
