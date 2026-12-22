@@ -47,11 +47,12 @@ namespace
     /// @param muzzle Animated local muzzle.
     /// @param point Sight landmark relative to the muzzle.
     /// @param minimum Minimum depth of the rear sight in metres.
-    /// @return Whether the landmark projects onto the centre of the screen.
-    bool Centred(const black::MuzzleTransform& pose, const black::MuzzleTransform& muzzle, black::Vector4 point, float minimum = .26f)
+    /// @param clearance Angle the aligned sights leave below the aim point in radians.
+    /// @return Whether the landmark projects onto the intended sight line.
+    bool Centred(const black::MuzzleTransform& pose, const black::MuzzleTransform& muzzle, black::Vector4 point, float minimum = .26f, float clearance = .001f)
     {
         const auto view = View(pose, muzzle, point);
-        return std::abs(view[0]) < .000001f && std::abs(view[1]) < .000001f && view[2] > minimum;
+        return std::abs(view[0]) < .000001f && std::abs(view[1] + view[2] * std::tan(clearance)) < .000001f && view[2] > minimum;
     }
 
     /// @param seed Variation for the shot.
@@ -76,7 +77,7 @@ int main()
     auto pose = Identity;
     const auto muzzle = Muzzle(.12f);
     sights.Apply(1.f, 1, DC3, true, 1.056f, muzzle, pose);
-    if (!Centred(pose, muzzle, { -.0001155f, .02012519f, -.20714583f }) ||
+    if (!sights.IsAiming() || !Centred(pose, muzzle, { -.0001155f, .02012519f, -.20714583f }) ||
         !Centred(pose, muzzle, { .0000005f, .01693919f, -.02618183f }))
         return 1;
     if (pose.Right[3] != 1 || pose.Up[3] != 2 || pose.Forward[3] != 3 || pose.Position[3] != 4)
@@ -105,13 +106,17 @@ int main()
     const auto aligned = pose;
     pose = Identity;
     sights.Apply(1.6f, 1, Glock, false, .5f, Muzzle(-.3f), pose);
-    if (std::abs(pose.Position[0] - aligned.Position[0] * .5f) > .000001f)
+    if (sights.IsAiming() || std::abs(pose.Position[0] - aligned.Position[0] * .5f) > .000001f)
         return 7;
     pose = Identity;
     sights.Apply(1.7f, 1, Glock, false, 0.f, muzzle, pose);
+    if (sights.IsAiming())
+        return 31;
     sights.Apply(1.8f, 2, DC3, false, .7f, muzzle, pose);
     sights.Apply(1.9f, 2, 0, true, 1.f, muzzle, pose);
     sights.Apply(1.91f, 2, *black::ResourceKey::Encode("BG1_P90"), true, 1.f, muzzle, pose);
+    if (sights.IsAiming())
+        return 32;
     sights.Apply(1.92f, 2, *black::ResourceKey::Encode("BG1_P95"), true, 1.f, muzzle, pose);
     sights.Apply(2.f, 2, DC3, true, 1.f, {}, pose);
     if (pose.Position != Identity.Position || pose.Forward != Identity.Forward)
@@ -287,13 +292,13 @@ int main()
         return pose.Forward == rest.Forward && pose.Right == rest.Right;
     };
     for (const auto model : { "BG1_SMG", "BG1_SM5" })
-        if (!compact(*black::ResourceKey::Encode(model), { .000058f, .04674382f, -.39671541f }, { .000255f, .03898882f, -.11899441f }, .032f, .029f))
+        if (!compact(*black::ResourceKey::Encode(model), { .000058f, .04674382f, -.39671541f }, { .000255f, .03898882f, -.11899441f }, .0345f, .022f))
             return 24;
     for (const auto model : { "BG1_SM3", "BG1_MC5" })
-        if (!compact(*black::ResourceKey::Encode(model), { .00039434f, .06021318f, -.15572371f }, { .00036384f, .06980618f, -.05601271f }, .042f, .041f))
+        if (!compact(*black::ResourceKey::Encode(model), { .00039434f, .06021318f, -.15572371f }, { .00036384f, .06980618f, -.05601271f }, .045f, .028f))
             return 25;
 
-    // The AK's V and pointed blade sit 408 mm apart. A long burst can
+    // The AK's notch and flat post sit 408 mm apart. A long burst can
     // move the receiver back 88 mm with less than one degree of pitch.
     constexpr black::Vector4 Leaf = { .000026f, .04911188f, -.52658715f };
     constexpr black::Vector4 Point = { -.000262f, .04954988f, -.11881315f };
@@ -337,12 +342,58 @@ int main()
             return 29;
     }
 
+    // Reversing direction on the next AK shot must change its velocity,
+    // without moving the sights at the instant of the shot.
+    constexpr auto AK = *black::ResourceKey::Encode("BG1_AK1");
+    const auto burst = [&](float time, const black::MuzzleTransform& rig)
+    {
+        pose = Identity;
+        sights.Apply(time, 6, AK, true, 1.f, rig, pose);
+        return View(pose, rig, Point);
+    };
+    const auto rest = burst(14.6f, rifle);
+    sights.Fire(14.6f, 6, 0x8000ff, 1.f);
+    const auto firstPeak = burst(14.635f, recoil);
+    const auto before = burst(14.7f, rifle);
+    sights.Fire(14.7f, 6, 0x80ff00, 1.f);
+    const auto after = burst(14.7f, rifle);
+    if (!(before[0] > rest[0] + .002f && before[1] > rest[1] + .001f) ||
+        std::hypot(after[0] - before[0], after[1] - before[1]) > .000001f)
+        return 33;
+    const auto next = burst(14.735f, recoil);
+    if (!(next[0] < rest[0] && next[1] > firstPeak[1] && next[1] < firstPeak[1] + .003f))
+        return 34;
+    if (burst(14.99f, rifle) != rest)
+        return 35;
+
     // A partial rig can still have a valid up axis and barrel. Leave the
     // incoming pose alone when the third axis is missing.
     rifle.Right = {};
     pose = Identity;
     sights.Apply(15.f, 6, *black::ResourceKey::Encode("BG1_AK1"), true, 1.f, rifle, pose);
-    if (pose.Position != Identity.Position || pose.Right != Identity.Right || pose.Up != Identity.Up || pose.Forward != Identity.Forward)
+    if (sights.IsAiming() || pose.Position != Identity.Position || pose.Right != Identity.Right || pose.Up != Identity.Up || pose.Forward != Identity.Forward)
         return 30;
+
+    // With the suppressor fitted both landmarks should still share a
+    // sight line. Removing it must restore the unsuppressed calibration.
+    pose = Identity;
+    sights.Apply(16.f, 7, Glock, true, 1.f, muzzle, pose, true);
+    if (!Centred(pose, muzzle, { .00002f, .01207817f, -.19937717f }, .26f, .0147f) ||
+        !Centred(pose, muzzle, { .00002f, .01131817f, -.02917217f }, .26f, .0147f))
+        return 36;
+    pose = Identity;
+    sights.Apply(17.f, 7, DC3, true, 1.f, muzzle, pose, true);
+    if (!Centred(pose, muzzle, { -.0001155f, .02012519f, -.20714583f }, .26f, .005f) ||
+        !Centred(pose, muzzle, { .0000005f, .01693919f, -.02618183f }, .26f, .005f))
+        return 37;
+    sights.Fire(17.f, 7, 0x808080, 1.f);
+    pose = Identity;
+    sights.Apply(17.055f, 7, DC3, true, 1.f, muzzle, pose, true);
+    if (View(pose, muzzle, { .0000005f, .01693919f, -.02618183f })[1] < .006f)
+        return 38;
+    pose = Identity;
+    sights.Apply(17.07f, 7, DC3, true, 1.f, muzzle, pose, false);
+    if (!Centred(pose, muzzle, { .0000005f, .01693919f, -.02618183f }))
+        return 39;
     return 0;
 }

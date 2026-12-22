@@ -284,6 +284,16 @@ namespace gameplay
                 page->Add(controls.Page.MakeRow(WeaponSettings::Motion), 800);
                 page->Add(controls.Page.MakeRow(WeaponSettings::Sights), 810);
                 ObserveSightMeshes(context, code);
+                // The reticle update blends two layers. XMM0 holds each layer's
+                // final opacity just before the store at 0x139F2E. BLACK already
+                // writes zero on the other path and rebuilds both on every update.
+                constexpr foundry::game::CodeSite Opacity[] = { { { 0x00139F2E }, "F3 0F 11 84 24 9C 00 00 00 8B 02 0F 28 84 24 90 00 00 00 0F 29 40 10" } };
+                if (foundry::game::Present(code, "iron sight reticle", Opacity))
+                    context.Hooks.HookInstruction(Opacity[0].Address, [this](bjit::hook::InstructionContext& cpu)
+                    {
+                        if (sights.IsAiming())
+                            cpu.GetXMM(0).F32[0] = 0.f;
+                    });
                 context.Hooks.HookInstruction(Pose[0].Address, [this](bjit::hook::InstructionContext& cpu)
                 {
                     const auto* world = black::World::Get();
@@ -305,7 +315,7 @@ namespace gameplay
                         return;
                     }
                     const float zoom = (local.Carried.Zoom - 1.f) / (weapon->Optics->Zoom - 1.f);
-                    sights.Apply(world->Timer.Time, weapon.GetAddress(), weapon->Definition->Name, weapon->Aiming, zoom, local.Rig->Muzzle->Local, *root);
+                    sights.Apply(world->Timer.Time, weapon.GetAddress(), weapon->Definition->Name, weapon->Aiming, zoom, local.Rig->Muzzle->Local, *root, weapon->Suppressed);
                 });
             }
 

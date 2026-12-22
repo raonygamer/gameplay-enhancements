@@ -23,9 +23,16 @@ namespace gameplay
         /// @param zoom Fraction of the way from hip to full magnification.
         /// @param muzzle Local animated attachment before the player's pose is applied.
         /// @param pose Model transform including hip motion, shared with the flash and mesh.
+        /// @param suppressed Whether the current weapon has a suppressor fitted.
         /// @note At 0x1E6757 the local muzzle follows the weapon root. Aligning that
         /// frame preserves independent slide, hammer and cylinder animations.
-        void Apply(float time, std::uint32_t weapon, std::uint64_t model, bool aiming, float zoom, const black::MuzzleTransform& muzzle, black::MuzzleTransform& pose) noexcept;
+        void Apply(float time, std::uint32_t weapon, std::uint64_t model, bool aiming, float zoom, const black::MuzzleTransform& muzzle, black::MuzzleTransform& pose, bool suppressed = false) noexcept;
+
+        /// @return Whether a valid sight picture is replacing the HUD dot.
+        bool IsAiming() const noexcept
+        {
+            return owner != 0 && aimed;
+        }
 
         /// Discard the reference pose on unequip, loss of the rig or return to the hip.
         void Reset() noexcept
@@ -34,6 +41,32 @@ namespace gameplay
         }
 
     private:
+        /// A critically damped response sampled from the time of the last shot.
+        struct Impulse
+        {
+            float Start = 0.f; ///< Displacement at the shot.
+            float Drive = 0.f; ///< Coefficient of normalized time in the response.
+
+            /// @param u Elapsed time in units of the time to peak.
+            /// @param decay Exponential decay over that interval.
+            /// @return Deflection before applying weapon-specific limits.
+            float Sample(float u, float decay) const noexcept
+            {
+                return (Start + Drive * u) * decay;
+            }
+
+            /// @param u Time since the previous kick in units of the time to peak.
+            /// @param decay Remaining fraction of the previous drive, zero to restart.
+            /// @param force Signed change in drive at the new shot.
+            void Add(float u, float decay, float force) noexcept
+            {
+                Start = Sample(u, decay);
+                Drive = Drive * decay + force;
+            }
+        };
+
+        bool aimed = false;                    ///< Aim input, independent of the zoom easing back to the hip.
+        bool hasSuppressor = false;            ///< Attachment used to calibrate this reference pose.
         std::uint32_t owner = 0;               ///< Instance that supplied the resting transform.
         std::uint64_t key = 0;                 ///< Also identifies changes that reuse an instance.
         black::MuzzleTransform reference = {}; ///< Attachment at the last aligned frame.
@@ -42,8 +75,9 @@ namespace gameplay
         float bank = 0.f;                      ///< Vertical component of the resting right axis.
         float last = 0.f;                      ///< Last aim sample on the level clock.
         float fired = -1.f;                    ///< Time of the latest kick.
-        float lateral = 0.f;                   ///< Signed horizontal impulse.
-        float twist = 0.f;                     ///< Signed twist about the bore.
+        Impulse lateral;                       ///< Signed horizontal impulse.
+        Impulse twist;                         ///< Signed twist about the bore.
+        Impulse climb;                         ///< Additional vertical response through a burst.
         float motion = 0.f;                    ///< Extra motion requested for this shot.
         float turn = 0.f;                      ///< Left turn while drawing the hammer, in radians.
         float lift = 1.f;                      ///< Scale of the native pitch impulse.
