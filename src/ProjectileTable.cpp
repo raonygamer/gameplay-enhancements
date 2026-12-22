@@ -22,7 +22,7 @@ namespace gameplay
         /// @return The field's value, or why it is not a positive number that fits a float.
         std::expected<float, std::string> ReadPositive(const nlohmann::json& entry, const char* field)
         {
-            const nlohmann::json& value = entry[field];
+            const nlohmann::json& value = entry.at(field);
             if (!value.is_number())
             {
                 return std::unexpected(std::format("{} not a number", field));
@@ -65,7 +65,7 @@ namespace gameplay
             }
             for (const auto& [field, value] : entry.items())
             {
-                if (field != "speed" && field != "diameter" && field != "length" && field != "name")
+                if (field != "speed" && field != "diameter" && field != "length" && field != "round" && field != "name")
                 {
                     return std::unexpected(std::format("weapon {}: unknown field {}", weapon, field));
                 }
@@ -73,6 +73,10 @@ namespace gameplay
             if (entry.contains("name") && !entry["name"].is_string())
             {
                 return std::unexpected(std::format("weapon {}: name not a string", weapon));
+            }
+            if (entry.contains("round") && (!entry["round"].is_string() || entry["round"] == "" || entry["round"].get_ref<const std::string&>().find('\0') != std::string::npos))
+            {
+                return std::unexpected(std::format("weapon {}: expected a nonempty round ID", weapon));
             }
             if (!entry.contains("speed"))
             {
@@ -92,7 +96,7 @@ namespace gameplay
                     return std::unexpected(std::format("weapon {}: {}", weapon, value->error()));
                 }
             }
-            const auto [found, added] = table.projectiles.try_emplace(*key, weapon, *speed, *diameter * MetresPerMillimetre, *length * MetresPerMillimetre);
+            const auto [found, added] = table.projectiles.try_emplace(*key, weapon, *speed, *diameter * MetresPerMillimetre, *length * MetresPerMillimetre, entry.value("round", std::string{}));
             if (!added)
             {
                 return std::unexpected(std::format("weapons {} and {}: one game name", found->second.Weapon, weapon));
@@ -115,6 +119,68 @@ namespace gameplay
             return std::unexpected("read failed");
         }
         return Parse(text.view());
+    }
+
+    std::expected<std::size_t, std::string> ProjectileTable::LoadMuzzles(const std::filesystem::path& file)
+    {
+        std::ifstream stream(file, std::ios::binary);
+        if (!stream)
+        {
+            return std::unexpected("cannot open");
+        }
+        try
+        {
+            const auto document = nlohmann::json::parse(stream);
+            const auto& weapons = document.at("weapons");
+            if (!weapons.is_object())
+            {
+                return std::unexpected("expected a weapons object");
+            }
+            // Stage the join so a bad entry cannot leave a partially updated table.
+            std::unordered_map<std::uint64_t, Muzzle> profiles;
+            for (const auto& [name, gun] : weapons.items())
+            {
+                const auto key = black::ResourceKey::Encode(name);
+                if (!key)
+                {
+                    return std::unexpected(std::format("invalid weapon {}", name));
+                }
+                const Projectile* projectile = Find(*key);
+                if (!projectile || projectile->Round.empty())
+                {
+                    continue;
+                }
+                const auto& levels = gun.at("pressure_scale");
+                if (!levels.is_object())
+                {
+                    return std::unexpected(std::format("weapon {}: expected a pressure_scale object", name));
+                }
+                if (!levels.contains(projectile->Round))
+                {
+                    continue;
+                }
+                const auto length = ReadPositive(gun.at("barrel"), "length");
+                const auto scale = ReadPositive(levels, projectile->Round.c_str());
+                if (!length || !scale || !(*length > 0.f && *scale > 0.f))
+                {
+                    return std::unexpected(std::format("weapon {}: invalid muzzle audio parameters", name));
+                }
+                if (!profiles.try_emplace(*key, *length, *scale).second)
+                {
+                    return std::unexpected(std::format("duplicate muzzle profile for {}", name));
+                }
+            }
+            for (auto& [key, projectile] : projectiles)
+            {
+                const auto profile = profiles.find(key);
+                projectile.Blast = profile == profiles.end() ? std::nullopt : std::optional(profile->second);
+            }
+            return profiles.size();
+        }
+        catch (const nlohmann::json::exception& error)
+        {
+            return std::unexpected(std::format("invalid muzzle catalog: {}", error.what()));
+        }
     }
 
     const ProjectileTable::Projectile* ProjectileTable::Find(std::uint64_t weapon) const noexcept

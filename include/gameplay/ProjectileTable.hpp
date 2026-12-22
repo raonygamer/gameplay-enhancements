@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <expected>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -15,20 +16,32 @@ namespace gameplay
     ///
     /// The table is a JSON object whose "weapons" object maps a weapon's name in the game, as BG1_PST, to an
     /// object with its "speed" in metres per second, optionally the bullet's "diameter" and "length" in millimetres,
-    /// both or neither, and, for people reading the file, an optional "name".
+    /// both or neither, an optional "round" for muzzle audio and an optional human-readable "name".
     class ProjectileTable
     {
     public:
         /// Where the table is in the mod's folder.
         static constexpr std::string_view Asset = "assets/projectiles.json";
 
+        /// Baked geometry and audio scales for the weapon and round pairs.
+        static constexpr std::string_view MuzzleAsset = "assets/guns.json";
+
+        /// Inputs for the muzzle report, independent of the projectile's shock wave.
+        struct Muzzle
+        {
+            float BarrelLength;  ///< Estimated span along the first-person model's forward axis in model units.
+            float PressureScale; ///< Relative audio amplitude for this round in this weapon.
+        };
+
         /// A weapon's projectiles.
         struct Projectile
         {
-            std::string Weapon; ///< The weapon's name in the game, as the table gives it.
-            float Speed;        ///< Metres per second.
-            float Diameter;     ///< The bullet's diameter in metres, or zero where the table gives no calibre.
-            float Length;       ///< The bullet's length in metres, or zero where the table gives no calibre.
+            std::string Weapon;                         ///< The weapon's name in the game, as the table gives it.
+            float Speed;                                ///< Metres per second.
+            float Diameter;                             ///< The bullet's diameter in metres, or zero where the table gives no calibre.
+            float Length;                               ///< The bullet's length in metres, or zero where the table gives no calibre.
+            std::string Round;                          ///< Round identifier or empty for an unprofiled projectile.
+            std::optional<Muzzle> Blast = std::nullopt; ///< Populated only for an exact weapon and round match.
             /// Whether a shot of the weapon was logged: the first is, to show which speeds took effect.
             mutable std::atomic_flag Logged;
         };
@@ -46,6 +59,12 @@ namespace gameplay
         /// @param file The table's file.
         /// @return The table, or why the file cannot be read or used.
         static std::expected<ProjectileTable, std::string> Read(const std::filesystem::path& file);
+
+        /// Joins the optional muzzle catalog at startup before any shot hooks run.
+        ///
+        /// @param file The baked gun measurements and round-specific levels.
+        /// @return Number of matched profiles or an error leaving the table unchanged.
+        std::expected<std::size_t, std::string> LoadMuzzles(const std::filesystem::path& file);
 
         /// @param weapon A weapon's name as the game keys it (black::WeaponDefinition::Name).
         /// @return Its projectiles, or null for a weapon the table leaves out.

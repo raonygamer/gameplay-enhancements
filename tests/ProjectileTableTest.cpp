@@ -49,7 +49,7 @@ int main(int count, char** arguments)
         std::fprintf(stderr, "usage: GameplayProjectileTableTests projectiles.json\n");
         return 1;
     }
-    const auto shipped = gameplay::ProjectileTable::Read(arguments[1]);
+    auto shipped = gameplay::ProjectileTable::Read(arguments[1]);
     Check(shipped.has_value(), "the shipped table reads");
     if (!shipped)
     {
@@ -63,6 +63,41 @@ int main(int count, char** arguments)
         const gameplay::ProjectileTable::Projectile* const sniper = shipped->Find(*black::ResourceKey::Encode("BG1_SNR"));
         Check(sniper && sniper->Diameter == 7.82f * 0.001f && sniper->Length == 35.6f * 0.001f, "the shipped calibres are in metres");
     }
+
+    const auto guns = std::filesystem::path(arguments[1]).parent_path() / "guns.json";
+    if (shipped)
+    {
+        const auto countLoaded = shipped->LoadMuzzles(guns);
+        Check(countLoaded && *countLoaded == shipped->GetCount(), "every shipped weapon has a matching round profile");
+        const auto* rifle = shipped->Find(*black::ResourceKey::Encode("BG1_M16"));
+        const auto* silver = shipped->Find(*black::ResourceKey::Encode("BG1_BNS"));
+        const auto* carbine = shipped->Find(*black::ResourceKey::Encode("BG1_ASR"));
+        if (rifle && rifle->Blast && silver && silver->Blast && carbine && carbine->Blast)
+        {
+            Check(rifle->Round == "5.56x45" && rifle->Round == carbine->Round, "a round ID spans different weapons");
+            Check(rifle->Blast->BarrelLength == silver->Blast->BarrelLength && rifle->Blast->PressureScale == silver->Blast->PressureScale, "the silver rifle's launcher does not affect its primary report");
+            Check(carbine->Blast->BarrelLength < rifle->Blast->BarrelLength && carbine->Blast->PressureScale > rifle->Blast->PressureScale, "the same round can have different levels in two weapons");
+            Check(!shipped->LoadMuzzles(arguments[1]) && rifle->Blast && rifle->Speed == 948.f, "invalid geometry preserves loaded profiles and speeds");
+        }
+        else
+        {
+            Check(false, "the three rifle profiles exist");
+        }
+    }
+
+    auto mismatch = gameplay::ProjectileTable::Parse(R"({"weapons":{"bg1_gk1":{"speed":375,"round":"9x19"},"BG1_AK1":{"speed":715,"round":"9x19"},"BG1_M16":{"speed":948}}})");
+    Check(mismatch.has_value(), "round IDs are optional");
+    if (mismatch)
+    {
+        const auto matched = mismatch->LoadMuzzles(guns);
+        Check(matched && *matched == 1, "only the exact gun and round pair matches, regardless of weapon name case");
+        const auto* pistol = mismatch->Find(*black::ResourceKey::Encode("BG1_GK1"));
+        const auto* rifle = mismatch->Find(*black::ResourceKey::Encode("BG1_AK1"));
+        Check(pistol && pistol->Blast && pistol->Blast->BarrelLength > 0.f && pistol->Blast->PressureScale > 0.f, "the pistol gets its own audio parameters");
+        Check(rifle && !rifle->Blast && rifle->Speed == 715.f, "an unprofiled pairing keeps its speed");
+    }
+    Refused(R"({"weapons":{"BG1_AK1":{"speed":715,"round":12}}})", "a numeric round ID");
+    Refused(R"({"weapons":{"BG1_AK1":{"speed":715,"round":""}}})", "an empty round ID");
 
     const auto calibred = gameplay::ProjectileTable::Parse(R"({ "weapons": { "BG1_M16": { "speed": 948, "diameter": 5.7, "length": 23 }, "BG1_RPG": { "speed": 144 } } })");
     Check(calibred.has_value(), "a table with and without calibres reads");
