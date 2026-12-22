@@ -9,7 +9,7 @@
     "gameplay-enhancements/muzzle_blast": "MUZZLE BLAST",
     "gameplay-enhancements/muzzle_volume": "MUZZLE VOLUME",
     "gameplay-enhancements/weapon_motion": "WEAPON MOTION",
-    "gameplay-enhancements/pistol_sights": "PISTOL SIGHTS"
+    "gameplay-enhancements/iron_sights": "IRON SIGHTS"
   },
   "translations": {
     "fr": {
@@ -22,7 +22,7 @@
       "gameplay-enhancements/muzzle_blast": "DÉTONATION",
       "gameplay-enhancements/muzzle_volume": "VOLUME DE LA DÉTONATION",
       "gameplay-enhancements/weapon_motion": "MOUVEMENT DE L’ARME",
-      "gameplay-enhancements/pistol_sights": "VISÉE AU PISTOLET"
+      "gameplay-enhancements/iron_sights": "VISÉE MÉCANIQUE"
     },
     "de": {
       "gameplay-enhancements/insane": "WAHNSINNIG",
@@ -34,7 +34,7 @@
       "gameplay-enhancements/muzzle_blast": "MÜNDUNGSKNALL",
       "gameplay-enhancements/muzzle_volume": "LAUTSTÄRKE MÜNDUNGSKNALL",
       "gameplay-enhancements/weapon_motion": "WAFFENBEWEGUNG",
-      "gameplay-enhancements/pistol_sights": "PISTOLENVISIER"
+      "gameplay-enhancements/iron_sights": "KIMME UND KORN"
     },
     "it": {
       "gameplay-enhancements/insane": "FOLLE",
@@ -46,7 +46,7 @@
       "gameplay-enhancements/muzzle_blast": "SPARO",
       "gameplay-enhancements/muzzle_volume": "VOLUME SPARO",
       "gameplay-enhancements/weapon_motion": "MOVIMENTO ARMA",
-      "gameplay-enhancements/pistol_sights": "MIRA PISTOLA"
+      "gameplay-enhancements/iron_sights": "MIRE METALLICHE"
     },
     "es": {
       "gameplay-enhancements/insane": "DEMENCIAL",
@@ -58,7 +58,7 @@
       "gameplay-enhancements/muzzle_blast": "DETONACIÓN",
       "gameplay-enhancements/muzzle_volume": "VOLUMEN DE DETONACIÓN",
       "gameplay-enhancements/weapon_motion": "MOVIMIENTO DEL ARMA",
-      "gameplay-enhancements/pistol_sights": "MIRA DE PISTOLA"
+      "gameplay-enhancements/iron_sights": "MIRAS DE HIERRO"
     }
   }
 }

@@ -6,8 +6,8 @@
 
 namespace gameplay
 {
-    /// Aligns a first-person pistol's sights and kicks the model about the grip.
-    class PistolSights
+    /// Aligns a first-person weapon's iron sights and retains its firing animation.
+    class IronSights
     {
     public:
         /// @param time Time of an accepted shot in simulation seconds.
@@ -23,7 +23,7 @@ namespace gameplay
         /// @param zoom Fraction of the way from hip to full magnification.
         /// @param muzzle Local animated attachment before the player's pose is applied.
         /// @param pose Model transform including hip motion, shared with the flash and mesh.
-        /// @note At 0x1E6757 the local muzzle follows Pistol_Root. Aligning that
+        /// @note At 0x1E6757 the local muzzle follows the weapon root. Aligning that
         /// frame preserves independent slide, hammer and cylinder animations.
         void Apply(float time, std::uint32_t weapon, std::uint64_t model, bool aiming, float zoom, const black::MuzzleTransform& muzzle, black::MuzzleTransform& pose) noexcept;
 

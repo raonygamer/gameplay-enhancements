@@ -1,4 +1,4 @@
-#include <gameplay/PistolSights.hpp>
+#include <gameplay/IronSights.hpp>
 
 #include <foundry/black/ResourceKey.hpp>
 
@@ -42,25 +42,27 @@ namespace gameplay
         struct Recoil
         {
             float Scale;                   ///< Fraction of the root's rise and travel to retain.
+            float Travel = 1.f;            ///< Additional scale for movement towards the eye.
             float GripToMuzzle = .242f;    ///< Pivot distance in metres.
             float ReturnStart = .175f;     ///< Seconds before damping the native motion.
             float ReturnEnd = .31f;        ///< Seconds until the first kick settles.
             float MinimumAlignment = .86f; ///< Smallest forward and up components of a usable pose.
+            float Peak = .076f;            ///< Seconds to peak lateral impulse.
             float SideKick = 1.f;          ///< Scale of the shot's yaw and roll.
             bool Recock = false;           ///< Follow the wrist through the hammer stroke.
         };
 
-        /// The muzzle transform that places both sight tops on the camera axis.
+        /// The muzzle transform that puts the rear sight and front post on the camera axis.
         struct SightLine
         {
-            /// @param rear Centre between the two rear ears.
+            /// @param rear Centre of the rear notch or aperture.
             /// @param front Centre of the top of the post.
-            /// @param muzzle Attachment position in the pistol root's bind space.
+            /// @param muzzle Attachment position in the weapon root's bind space.
             /// @param recoil Response of this weapon while aiming.
-            SightLine(Point rear, Point front, Point muzzle, Recoil recoil) noexcept :
+            /// @param eyeRelief Distance from the eye to the rear sight in metres.
+            SightLine(Point rear, Point front, Point muzzle, Recoil recoil, float eyeRelief = .27f) noexcept :
                 Kick(recoil)
             {
-                constexpr float EyeRelief = .27f;
                 const float dy = rear[1] - front[1];
                 const float run = std::hypot(dy, front[2] - rear[2]);
                 Yaw = std::atan2(rear[0] - front[0], run);
@@ -71,7 +73,7 @@ namespace gameplay
                                          Target.Up[i] * (muzzle[1] - rear[1]) +
                                          Target.Forward[i] * (muzzle[2] - rear[2]);
                 }
-                Target.Position[2] += EyeRelief;
+                Target.Position[2] += eyeRelief;
             }
 
             Recoil Kick;                   ///< Rise, travel and recovery of this weapon.
@@ -81,9 +83,9 @@ namespace gameplay
 
         /// @param model First-person weapon resource key.
         /// @return Calibrated line of sight or null for an unmeasured model.
-        /// @note Sight locations come from Pistol_Slide on the automatics and Pistol_Root
-        /// on the Magnum in the matching fpguns meshes.
-        /// Local muzzle offsets were measured against the Pistol_Root skin matrix.
+        /// @note Sight landmarks come from the first-person meshes. The Glock
+        /// and DC3 use Pistol_Slide, the Magnum and MP5 use the weapon root.
+        /// Muzzle offsets were measured against each root's skin matrix.
         const SightLine* Find(std::uint64_t model) noexcept
         {
             switch (model)
@@ -103,6 +105,7 @@ namespace gameplay
                 // grip centre lies about 83 mm behind the root along the bore.
                 constexpr Recoil Response = {
                     .Scale = 1.f,
+                    .Travel = .38f,
                     .GripToMuzzle = .30f,
                     .ReturnStart = 1.55f,
                     .ReturnEnd = 1.76f,
@@ -112,6 +115,23 @@ namespace gameplay
                 };
                 static const SightLine Magnum({ .000769f, .07759f, -.023416f }, { .000873f, .077765f, .180244f }, { 0.f, .05308813f, .21739811f }, Response);
                 return &Magnum;
+            }
+            case *black::ResourceKey::Encode("BG1_MP1"):
+            case *black::ResourceKey::Encode("BG1_MP5"): {
+                // Both finishes share the same drum and hood. Pivot close to the
+                // eye and limit travel so the small aperture stays readable as
+                // the firing animation pulls the receiver back by up to 52 mm.
+                constexpr Recoil Response = {
+                    .Scale = 1.f,
+                    .Travel = .12f,
+                    .GripToMuzzle = .53f,
+                    .ReturnStart = .12f,
+                    .ReturnEnd = .22f,
+                    .Peak = .035f,
+                    .SideKick = .50f,
+                };
+                static const SightLine MP5({ .00022f, .11760f, -.06584f }, { .000173f, .116653f, .269892f }, { 0.f, .07022874f, .37153414f }, Response, .11f);
+                return &MP5;
             }
             default:
                 return nullptr;
@@ -143,7 +163,7 @@ namespace gameplay
         }
     }
 
-    void PistolSights::Fire(float time, std::uint32_t weapon, std::uint32_t seed, float strength) noexcept
+    void IronSights::Fire(float time, std::uint32_t weapon, std::uint32_t seed, float strength) noexcept
     {
         if (!owner || owner != weapon)
             return;
@@ -159,7 +179,7 @@ namespace gameplay
         turn = (.12f + .025f * sample(seed >> 24)) * weight;
     }
 
-    void PistolSights::Apply(float time, std::uint32_t weapon, std::uint64_t model, bool aiming, float zoom, const black::MuzzleTransform& muzzle, black::MuzzleTransform& pose) noexcept
+    void IronSights::Apply(float time, std::uint32_t weapon, std::uint64_t model, bool aiming, float zoom, const black::MuzzleTransform& muzzle, black::MuzzleTransform& pose) noexcept
     {
         const auto* line = Find(model);
         if (!weapon || !line || !(zoom > 0.f))
@@ -215,13 +235,13 @@ namespace gameplay
         const float recovery = 1.f - Smooth((elapsed - kick.ReturnStart) / (kick.ReturnEnd - kick.ReturnStart));
         const float scale = kick.Scale * recovery;
         const float rise = (reference.Forward[1] - elevation) * scale;
-        const float u = elapsed / .076f;
+        const float u = elapsed / kick.Peak;
         const float impulse = .58f * std::clamp(rise / .106f, 0.f, 1.f) + .48f * u * std::exp(1.f - u) * recovery;
         float yaw = kick.SideKick * std::clamp(.042f * lateral * impulse, -.065f, .065f);
         float roll = kick.SideKick * std::clamp((.0275f * twist - .0176f * lateral) * impulse, -.06f, .06f);
         const auto& atRest = line->Target;
         float pitch = atRest.Forward[1];
-        Point travel = { 0.f, 0.f, (grip[2] - origin[2]) * scale };
+        Point travel = { 0.f, 0.f, (grip[2] - origin[2]) * scale * kick.Travel };
         if (kick.Recock)
         {
             // BLACK turns the wrist about 24 degrees as the thumb reaches
@@ -234,7 +254,6 @@ namespace gameplay
             roll += .28f * wrist;
             travel[0] = .45f * (grip[0] - origin[0]) * wrist;
             travel[1] = .45f * (grip[1] - origin[1]) * recovery;
-            travel[2] *= .38f;
         }
         else
         {

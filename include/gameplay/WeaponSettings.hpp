@@ -17,7 +17,7 @@ namespace gameplay
             Reports,      ///< Generated weapon reports.
             ReportVolume, ///< Report gain.
             Motion,       ///< Visual recoil scale.
-            Sights        ///< Align supported pistol sights while aiming.
+            Sights        ///< Align supported iron sights while aiming.
         };
 
         /// @param context Settings directory and section for this mod.

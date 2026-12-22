@@ -3,8 +3,8 @@
 #include <gameplay/InsaneMenu.hpp>
 #include <gameplay/InsaneProgress.hpp>
 #include <gameplay/InsaneRun.hpp>
+#include <gameplay/IronSights.hpp>
 #include <gameplay/MuzzleFlash.hpp>
-#include <gameplay/PistolSights.hpp>
 #include <gameplay/ProgressSave.hpp>
 #include <gameplay/ProjectileSpeed.hpp>
 #include <gameplay/ProjectileTable.hpp>
@@ -55,7 +55,7 @@ namespace gameplay
                           ModSetting::Toggle("muzzle_blast", "gameplay-enhancements/muzzle_blast", true),
                           ModSetting::Range("muzzle_volume", "gameplay-enhancements/muzzle_volume", 100, 0, 200, 10, "%"),
                           ModSetting::Range("weapon_motion", "gameplay-enhancements/weapon_motion", 100, 0, 150, 10, "%"),
-                          ModSetting::Toggle("pistol_sights", "gameplay-enhancements/pistol_sights", true),
+                          ModSetting::Toggle("pistol_sights", "gameplay-enhancements/iron_sights", true),
                       })
     {
     }
@@ -308,7 +308,7 @@ namespace gameplay
 
             std::unique_ptr<foundry::I18n::Source> texts; ///< The mod's translations.
             WeaponSettings controls;                      ///< Shared by sound and camera controls.
-            PistolSights sights;                          ///< Local attachment reference while aiming.
+            IronSights sights;                            ///< Local attachment reference while aiming.
             WeaponMotion motion;                          ///< First-person animation only.
             std::optional<ProjectileTable> table;         ///< The weapons' speeds and calibres, where the table reads.
             std::optional<MuzzleFlash> flash;             ///< Weapon flashes where the renderer and draw sites are available.

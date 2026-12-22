@@ -1,4 +1,4 @@
-#include <gameplay/PistolSights.hpp>
+#include <gameplay/IronSights.hpp>
 
 #include <foundry/black/ResourceKey.hpp>
 
@@ -6,12 +6,16 @@
 
 namespace
 {
-    /// Pistol keys from the first-person databases.
+    /// DC3 Elite first-person model.
     constexpr auto DC3 = *black::ResourceKey::Encode("BG1_PST");
     /// Glock model with the shorter slide.
     constexpr auto Glock = *black::ResourceKey::Encode("BG1_GK1");
     /// Revolver with both sights fixed to the frame.
     constexpr auto Magnum = *black::ResourceKey::Encode("BG1_MGN");
+    /// Both MP5 finishes share the same sight landmarks.
+    constexpr auto MP5 = *black::ResourceKey::Encode("BG1_MP1");
+    /// Silver MP5.
+    constexpr auto SilverMP5 = *black::ResourceKey::Encode("BG1_MP5");
     /// Distinct fourth words catch overwrites of title-owned data.
     constexpr black::MuzzleTransform Identity = { { 1, 0, 0, 1 }, { 0, 1, 0, 2 }, { 0, 0, 1, 3 }, { 0, 0, 0, 4 } };
 
@@ -26,8 +30,8 @@ namespace
     /// @param pose Output transform.
     /// @param muzzle Animated local muzzle.
     /// @param point Sight landmark relative to the muzzle.
-    /// @return Whether the landmark projects onto the centre of the screen.
-    bool Centred(const black::MuzzleTransform& pose, const black::MuzzleTransform& muzzle, black::Vector4 point)
+    /// @return Landmark position in view space.
+    black::Vector4 View(const black::MuzzleTransform& pose, const black::MuzzleTransform& muzzle, black::Vector4 point)
     {
         const auto transform = [](const black::MuzzleTransform& matrix, const black::Vector4& position)
         {
@@ -36,8 +40,18 @@ namespace
                 result[i] += matrix.Right[i] * position[0] + matrix.Up[i] * position[1] + matrix.Forward[i] * position[2];
             return result;
         };
-        const auto view = transform(pose, transform(muzzle, point));
-        return std::abs(view[0]) < .000001f && std::abs(view[1]) < .000001f && view[2] > .26f;
+        return transform(pose, transform(muzzle, point));
+    }
+
+    /// @param pose Output transform.
+    /// @param muzzle Animated local muzzle.
+    /// @param point Sight landmark relative to the muzzle.
+    /// @param minimum Minimum depth of the rear sight in metres.
+    /// @return Whether the landmark projects onto the centre of the screen.
+    bool Centred(const black::MuzzleTransform& pose, const black::MuzzleTransform& muzzle, black::Vector4 point, float minimum = .26f)
+    {
+        const auto view = View(pose, muzzle, point);
+        return std::abs(view[0]) < .000001f && std::abs(view[1]) < .000001f && view[2] > minimum;
     }
 
     /// @param seed Variation for the shot.
@@ -45,7 +59,7 @@ namespace
     /// @return Pose at the peak of a kick without native horizontal motion.
     black::MuzzleTransform Kick(std::uint32_t seed, float scale)
     {
-        gameplay::PistolSights sights;
+        gameplay::IronSights sights;
         auto pose = Identity;
         sights.Apply(1.f, 1, Glock, true, 1.f, Muzzle(0), pose);
         sights.Fire(1.f, 1, seed, scale);
@@ -58,7 +72,7 @@ namespace
 /// @return Zero for correctly aligned sights, centred recoil and unmodified fallback poses.
 int main()
 {
-    gameplay::PistolSights sights;
+    gameplay::IronSights sights;
     auto pose = Identity;
     const auto muzzle = Muzzle(.12f);
     sights.Apply(1.f, 1, DC3, true, 1.056f, muzzle, pose);
@@ -195,5 +209,45 @@ int main()
     // With extra motion disabled only the calibrated yaw remains.
     sights.Fire(.1f, 3, 0xffffffff, 0.f);
     const auto still = apply(.96f, Reach);
-    return std::abs(still.Forward[0]) < .001f && still.Right[1] > .23f ? 0 : 19;
+    if (!(std::abs(still.Forward[0]) < .001f && still.Right[1] > .23f))
+        return 19;
+
+    // The MP5 cycles before the previous impulse has settled. The post
+    // must remain visible through the drum even at maximum rearward travel.
+    constexpr black::Vector4 Aperture = { .00022f, .04737126f, -.43737414f };
+    constexpr black::Vector4 Blade = { .000173f, .04642426f, -.10164214f };
+    auto stock = Muzzle(0);
+    stock.Position[2] = .573f;
+    auto cycle = stock;
+    constexpr float Angle = .015f;
+    cycle.Forward = { 0.f, std::sin(Angle), std::cos(Angle), 0.f };
+    cycle.Up = { 0.f, std::cos(Angle), -std::sin(Angle), 0.f };
+    cycle.Position[2] -= .052f;
+    for (const auto model : { MP5, SilverMP5 })
+    {
+        pose = Identity;
+        sights.Apply(10.f, 4, model, true, 1.f, stock, pose);
+        if (!Centred(pose, stock, Aperture, .1f) || !Centred(pose, stock, Blade))
+            return 20;
+        float time = 10.f;
+        for (const auto seed : { 0xff00u, 0x00ffu, 0xffffu, 0u })
+        {
+            sights.Fire(time, 4, seed, 1.f);
+            pose = Identity;
+            sights.Apply(time + .035f, 4, model, true, 1.f, cycle, pose);
+            const auto drum = View(pose, cycle, Aperture);
+            const auto tip = View(pose, cycle, Blade);
+            const float scale = drum[2] / tip[2];
+            if (!(drum[2] > .1f && drum[2] < .11f && tip[1] > .004f))
+                return 21;
+            if (std::hypot(tip[0] * scale - drum[0], tip[1] * scale - drum[1]) >= .001f)
+                return 22;
+            time += .133f;
+        }
+        pose = Identity;
+        sights.Apply(time + .15f, 4, model, true, 1.f, stock, pose);
+        if (!Centred(pose, stock, Aperture, .1f) || !Centred(pose, stock, Blade))
+            return 23;
+    }
+    return 0;
 }
