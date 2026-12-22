@@ -4,6 +4,7 @@
 #include <gameplay/InsaneProgress.hpp>
 #include <gameplay/InsaneRun.hpp>
 #include <gameplay/IronSights.hpp>
+#include <gameplay/MP5Sight.hpp>
 #include <gameplay/MuzzleFlash.hpp>
 #include <gameplay/ProgressSave.hpp>
 #include <gameplay/ProjectileSpeed.hpp>
@@ -22,6 +23,7 @@
 #include <foundry/black/Camera.hpp>
 #include <foundry/black/Character.hpp>
 #include <foundry/black/Display.hpp>
+#include <foundry/black/Equipment.hpp>
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/Inventory.hpp>
@@ -281,6 +283,7 @@ namespace gameplay
                 const auto page = foundry::GetRuntime().GetOptions().Page(camera.ID, std::string(camera.Title), camera.Order);
                 page->Add(controls.Page.MakeRow(WeaponSettings::Motion), 800);
                 page->Add(controls.Page.MakeRow(WeaponSettings::Sights), 810);
+                ObserveMP5(context, code);
                 context.Hooks.HookInstruction(Pose[0].Address, [this](bjit::hook::InstructionContext& cpu)
                 {
                     const auto* world = black::World::Get();
@@ -303,6 +306,31 @@ namespace gameplay
                     }
                     const float zoom = (local.Carried.Zoom - 1.f) / (weapon->Optics->Zoom - 1.f);
                     sights.Apply(world->Timer.Time, weapon.GetAddress(), weapon->Definition->Name, weapon->Aiming, zoom, local.Rig->Muzzle->Local, *root);
+                });
+            }
+
+            /// Rounds the aperture once when BLACK loads a first-person MP5.
+            /// @param context Mod hooks for the duration of title execution.
+            /// @param code Search bound to the running title.
+            /// @note At 0x1FBB5E ESI holds the completed single read's byte count.
+            /// The callback at 0x1D1C30 relocates the file in EBP's job afterwards.
+            void ObserveMP5(foundry::ModContext& context, const foundry::game::CodeSearch& code)
+            {
+                constexpr foundry::game::CodeSite Stream[] = { { { 0x001FBB5E }, "89 B5 24 01 00 00 8B 85 10 01 00 00 85 C0 74 0D 8B 8D 14 01 00 00 51 55 FF D0" } };
+                if (!foundry::game::Present(code, "MP5 rear sight", Stream))
+                    return;
+                context.Hooks.HookInstruction(Stream[0].Address, [this](bjit::hook::InstructionContext& cpu)
+                {
+                    using bjit::guest::Register;
+                    const auto size = cpu.GetRegister(Register::ESI);
+                    if (!MP5Sight::MatchesSize(size) || !controls.Page.IsEnabled(WeaponSettings::Sights))
+                        return;
+                    const foundry::GPointer<const black::StreamJob> job(cpu.GetRegister(Register::EBP));
+                    if (!job || !job->Buffer)
+                        return;
+                    const auto changed = MP5Sight::Open({ job->Buffer.Get(), size });
+                    if (!changed.empty())
+                        bjit::guest::WriteMarks::Note(bjit::guest::ToAddress(changed.data()), static_cast<std::uint32_t>(changed.size()));
                 });
             }
 

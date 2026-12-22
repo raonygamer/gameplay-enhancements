@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.8.28 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.8.29 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
@@ -18,6 +18,7 @@ add_library(gameplay STATIC
     src/IronSights.cpp
     src/LeadIn.cpp
     src/MachCone.cpp
+    src/MP5Sight.cpp
     src/MuzzleBlast.cpp
     src/NWave.cpp
     src/ProgressFile.cpp
@@ -90,6 +91,9 @@ if(GAMEPLAY_BUILD_TESTS)
     add_executable(GameplayIronSightsTests tests/IronSightsTest.cpp)
     target_link_libraries(GameplayIronSightsTests PRIVATE gameplay)
     add_test(NAME gameplay-iron-sights COMMAND GameplayIronSightsTests)
+    add_executable(GameplayMP5SightTests tests/MP5SightTest.cpp)
+    target_link_libraries(GameplayMP5SightTests PRIVATE gameplay)
+    add_test(NAME gameplay-mp5-sight COMMAND GameplayMP5SightTests)
     add_executable(GameplayWeaponMotionTests tests/WeaponMotionTest.cpp)
     target_link_libraries(GameplayWeaponMotionTests PRIVATE gameplay)
     add_test(NAME gameplay-weapon-motion COMMAND GameplayWeaponMotionTests)

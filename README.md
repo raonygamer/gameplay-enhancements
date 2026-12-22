@@ -53,6 +53,8 @@ The baker estimates `barrel.length` along the first-person mesh’s Z axis. It m
 
 **Iron Sights** centres the Glock 19, DC3 Elite, .357 Magnum, MP5, Uzi and MAC-10 Elite while aiming. The MP5 lines up the rear drum with the front post. The Uzi and MAC-10 kick sideways, roll and climb more during bursts, with the strongest kick on the MAC-10. Weapon Motion scales that extra movement. The P90 keeps its original zoom. Turn Iron Sights off to use BLACK’s original zoom pose on all weapons.
 
+With Iron Sights enabled, Gameplay+ rounds and slightly widens the MP5 aperture when the first-person model loads. The original drum, eye position and front post stay in place. Changes to the zoom pose take effect immediately. The aperture updates the next time the model loads.
+
 The Magnum follows the original recoil and wrist motion. It tips up and left as the thumb draws the hammer, with a slightly different angle on each shot. BLACK still controls the cylinder, hammer and timing of the next shot.
 
 ## Muzzle flash

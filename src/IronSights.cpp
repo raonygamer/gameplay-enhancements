@@ -1,4 +1,5 @@
 #include <gameplay/IronSights.hpp>
+#include <gameplay/MP5Sight.hpp>
 
 #include <foundry/black/ResourceKey.hpp>
 
@@ -152,7 +153,7 @@ namespace gameplay
                 // Both finishes share the same drum and hood. Pivot close to the
                 // eye and limit travel so the small aperture stays readable as
                 // the firing animation pulls the receiver back by up to 52 mm.
-                static const SightLine MP5({ .00022f, .11760f, -.06584f }, { .000173f, .116653f, .269892f }, { 0.f, .07022874f, .37153414f }, SMG(.53f, .50f), .11f);
+                static const SightLine MP5(MP5Sight::Rear, { .000173f, .116653f, .269892f }, { 0.f, .07022874f, .37153414f }, SMG(.53f, .50f), .11f);
                 return &MP5;
             }
             default:
