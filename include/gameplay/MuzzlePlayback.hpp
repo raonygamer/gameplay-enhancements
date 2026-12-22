@@ -38,8 +38,10 @@ namespace gameplay
     private:
         /// First-person channels observed cycling at the player report call (0x14CCDD).
         static constexpr std::size_t PlayerCount = 4;
-        /// Maximum number of simultaneous world reports.
-        static constexpr std::size_t WorldCount = 8;
+        /// One wave per AI weapon channel, including channels used only in heavy fire.
+        /// @note The mission passes its pointers at +0x08 to the weapon pool (0x156494,
+        ///       0x14552E). The next pool starts at +0x4C (0x1564BA), leaving 17 pointers.
+        static constexpr std::size_t WorldCount = 17;
 
         /// One playback buffer. The title keeps the channel and sample until it reuses the channel.
         struct Slot

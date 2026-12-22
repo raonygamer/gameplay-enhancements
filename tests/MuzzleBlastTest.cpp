@@ -156,7 +156,7 @@ int main(int count, char** arguments)
                 return 1;
             }
         }
-        if (p->Weapon == "BG1_MGN" || p->Round == "00_buck")
+        if (p->Weapon == "BG1_MGN" || p->Weapon == "BG1_SNR" || p->Round == "00_buck")
         {
             // The old fixed cutoff left only reflections after 200 ms.
             const auto wave = std::span(first);
@@ -215,12 +215,16 @@ int main(int count, char** arguments)
             return 1;
         }
     }
+    // A 10 m stock near distance should reach 40 and 100 m without boosting
+    // the source. Check the 6 dB per doubling slope well beyond that radius.
     const auto gain = [](float distance)
     {
         return MuzzleBlast::WorldGain(distance, 10.f, 40.f, 1.f);
     };
     if (gain(0.f) != 1.f || gain(5.f) >= gain(0.f) || gain(10.f) >= gain(5.f) ||
-        std::abs(gain(320.f) / gain(160.f) - 0.5f) > 0.002f ||
+        gain(40.f) < 0.44f || gain(40.f) >= gain(10.f) || gain(100.f) < 0.19f || gain(100.f) >= gain(40.f) ||
+        MuzzleBlast::WorldGain(40.f, 1.f, 40.f, 1.f) != gain(40.f) || MuzzleBlast::WorldGain(40.f, 20.f, 40.f, 1.f) <= gain(40.f) ||
+        std::abs(gain(480.f) / gain(240.f) - 0.5f) > 0.002f ||
         std::abs(7.f * MuzzleBlast::WorldGain(40.f, 10.f, 40.f, 7.f) - gain(40.f)) > 1e-6f ||
         MuzzleBlast::WorldGain(40.f, 10.f, 40.f, 0.8f) != gain(40.f) ||
         gain(875.f) >= gain(750.f) * 0.5f || gain(999.f) <= 0.f || gain(1000.f) != 0.f ||

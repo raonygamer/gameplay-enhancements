@@ -96,7 +96,7 @@ namespace gameplay
                 { "BG1_AK1", 74, 805, 0.69f, 1.09f, 1.18f, 1.12f },
                 { "BG1_SHG", 97, 1280, 1.42f, 1.02f, 1.35f, 1.08f, 0.91f },
                 { "BG1_RM1", 81, 810, 0.73f, 1.27f, 1.49f, 1.18f, 1.08f },
-                { "BG1_SNR", 68, 962, 1.15f, 1.44f, 1.12f, 0.87f },
+                { "BG1_SNR", 68, 962, 1.15f, 1.56f, 1.52f, 1.49f, 1.00f },
             };
             if (weapon == "BG1_BNS")
             {
@@ -134,9 +134,9 @@ namespace gameplay
             const auto middle = delay(69.f);
             const auto late = delay(99.f);
             const auto far = delay(137.f);
-            const float decay = Decay(0.168f * duration);
+            const float decay = Decay(0.182f * duration);
             float level = 7000.f * pressure;
-            const float lowDecay = Decay(0.168f * duration + 0.074f * boom);
+            const float lowDecay = Decay(0.182f * duration + 0.074f * boom);
             float lowLevel = level * 5.4f * boom;
             const float roomScale = boom > 0.f ? 1.f / 31000.f : 1.f / 32768.f;
             float low = 0.f;
@@ -162,7 +162,7 @@ namespace gameplay
                 band += 0.19f * (Noise(seed) - band);
                 low += 0.021f * (band - low);
                 const float rise = std::min(1.f, static_cast<float>(i - Start) / (24 * Millisecond));
-                const float wet = reflected + level * (band + 2.8f * low) + lowLevel * low;
+                const float wet = reflected + level * (band + 3.8f * low) + lowLevel * low;
                 const float room = 1.f - std::abs(static_cast<float>(out[i])) * roomScale;
                 const float mix = out[i] + room * rise * wet;
                 const float fade = std::min(1.f, static_cast<float>(out.size() - 1 - i) / Fade);
@@ -228,6 +228,35 @@ namespace gameplay
                 level *= loss;
             }
         }
+
+        /// Give the revolver a short low impact and a single darker return.
+        ///
+        /// @param out Main discharge after the cylinder snap, before the diffuse reflections.
+        /// @param variation Per-shot timing scale.
+        /// @param pressure Relative strength of the round.
+        void RevolverLayers(std::span<std::int16_t> out, float variation, float pressure) noexcept
+        {
+            constexpr auto Millisecond = MuzzleBlast::Rate / 1000;
+            constexpr auto Length = 72 * Millisecond;
+            const auto delay = static_cast<std::size_t>(117.f * Millisecond * variation);
+            Pulse impact(22500.f * pressure, 0.0032f * variation);
+            float filtered = 0.f;
+            const auto mix = [](std::int16_t& sample, float layer)
+            {
+                const float room = 1.f - std::abs(static_cast<float>(sample)) / 31000.f;
+                sample = static_cast<std::int16_t>(sample + room * std::clamp(layer, -31000.f, 31000.f));
+            };
+            for (std::size_t i = 0; i < std::min(Length, out.size()); ++i)
+            {
+                mix(out[i], impact.Run());
+                if (i + delay < out.size())
+                {
+                    filtered += 0.28f * (out[i] - filtered);
+                    const float decay = 1.f - static_cast<float>(i) / Length;
+                    mix(out[i + delay], 0.69f * decay * filtered);
+                }
+            }
+        }
     }
 
     float MuzzleBlast::WorldGain(float distance, float reference, float originalRange, float trim) noexcept
@@ -235,7 +264,9 @@ namespace gameplay
         const float end = std::max(originalRange, Range);
         // Smooth the near field without a flat spot or a singularity at the ear.
         // Beyond it, pressure halves each time the distance doubles.
-        const float radius = std::max(1.f, reference);
+        // The AK, MP5 and SPAS use a 10 m near distance. Double that radius
+        // to carry the report farther without adding gain at the source.
+        const float radius = std::max(20.f, 2.f * reference);
         const float pressure = radius / std::hypot(radius, distance);
         const float fade = std::clamp(4.f * (end - distance) / end, 0.f, 1.f);
         return pressure * fade / std::max(1.f, trim);
@@ -306,7 +337,8 @@ namespace gameplay
         const float variation = 1.f + 0.035f * Noise(seed);
         const float span = std::clamp(projectile.Blast->BarrelLength, 0.09f, 0.8f);
         const float pressure = std::min(2.f, projectile.Blast->PressureScale);
-        if (voice.Weapon == "BG1_MGN")
+        const bool revolver = voice.Weapon == "BG1_MGN";
+        if (revolver)
         {
             const auto gap = static_cast<std::size_t>(0.007f * Rate * variation);
             CylinderGap(out.first(gap), seed, pressure);
@@ -342,14 +374,14 @@ namespace gameplay
         const float duration = spread * voice.Timing;
         const float edgeLoss = Decay(0.0023f * body * voice.Timing);
         const float rushLoss = Decay(0.016f * duration);
-        const float sustain = 0.009f * presence;
+        const float sustain = 0.004f + 0.009f * presence;
         const float gasLoss = Decay(0.032f * duration + sustain);
         const float barkLoss = Decay(0.053f * duration + sustain);
         const float midLoss = Decay(0.088f * spread + sustain + 0.045f * voice.Boom);
-        const float bassLoss = Decay(0.095f * spread + sustain + 0.040f * voice.Boom);
+        const float bassLoss = Decay(0.109f * spread + sustain + 0.040f * voice.Boom);
         const float swellAt = scaledRate * (0.005f + 0.002f * Noise(seed));
         const float rise = 1.f / (scaledRate * 0.009f);
-        const float dcRate = 1.f - std::exp(-Radians * 34.f);
+        const float dcRate = 1.f - std::exp(-Radians * 32.f);
         const float smoothing = 1.f - std::exp(-Radians * (10700.f + 1300.f * presence));
         const float drive = 1.31f * pressure * (1.f + 0.24f * presence);
         // Widen the soft knee for stronger voices. Both bands can peak at
@@ -372,7 +404,7 @@ namespace gameplay
         float dc = 0.f;
         float smooth = 0.f;
         // Let the pressure band die away under the reflections.
-        const auto direct = Rate / 5 + static_cast<std::size_t>(0.146f * Rate * voice.Boom);
+        const auto direct = Rate * 23 / 100 + static_cast<std::size_t>(0.131f * Rate * voice.Boom);
         const float fadeLength = Rate / 20 + 0.082f * Rate * voice.Boom;
         for (std::size_t i = 0; i < std::min(out.size(), direct); ++i)
         {
@@ -405,7 +437,7 @@ namespace gameplay
             // Limit the pressure band separately so the initial crack cannot duck it.
             const float bottom = bass.Run(low) * (deep + 0.49f * thump) * bassDrive;
             const float sample = raw * drive;
-            const float limited = sample / std::sqrt(1.f + sample * sample) + bottom / std::sqrt(1.f + bottom * bottom);
+            const float limited = sample / std::sqrt(1.f + sample * sample) + 1.24f * bottom / std::sqrt(1.f + bottom * bottom);
             dc += dcRate * (limited - dc);
             smooth += smoothing * (limited - dc - smooth);
             const float fade = std::min(1.f, static_cast<float>(direct - 1 - i) / fadeLength);
@@ -423,6 +455,10 @@ namespace gameplay
         if (out.size() > direct)
         {
             std::ranges::fill(out.subspan(direct), 0);
+        }
+        if (revolver)
+        {
+            RevolverLayers(out, variation, pressure);
         }
         Reflections(out, reflectionSeed, std::clamp(duration, 0.78f, 1.32f), pressure * (1.f + 0.31f * presence), voice.Boom);
         return true;

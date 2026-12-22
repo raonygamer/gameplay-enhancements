@@ -53,13 +53,13 @@ The baker estimates `barrel.length` along the first-person mesh’s Z axis. It m
 
 A player shot replaces both the main sample and its separate bass layer. The 14 silver variants use their regular weapon’s profile. The bonus M16A2 retains its own profile. The AI uses BLACK’s positional channels at the shooter, with the existing travel delay and air absorption. A nearby bullet’s crack can reach you before the gunshot. The game still chooses which voices to play. Suppressed shots, unrecognized weapons and requests without an available wave keep their original audio.
 
-Each shot has 900 ms of mono 48 kHz PCM. DirectSound reserves a separate 1,036,800-byte bank for four player and eight world channels and reuses it across missions. If the bank is unavailable, the original sounds play.
+Each shot has 900 ms of mono 48 kHz PCM. DirectSound maps 1,814,400 bytes outside console RAM for four player channels and up to 17 world weapon channels. Each channel has its own wave, and the bank is reused across missions. If the bank is unavailable, the original sounds play.
 
 ### Weapon and round profiles
 
-Barrel length and round shape the attack. Each weapon has its own bass resonance, midrange level and decay, and timing for early reflections. The .357 Magnum opens with a short cylinder-gap snap just before the main report. The attack and bass are limited separately, then mixed through a soft knee. The Magnum and shotguns sustain their low end for 320–360 ms, with a longer bass decay in the reflections. The 9 mm pistols have a shorter return.
+Barrel length and round shape the attack. Each weapon has its own bass resonance, midrange level and decay, and timing for early reflections. The .357 Magnum opens with a cylinder-gap snap, followed by a low impact on the main report and a darker return about 117 ms later. The attack and bass are limited separately, then mixed through a soft knee. The Magnum, WA2000 and shotguns sustain their low end for about 340–370 ms, with a longer bass decay in the reflections. The 9 mm pistols have a shorter return.
 
-Player and squad shots have no extra gain. Generated shots drop the boosts for quiet stock recordings, including the opening mission's 7× AK boost. AI gunfire falls off from the listener using `r / sqrt(r² + d²)`, where `d` is the distance at arrival and `r` is the weapon’s near distance. Beyond the near field, doubling the distance costs about 6 dB. Shots can reach 1,000 m, or the level's original limit when longer. The last quarter of that range fades to silence.
+Player and squad shots have no extra gain. Generated shots drop the boosts for quiet stock recordings, including the opening mission's 7× AK boost. AI gunfire falls off from the listener using `r / sqrt(r² + d²)`, where `d` is the distance at arrival and `r` is twice the weapon’s near distance with a minimum of 20 m. Beyond the near field, doubling the distance costs about 6 dB. Shots can reach 1,000 m, or the level's original limit when longer. The last quarter of that range fades to silence.
 
 At startup Gameplay+ looks up `guns.json` by weapon ID, then `pressure_scale` by the exact `round` ID in `projectiles.json`. A missing pair leaves the muzzle profile unset. Projectile speed and supersonic cracks work independently.
 
@@ -116,7 +116,7 @@ A save without this file loads with INSANE unplayed, and the next save writes it
 
 ## Install
 
-The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. This build requires bRunner with DirectSound sample banks (commit `73028d0` or later) and its matching bFoundry. Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
+The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Muzzle Blast requires bRunner 1.0.452 or newer and its matching bFoundry. Earlier sample banks consume the console memory needed to reopen the menu video, so Gameplay+ leaves the original gunfire in place on those builds. Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
 
 ## Build
 
@@ -124,7 +124,7 @@ Place bRunner with its submodules beside this checkout or set `BRUNNER_SOURCE_DI
 
 ```sh
 cmake --preset linux-release
-cmake --build --preset linux-release -j "$(( $(nproc) * 4 / 5 ))" --target GameplayEnhancements GameplayCompletionTests GameplayProgressFileTests GameplayProjectileTableTests GameplayDelayLineTests GameplayLeadInTests GameplayAirTests GameplayMachConeTests GameplayNWaveTests GameplayCrackSoundTests GameplaySniperShotTests GameplaySlotOrderTests
+cmake --build --preset linux-release -j "$(( $(nproc) * 4 / 5 ))" --target GameplayEnhancements GameplayCompletionTests GameplayProgressFileTests GameplayProjectileTableTests GameplayDelayLineTests GameplayLeadInTests GameplayAirTests GameplayMachConeTests GameplayNWaveTests GameplayCrackSoundTests GameplayMuzzleBlastTests GameplaySniperShotTests GameplaySlotOrderTests
 ctest --test-dir out/build/linux-release --output-on-failure
 ```
 
