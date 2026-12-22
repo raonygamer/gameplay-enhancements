@@ -157,7 +157,7 @@ namespace gameplay
     constinit const std::array<foundry::game::CodeSite, 5> SupersonicCrack::Sites = { {
         { { 0x001DC210 }, "83 3B 04 8A 44 24 13 C6 44 24 14 00 75 ?" },
         { { 0x001DC33A }, "8A 44 24 12 84 C0 0F 84 ? ? ? ? F3 0F 10 4C 24 1C F3 0F 10 84 24 90 00 00 00" },
-        { { 0x001DBAB2 }, "8B 15 90 19 2D 00 81 C2 C0 E2 04 00 E8 ? ? ? ? 8B 75 08 83 3E 04" },
+        { { 0x001DBAB2 }, "8B 15 ? ? ? ? 81 C2 C0 E2 04 00 E8 ? ? ? ? 8B 75 08 83 3E 04" },
         { { 0x001DBAC3 }, "8B 75 08 83 3E 04 74 ? 8B 47 24 85 C0" },
         { { 0x000BDBFB }, "8D 83 08 B3 00 00 E8 ? ? ? ? 8B 83 88 D3 00 00 33 F6" },
     } };

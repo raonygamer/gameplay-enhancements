@@ -47,6 +47,14 @@ A weapon's name is up to 12 of `A`–`Z`, `0`–`9`, `_`, `-` and `/`, in either
 
 The baker estimates `barrel.length` along the first-person mesh’s Z axis. It measures the Glock’s barrel directly. Other models use the distance from a cartridge, shell or magazine feed landmark to the front. The P90’s horizontal magazine makes its midpoint a rough estimate. Each record gives its `source`. These lengths are in model units. Live shots use the origin and direction in the shot trace.
 
+## Muzzle flash
+
+Gameplay+ draws first-person gunfire at the game's flash attachment. Each shot seeds one turbulent plume. The primary jet and bright disk give way to a wider flame and cooling smoke. The weapon's size curves, aiming transform and suppressor offset come from BLACK. The M249 expands to 2.0 on its last stage and the Uzi reaches 0.7.
+
+The SPAS-12 and Remington use the same projected sizes in place of their separate particle flashes. The SPAS-12 has no billboard opacity, so Gameplay+ supplies its fade. Launchers and other characters keep their original effects. The shader uses bRunner's renderer directly and works without bGraphics.
+
+For comparisons, start bRunner with the [writable HTTP debugger](https://github.com/raonygamer/bFoundry/blob/dev/docs/debug-http.md) and a ready mission. Send `player` with `{"action":"weapon","weapon":"BG1_HVY","rounds":100}` for the M249 or use `BG1_SMG` for the Uzi. The weapon keys are in [guns.json](assets/guns.json). The swap command requires bFoundry 1.1.323 or newer.
+
 ## Muzzle Blast
 
 **Audio → Supersonic → Muzzle Blast** generates a new report for each supported shot. It defaults to on. **Muzzle Volume** adjusts the reports from 0 to 200% independently of **Bullet Crack**. Switch Muzzle Blast off to restore the original samples.
@@ -121,11 +129,11 @@ The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Muzzle
 
 ## Build
 
-Place bRunner with its submodules beside this checkout or set `BRUNNER_SOURCE_DIR`.
+Place bRunner with its submodules beside this checkout or set `BRUNNER_SOURCE_DIR`. Use bFoundry headers from 1.1.323 or later. The build compiles and embeds both shader stages with `glslc` from PATH, `VULKAN_SDK` or the Android NDK under `ANDROID_NDK_HOME`.
 
 ```sh
 cmake --preset linux-release
-cmake --build --preset linux-release -j "$(( $(nproc) * 4 / 5 ))" --target GameplayEnhancements GameplayCompletionTests GameplayProgressFileTests GameplayProjectileTableTests GameplayDelayLineTests GameplayLeadInTests GameplayAirTests GameplayMachConeTests GameplayNWaveTests GameplayCrackSoundTests GameplayMuzzleBlastTests GameplaySniperShotTests GameplaySlotOrderTests
+cmake --build --preset linux-release -j "$(( $(nproc) * 4 / 5 ))" --target GameplayEnhancements GameplayFlashProjectionTests GameplayCompletionTests GameplayProgressFileTests GameplayProjectileTableTests GameplayDelayLineTests GameplayLeadInTests GameplayAirTests GameplayMachConeTests GameplayNWaveTests GameplayCrackSoundTests GameplayMuzzleBlastTests GameplaySniperShotTests GameplaySlotOrderTests
 ctest --test-dir out/build/linux-release --output-on-failure
 ```
 

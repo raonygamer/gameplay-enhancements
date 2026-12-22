@@ -3,6 +3,7 @@
 #include <gameplay/InsaneMenu.hpp>
 #include <gameplay/InsaneProgress.hpp>
 #include <gameplay/InsaneRun.hpp>
+#include <gameplay/MuzzleFlash.hpp>
 #include <gameplay/ProgressSave.hpp>
 #include <gameplay/ProjectileSpeed.hpp>
 #include <gameplay/ProjectileTable.hpp>
@@ -27,6 +28,8 @@
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
 #include <foundry/mods/ModVersion.hpp>
+
+#include <runner/render/Renderer.hpp>
 
 #include <memory>
 #include <optional>
@@ -177,6 +180,11 @@ namespace gameplay
                 {
                     foundry::Logger::Error("ballistics: {} unusable: {}", ProjectileTable::Asset, read.error());
                 }
+                if (context.Runner.Direct3D && context.Runner.Renderer && context.Runner.Renderer->GetCapabilities().Backend != runner::render::BackendKind::Null &&
+                    foundry::game::Present(code, "first-person flash", MuzzleFlash::Sites))
+                {
+                    flash.emplace(context);
+                }
                 if (IsInsaneSupported(code))
                 {
                     insane.emplace(context);
@@ -210,12 +218,13 @@ namespace gameplay
             /// @return Whether any feature is installed.
             bool IsActive() const noexcept
             {
-                return insane.has_value() || projectiles.has_value() || sound.has_value() || air.has_value() || crack.has_value();
+                return insane.has_value() || projectiles.has_value() || sound.has_value() || air.has_value() || crack.has_value() || flash.has_value();
             }
 
         private:
             std::unique_ptr<foundry::I18n::Source> texts; ///< The mod's translations.
             std::optional<ProjectileTable> table;         ///< The weapons' speeds and calibres, where the table reads.
+            std::optional<MuzzleFlash> flash;             ///< First-person flashes where the renderer and draw sites are available.
             std::optional<Insane> insane;                 ///< INSANE, where its code matches.
             std::optional<ProjectileSpeed> projectiles;   ///< Projectile speeds, where their code matches and the table reads.
             std::optional<SoundTravel> sound;             ///< Sounds heard once they travelled, where their code matches.
