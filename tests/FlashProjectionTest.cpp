@@ -1,6 +1,8 @@
 #include <gameplay/FlashProjection.hpp>
 #include <gameplay/FlashTarget.hpp>
 
+#include <foundry/black/ResourceKey.hpp>
+
 #include <cmath>
 #include <cstdio>
 #include <limits>
@@ -63,21 +65,32 @@ namespace
 int main()
 {
     CheckDepth();
+    using gameplay::VentProjection;
+    const auto* magnum = VentProjection::Find(*black::ResourceKey::Encode("BG1_MGN"));
+    const auto* ak = VentProjection::Find(*black::ResourceKey::Encode("BG1_AK1"));
+    const auto* g36 = VentProjection::Find(*black::ResourceKey::Encode("BG1_ASR"));
+    Check(magnum && ak && g36 && !VentProjection::Find(*black::ResourceKey::Encode("BG1_SNR")), "only exposed openings get a secondary flash");
+    if (!magnum || !ak || !g36)
+        return 1;
+    const auto port = VentProjection::Project(*ak, Plane(1.f), 0.f, 1.f, 0.f, {});
+    const auto slot = VentProjection::Project(*g36, Plane(.9f), 0.f, .9f, 0.f, {});
+    Check(!port.Segments && !slot.Segments && std::abs(port.Origin[3] - .437f) < 1.e-5f && std::abs(slot.Origin[3] - .627f) < 1.e-5f, "ports are recessed at their own distances from the muzzle");
+    Check(port.Lateral[0] == 0.f && std::abs(port.Lateral[3] - .016f) < 1.e-5f && port.Vertical[1] < 0.f, "the slot runs along the receiver");
     // Two texture rolls and two stage sizes of the same revolver pose.
-    const auto straight = gameplay::CylinderProjection::Project(Plane(.5f), 0.f, .5f, 0.f, {});
+    const auto straight = VentProjection::Project(*magnum, Plane(.5f), 0.f, .5f, 0.f, {});
     auto spin = Plane(1.f);
     for (auto& row : spin)
     {
         std::swap(row[0], row[1]);
         row[1] = -row[1];
     }
-    const auto turned = gameplay::CylinderProjection::Project(spin, 90.f, 1.f, 0.f, {});
-    Check(std::abs(straight.Origin[3] - .81331f) < 1.e-5f && straight.Lateral[0] > .03f && std::abs(straight.Origin[1] - .00813f) < 1.e-5f && straight.Vertical[1] < -.01f, "cylinder sits behind the muzzle, jets leave laterally");
+    const auto turned = VentProjection::Project(*magnum, spin, 90.f, 1.f, 0.f, {});
+    Check(straight.Segments == 32 && std::abs(straight.Origin[3] - .81331f) < 1.e-5f && straight.Lateral[0] > .03f && std::abs(straight.Origin[1] - .00813f) < 1.e-5f && straight.Vertical[1] < -.01f, "cylinder sits behind the muzzle, jets leave laterally");
     for (int i = 0; i < 4; ++i)
         Check(std::abs(turned.Origin[i] - straight.Origin[i]) < 1.e-5f && std::abs(turned.Lateral[i] - straight.Lateral[i]) < 1.e-5f && std::abs(turned.Vertical[i] - straight.Vertical[i]) < 1.e-5f && std::abs(turned.Axial[i] - straight.Axial[i]) < 1.e-5f, "the gap follows the model through texture rotation and stage changes");
     spin[3][3] += .2f;
     spin[2][3] += .2f;
-    const auto extended = gameplay::CylinderProjection::Project(spin, 90.f, 1.f, .2f, {});
+    const auto extended = VentProjection::Project(*magnum, spin, 90.f, 1.f, .2f, {});
     Check(std::abs(extended.Origin[3] - straight.Origin[3]) < 1.e-5f, "the gap stays put when the muzzle attachment moves");
     black::RenderCamera camera = {};
     camera.NearPlane = .1f;

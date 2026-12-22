@@ -55,7 +55,7 @@ The baker estimates `barrel.length` along the first-person mesh’s Z axis. It m
 
 Gameplay+ draws first-person gunfire at the game's flash attachment. Each shot seeds one turbulent plume. The primary jet and bright disk give way to a wider flame and cooling smoke. The weapon's size curves, aiming transform and suppressor offset come from BLACK. The M249 expands to 2.0 on its last stage and the Uzi reaches 0.7.
 
-The first-person Magnum also vents briefly between the cylinder and barrel. A warm reflection wraps around the front bevel and fades along the cylinder. The effect follows the weapon through recoil and zoom.
+The first-person Magnum also vents briefly between the cylinder and barrel. A warm reflection wraps around the front bevel and fades along the cylinder. The AK-47 and G36C show a dimmer glow through their ejection ports. These effects use the weapon depth buffer and follow recoil and zoom.
 
 The SPAS-12 and Remington use the same projected sizes in place of their separate particle flashes. The SPAS-12 has no billboard opacity, so Gameplay+ supplies its fade. Launchers keep their original effects.
 

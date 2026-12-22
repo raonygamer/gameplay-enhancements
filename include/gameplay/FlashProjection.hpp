@@ -36,24 +36,41 @@ namespace gameplay
         static Transform World(const black::RenderCamera& camera, const black::MuzzleTransform& muzzle, float size) noexcept;
     };
 
-    /// Magnum cylinder rim and gap in homogeneous clip space.
-    struct CylinderProjection
+    /// A light source inside the first-person weapon, projected against its depth.
+    struct VentProjection
     {
-        std::array<float, 4> Origin;   ///< Cylinder axis between the two faces.
-        std::array<float, 4> Lateral;  ///< Across the cylinder, including the depth gradient.
-        std::array<float, 4> Vertical; ///< Normal to the top strap in the same plane.
-        std::array<float, 4> Axial;    ///< Clip-space displacement one millimetre back along the cylinder.
-        std::array<float, 4> Pulse;    ///< Seed and strength, independent of the muzzle opacity.
+        /// Opening measured relative to the unsuppressed muzzle in millimetres.
+        struct Opening
+        {
+            float Right;      ///< Local offset across the receiver.
+            float Up;         ///< Local offset above the bore.
+            float Back;       ///< Distance behind the muzzle.
+            float HalfWidth;  ///< Along the receiver for a port, across it for a cylinder.
+            float HalfHeight; ///< Distance above and below the anchor.
+            bool Cylinder;    ///< Add the two strips that wrap the Magnum's front bevel.
+        };
 
+        std::array<float, 4> Origin;   ///< Centre of the opening.
+        std::array<float, 4> Lateral;  ///< Horizontal half extent including depth gradient.
+        std::array<float, 4> Vertical; ///< Vertical half extent in the same plane.
+        std::array<float, 4> Axial;    ///< One millimetre back along the bore.
+        std::array<float, 4> Pulse;    ///< Seed and strength independent of the muzzle opacity.
+        std::uint32_t Segments;        ///< Quads around the rim, zero for a flat port.
+
+        /// @param weapon Definition name of the first-person weapon.
+        /// @return Opening with a measured attachment, or none for a closed or unseen action.
+        static const Opening* Find(std::uint64_t weapon) noexcept;
+
+        /// @param opening Location and dimensions in weapon space.
         /// @param matrix Scaled and spun muzzle plane at c112.
         /// @param angle Native texture roll in degrees.
         /// @param size Stage size before the title's 0.2 multiplier.
         /// @param extension Current suppressor translation along the bore.
         /// @param pulse Stable per-shot noise coordinates and envelope.
-        /// @return Cylinder in model axes, without the texture roll.
-        static CylinderProjection Project(const FlashProjection::Transform& matrix, float angle, float size, float extension, std::array<float, 4> pulse) noexcept;
+        /// @return Opening in model axes, without the texture roll.
+        static VentProjection Project(const Opening& opening, const FlashProjection::Transform& matrix, float angle, float size, float extension, std::array<float, 4> pulse) noexcept;
     };
 
-    static_assert(sizeof(CylinderProjection) == 20 * sizeof(float));
+    static_assert(sizeof(VentProjection) == 20 * sizeof(float) + sizeof(std::uint32_t));
     static_assert(sizeof(FlashProjection) == 12 * sizeof(float));
 }

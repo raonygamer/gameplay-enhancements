@@ -4,10 +4,22 @@ layout(set = 0, binding = 2) uniform sampler2D grain;
 layout(location = 0) in vec2 plane;
 layout(location = 1) flat in vec4 shot;
 layout(location = 2) in float back;
+layout(location = 3) flat in uint rim;
 layout(location = 0) out vec4 color;
 
 void main()
 {
+    if (rim == 0u)
+    {
+        // A recessed slot. The moving bolt and receiver clip this plane.
+        vec4 noise = textureLod(grain, shot.xy + plane * vec2(.056, .016), 0.);
+        float band = plane.y + .38 * (noise.x - .5);
+        float taper = 1. - smoothstep(.12, .98, abs(plane.x));
+        float glow = exp2(-5. * band * band) * taper * (.35 + .65 * noise.z);
+        color = vec4(vec3(1., .36, .08) * shot.w * glow, 0.);
+        return;
+    }
+
     // Work around the actual circular rim, in millimetres. The top strap and
     // lower frame leave only the arcs beside the firing chamber exposed.
     vec2 p = plane * vec2(34., 28.);

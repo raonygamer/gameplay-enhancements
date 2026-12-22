@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <cstring>
 #include <string_view>
 #include <vector>
 
@@ -66,20 +67,20 @@ namespace gameplay
             ;
 
         constexpr std::uint32_t GapVertex[] =
-#include "Cylinder.vert.inc"
+#include "Vent.vert.inc"
             ;
         constexpr std::uint32_t GapFragment[] =
-#include "Cylinder.frag.inc"
+#include "Vent.frag.inc"
             ;
 
         /// Identified by its size, distinct from any number of regular flash records.
-        struct Revolver
+        struct VentedFlash
         {
             FlashProjection Main;
-            CylinderProjection Gap;
+            VentProjection Gap;
         };
 
-        static_assert(sizeof(Revolver) % sizeof(FlashProjection) && offsetof(Revolver, Gap) == sizeof(FlashProjection));
+        static_assert(sizeof(VentedFlash) % sizeof(FlashProjection) && offsetof(VentedFlash, Gap) == sizeof(FlashProjection));
 
         /// @param value Counter independent of the title's random streams.
         /// @return Scrambled bits for the four independent noise channels.
@@ -173,15 +174,17 @@ namespace gameplay
             const foundry::GPointer<const FlashProjection::Transform> matrix(stack + 0x20);
             if (const auto draw = FlashProjection::Project(*matrix, stage, Alpha(*flash->Definition, flash->Stage), Mix(seed)))
             {
-                const auto* world = name == *black::ResourceKey::Encode("BG1_MGN") ? black::World::Get() : nullptr;
+                const auto* opening = VentProjection::Find(name);
+                const auto* world = opening ? black::World::Get() : nullptr;
                 const float age = world ? world->Timer.Time - fired : 1.f;
-                if (gapVertex && gapFragment && world && age >= 0.f && age < .024f)
+                const float duration = opening && opening->Cylinder ? .024f : .042f;
+                if (gapVertex && gapFragment && opening && world && age >= 0.f && age < duration)
                 {
                     const auto weapon = world->Local.Carried.Weapon;
                     const float extension = weapon && weapon->Suppressed ? profile.SuppressorOffset : 0.f;
                     auto pulse = draw->Pulse;
-                    pulse[3] = .48f * (1.f - age / .024f);
-                    const Revolver shot = { *draw, CylinderProjection::Project(*matrix, flash->Angle, profile.Size[stage], extension, pulse) };
+                    pulse[3] = (opening->Cylinder ? .48f : .21f) * (1.f - age / duration);
+                    const VentedFlash shot = { *draw, VentProjection::Project(*opening, *matrix, flash->Angle, profile.Size[stage], extension, pulse) };
                     host.Direct3D->MarkPass(*this, std::as_bytes(std::span(&shot, 1)));
                 }
                 else
@@ -335,8 +338,8 @@ namespace gameplay
     {
         using namespace runner::render;
         const auto target = surface.Resolve(pass);
-        const bool revolver = data.size() == sizeof(Revolver);
-        if (!target || data.empty() || (!revolver && data.size() % sizeof(FlashProjection)))
+        const bool vented = data.size() == sizeof(VentedFlash);
+        if (!target || data.empty() || (!vented && data.size() % sizeof(FlashProjection)))
             return;
         DrawCall draw = {};
         draw.Count = 6;
@@ -354,7 +357,7 @@ namespace gameplay
         draw.State.DepthTest = true;
         draw.Textures[0].Texture = noise;
         backend.BeginPass(*target);
-        const auto gap = revolver ? data.last(sizeof(CylinderProjection)) : std::span<const std::byte>{};
+        const auto gap = vented ? data.last(sizeof(VentProjection)) : std::span<const std::byte>{};
         data = data.first(data.size() - gap.size());
         while (!data.empty())
         {
@@ -364,8 +367,10 @@ namespace gameplay
         }
         if (!gap.empty())
         {
-            // A plane through the gap and two rings of 32 quads across the bevel and wall.
-            draw.Count = 6 + 2 * 32 * 6;
+            // Pass records are byte-aligned. Read only the strip length.
+            std::uint32_t segments;
+            std::memcpy(&segments, gap.data() + offsetof(VentProjection, Segments), sizeof(segments));
+            draw.Count = 6 + 2 * segments * 6;
             draw.Pipeline.VertexShader = gapVertex;
             draw.Pipeline.FragmentShader = gapFragment;
             draw.VertexUniforms.Bytes = gap;
