@@ -58,7 +58,7 @@ namespace gameplay
         /// @param sideways Scale of the shot's yaw and roll.
         /// @param climb Pitch per metre of setback for the compact weapons.
         /// @return A quick kick that can restart before the previous shot settles.
-        constexpr Recoil SMG(float pivot, float sideways, float climb = 0.f) noexcept
+        constexpr Recoil Automatic(float pivot, float sideways, float climb = 0.f) noexcept
         {
             return {
                 .Scale = 1.f,
@@ -104,7 +104,7 @@ namespace gameplay
         /// @param model First-person weapon resource key.
         /// @return Calibrated line of sight or null for an unmeasured model.
         /// @note Sight landmarks come from the first-person meshes. The Glock
-        /// and DC3 use Pistol_Slide, the Magnum and SMGs use the weapon root.
+        /// and DC3 use Pistol_Slide. The other sights use the weapon root.
         /// Muzzle offsets were measured against each root's skin matrix.
         const SightLine* Find(std::uint64_t model) noexcept
         {
@@ -139,21 +139,28 @@ namespace gameplay
             case *black::ResourceKey::Encode("BG1_SMG"):
             case *black::ResourceKey::Encode("BG1_SM5"): {
                 // Look between the rear ears, just above the charging handle.
-                static const SightLine Uzi({ .000058f, .084286f, -.141791f }, { .000255f, .076531f, .13593f }, { 0.f, .03754218f, .25492441f }, SMG(.56f, 1.15f, .32f), .18f);
+                static const SightLine Uzi({ .000058f, .084286f, -.141791f }, { .000255f, .076531f, .13593f }, { 0.f, .03754218f, .25492441f }, Automatic(.56f, 1.15f, .32f), .18f);
                 return &Uzi;
             }
             case *black::ResourceKey::Encode("BG1_SM3"):
             case *black::ResourceKey::Encode("BG1_MC5"): {
                 // Sight over the near lip of the notch, level with the tip inside the hood.
-                static const SightLine MAC10({ .0003895f, .103681f, -.018704f }, { .000359f, .113274f, .081007f }, { -.00000484f, .04346782f, .13701971f }, SMG(.37f, 1.45f, .42f), .23f);
+                static const SightLine MAC10({ .0003895f, .103681f, -.018704f }, { .000359f, .113274f, .081007f }, { -.00000484f, .04346782f, .13701971f }, Automatic(.37f, 1.45f, .42f), .23f);
                 return &MAC10;
+            }
+            case *black::ResourceKey::Encode("BG1_AK1"):
+            case *black::ResourceKey::Encode("BG1_AK5"): {
+                // Align the pointed post with the shoulders of the V at the
+                // near edge of the rear leaf. Both sights move with the receiver.
+                static const SightLine AK47({ .000026f, .102200f, .150736f }, { -.000262f, .102638f, .558510f }, { 0.f, .05308812f, .67732315f }, Automatic(.765f, .68f), .245f);
+                return &AK47;
             }
             case *black::ResourceKey::Encode("BG1_MP1"):
             case *black::ResourceKey::Encode("BG1_MP5"): {
                 // Both finishes share the same drum and hood. Pivot close to the
                 // eye and limit travel so the small aperture stays readable as
                 // the firing animation pulls the receiver back by up to 52 mm.
-                static const SightLine MP5(MP5Sight::Rear, { .000173f, .116653f, .269892f }, { 0.f, .07022874f, .37153414f }, SMG(.53f, .50f), .11f);
+                static const SightLine MP5(MP5Sight::Rear, { .000173f, .116653f, .269892f }, { 0.f, .07022874f, .37153414f }, Automatic(.53f, .50f), .11f);
                 return &MP5;
             }
             default:
@@ -167,13 +174,27 @@ namespace gameplay
         /// @param pose Model transform applied before skinning.
         void Align(const black::MuzzleTransform& local, const black::MuzzleTransform& target, float weight, black::MuzzleTransform& pose) noexcept
         {
-            // Solve pose * local = target. The inverse rotation is the transpose.
+            // Solve pose * local = target. Blended clips shear the axes slightly.
+            // Using the transpose here lets the rear sight wander as the bolt
+            // returns. Compute the rows of the inverse from the three cofactors.
+            const auto cross = [](const black::Vector4& a, const black::Vector4& b) -> Point
+            {
+                return { a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0] };
+            };
+            const auto right = cross(local.Up, local.Forward);
+            const auto up = cross(local.Forward, local.Right);
+            const auto forward = cross(local.Right, local.Up);
+            const float determinant = right[0] * local.Right[0] + right[1] * local.Right[1] + right[2] * local.Right[2];
+            if (!(determinant > .5f))
+                return;
+            const float inverse = 1.f / determinant;
+
             // Leave the fourth word of each title vector untouched.
             const auto axis = [&](unsigned j, black::Vector4& column)
             {
                 for (unsigned i = 0; i < 3; ++i)
                 {
-                    const float aligned = target.Right[i] * local.Right[j] + target.Up[i] * local.Up[j] + target.Forward[i] * local.Forward[j];
+                    const float aligned = (target.Right[i] * right[j] + target.Up[i] * up[j] + target.Forward[i] * forward[j]) * inverse;
                     pose.Position[i] -= weight * aligned * local.Position[j];
                     column[i] = std::lerp(column[i], aligned, weight);
                 }

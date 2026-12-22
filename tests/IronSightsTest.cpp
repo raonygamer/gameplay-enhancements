@@ -110,7 +110,7 @@ int main()
     pose = Identity;
     sights.Apply(1.7f, 1, Glock, false, 0.f, muzzle, pose);
     sights.Apply(1.8f, 2, DC3, false, .7f, muzzle, pose);
-    sights.Apply(1.9f, 2, *black::ResourceKey::Encode("BG1_AK1"), true, 1.f, muzzle, pose);
+    sights.Apply(1.9f, 2, 0, true, 1.f, muzzle, pose);
     sights.Apply(1.91f, 2, *black::ResourceKey::Encode("BG1_P90"), true, 1.f, muzzle, pose);
     sights.Apply(1.92f, 2, *black::ResourceKey::Encode("BG1_P95"), true, 1.f, muzzle, pose);
     sights.Apply(2.f, 2, DC3, true, 1.f, {}, pose);
@@ -292,5 +292,57 @@ int main()
     for (const auto model : { "BG1_SM3", "BG1_MC5" })
         if (!compact(*black::ResourceKey::Encode(model), { .00039434f, .06021318f, -.15572371f }, { .00036384f, .06980618f, -.05601271f }, .042f, .041f))
             return 25;
+
+    // The AK's V and pointed blade sit 408 mm apart. A long burst can
+    // move the receiver back 88 mm with less than one degree of pitch.
+    constexpr black::Vector4 Leaf = { .000026f, .04911188f, -.52658715f };
+    constexpr black::Vector4 Point = { -.000262f, .04954988f, -.11881315f };
+    auto rifle = Muzzle(0.f);
+    rifle.Position[2] = .776f;
+    auto recoil = cycle;
+    recoil.Position[2] = rifle.Position[2] - .088f;
+    for (const auto name : { "BG1_AK1", "BG1_AK5" })
+    {
+        const auto model = *black::ResourceKey::Encode(name);
+        // The AK's blended axes are slightly skewed as the bolt returns.
+        // Test the composed pose with an actual sample from the clip.
+        constexpr black::MuzzleTransform Blended = {
+            { .9980622f, .00761528f, .06136784f },
+            { -.00302516f, .99991965f, -.01559018f },
+            { -.06072636f, .01315796f, .9980072f },
+            { -.10799354f, -.0727784f, .74471384f },
+        };
+        pose = Identity;
+        sights.Apply(14.f, 6, model, true, 1.f, Blended, pose);
+        if (!Centred(pose, Blended, Leaf, .2f) || !Centred(pose, Blended, Point))
+            return 26;
+        pose = Identity;
+        sights.Apply(14.f, 6, model, true, 1.f, rifle, pose);
+        if (!Centred(pose, rifle, Leaf, .2f) || !Centred(pose, rifle, Point))
+            return 27;
+        for (const auto time : { 14.f, 14.1f, 14.2f })
+        {
+            sights.Fire(time, 6, 0x80ff00, 1.f);
+            pose = Identity;
+            sights.Apply(time + .035f, 6, model, true, 1.f, recoil, pose);
+            const auto rear = View(pose, recoil, Leaf);
+            const auto front = View(pose, recoil, Point);
+            const float ratio = rear[2] / front[2];
+            if (!(rear[2] > .2f && front[1] > .007f && std::hypot(front[0] * ratio - rear[0], front[1] * ratio - rear[1]) < .001f))
+                return 28;
+        }
+        pose = Identity;
+        sights.Apply(14.5f, 6, model, true, 1.f, rifle, pose);
+        if (!Centred(pose, rifle, Leaf, .2f) || !Centred(pose, rifle, Point))
+            return 29;
+    }
+
+    // A partial rig can still have a valid up axis and barrel. Leave the
+    // incoming pose alone when the third axis is missing.
+    rifle.Right = {};
+    pose = Identity;
+    sights.Apply(15.f, 6, *black::ResourceKey::Encode("BG1_AK1"), true, 1.f, rifle, pose);
+    if (pose.Position != Identity.Position || pose.Right != Identity.Right || pose.Up != Identity.Up || pose.Forward != Identity.Forward)
+        return 30;
     return 0;
 }
