@@ -19,8 +19,10 @@ namespace gameplay
     class MuzzleFlash final : private runner::nv2a::SceneObserver
     {
     public:
-        /// The accepted-shot reset, particle selection, billboard setup and immediate draw.
-        static const std::array<foundry::game::CodeSite, 8> Sites;
+        /// The accepted-shot reset at the end of the first-person flash setup.
+        static const foundry::game::CodeSite Start;
+        /// Particle selection, billboard setup and immediate draw.
+        static const std::array<foundry::game::CodeSite, 7> Sites;
 
         /// Attached weapon update and end of the world effects draw.
         static const std::array<foundry::game::CodeSite, 2> ActorSites;
@@ -28,6 +30,9 @@ namespace gameplay
         /// @param context Borrowed runner and lifetime hooks for the active mod.
         /// @param actors Whether the host and both attachment sites support world flashes.
         MuzzleFlash(foundry::ModContext& context, bool actors);
+        /// Begins the next player burst.
+        /// @return Independent noise seed shared with the model animation.
+        std::uint32_t Fire() noexcept;
         /// Retires outstanding markers before the GPU resources and callback are released.
         ~MuzzleFlash();
 

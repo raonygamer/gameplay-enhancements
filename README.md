@@ -47,6 +47,10 @@ A weapon's name is up to 12 of `A`–`Z`, `0`–`9`, `_`, `-` and `/`, in either
 
 The baker estimates `barrel.length` along the first-person mesh’s Z axis. It measures the Glock’s barrel directly. Other models use the distance from a cartridge, shell or magazine feed landmark to the front. The P90’s horizontal magazine makes its midpoint a rough estimate. Each record gives its `source`. These lengths are in model units. Live shots use the origin and direction in the shot trace.
 
+## Weapon motion
+
+**Picture Setup → Camera → Weapon Motion** scales the sideways kick, roll, backward travel and vibration of the first-person weapon. The default is 100%. Set it to 0% for the original animation. Aiming reduces the extra movement to 35%. Bullet direction and camera aim stay under the game’s control.
+
 ## Muzzle flash
 
 Gameplay+ draws first-person gunfire at the game's flash attachment. Each shot seeds one turbulent plume. The primary jet and bright disk give way to a wider flame and cooling smoke. The weapon's size curves, aiming transform and suppressor offset come from BLACK. The M249 expands to 2.0 on its last stage and the Uzi reaches 0.7.

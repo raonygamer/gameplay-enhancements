@@ -10,6 +10,8 @@
 #include <gameplay/SoundTravel.hpp>
 #include <gameplay/SupersonicCrack.hpp>
 #include <gameplay/ThirdSlot.hpp>
+#include <gameplay/WeaponMotion.hpp>
+#include <gameplay/WeaponSettings.hpp>
 
 #include <foundry/I18n.hpp>
 #include <foundry/Logger.hpp>
@@ -28,6 +30,10 @@
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
 #include <foundry/mods/ModVersion.hpp>
+#include <foundry/ui/options/OptionCatalog.hpp>
+#include <foundry/ui/options/SharedPages.hpp>
+
+#include <bjit/hook/Manager.hpp>
 
 #include <runner/render/Renderer.hpp>
 
@@ -38,6 +44,20 @@
 
 namespace gameplay
 {
+    using foundry::ui::options::ModSetting;
+
+    WeaponSettings::WeaponSettings(foundry::ModContext& context) :
+        Page(context, {
+                          ModSetting::Toggle("supersonic_crack", "gameplay-enhancements/supersonic_crack", true),
+                          ModSetting::Range("crack_volume", "gameplay-enhancements/crack_volume", 100, 0, 200, 10, "%"),
+                          ModSetting::Toggle("own_bullet_whiz", "gameplay-enhancements/own_bullet_whiz", false),
+                          ModSetting::Toggle("muzzle_blast", "gameplay-enhancements/muzzle_blast", true),
+                          ModSetting::Range("muzzle_volume", "gameplay-enhancements/muzzle_volume", 100, 0, 200, 10, "%"),
+                          ModSetting::Range("weapon_motion", "gameplay-enhancements/weapon_motion", 100, 0, 150, 10, "%"),
+                      })
+    {
+    }
+
     namespace
     {
         /// Where the mod's translations are in its folder.
@@ -162,7 +182,8 @@ namespace gameplay
             /// @param context Borrowed bFoundry configuration and hooks.
             /// @param code Search over the loaded title image.
             Gameplay(foundry::ModContext& context, const foundry::game::CodeSearch& code) :
-                texts(foundry::GetRuntime().GetTexts().Attach(context.ID, context.Directory))
+                texts(foundry::GetRuntime().GetTexts().Attach(context.ID, context.Directory)),
+                controls(context)
             {
                 if (!texts || !texts->Asset(Translations))
                 {
@@ -181,6 +202,7 @@ namespace gameplay
                     foundry::Logger::Error("ballistics: {} unusable: {}", ProjectileTable::Asset, read.error());
                 }
                 if (context.Runner.Direct3D && context.Runner.Renderer && context.Runner.Renderer->GetCapabilities().Backend != runner::render::BackendKind::Null &&
+                    foundry::game::Present(code, "player shot", std::span(&MuzzleFlash::Start, 1)) &&
                     foundry::game::Present(code, "first-person flash", MuzzleFlash::Sites))
                 {
                     // Earlier runners reserve their only recording observer for scene lighting.
@@ -189,6 +211,7 @@ namespace gameplay
                     const bool actors = context.Runner.GPU && version && *version >= ModVersion{ 1, 0, 456, {} } &&
                                         foundry::game::Present(code, "actor flash", MuzzleFlash::ActorSites);
                     flash.emplace(context, actors);
+                    ObserveWeapon(context, code);
                 }
                 if (IsInsaneSupported(code))
                 {
@@ -216,7 +239,7 @@ namespace gameplay
                 }
                 if (table && IsSupersonicCrackSupported(code))
                 {
-                    crack.emplace(context, *table, Air{}, IsMuzzlePlaybackSupported(context.Runner, code));
+                    crack.emplace(context, *table, Air{}, IsMuzzlePlaybackSupported(context.Runner, code), controls);
                 }
             }
 
@@ -227,7 +250,46 @@ namespace gameplay
             }
 
         private:
+            /// @param context Mod hooks for the duration of title execution.
+            /// @param code Search for the player-only attachment transform.
+            void ObserveWeapon(foundry::ModContext& context, const foundry::game::CodeSearch& code)
+            {
+                // The player branch copies its animated weapon root to ESP+0x80
+                // at 0x17F0F0, then composes that copy with the character transform.
+                constexpr foundry::game::CodeSite Pose[] = { { { 0x0017F0F2 }, "52 8D 8C 24 04 01 00 00 51 8D 8C 24 88 00 00 00" } };
+                const bool supported = foundry::game::Present(code, "weapon motion", Pose);
+                context.Hooks.HookInstruction(MuzzleFlash::Start.Address, [this, supported](bjit::hook::InstructionContext&)
+                {
+                    const auto seed = flash->Fire();
+                    if (!supported || !controls.Page.IsEnabled(WeaponSettings::Motion))
+                        return;
+                    const auto* world = black::World::Get();
+                    if (world && world->Local.Carried.Weapon)
+                    {
+                        const auto weapon = world->Local.Carried.Weapon;
+                        const float strength = float(controls.Page.Value(WeaponSettings::Motion)) * (weapon->Aiming ? .0035f : .01f);
+                        motion.Fire(world->Timer.Time, weapon.GetAddress(), seed, strength);
+                    }
+                });
+                if (!supported)
+                    return;
+                const auto& camera = foundry::ui::options::pages::Camera;
+                foundry::GetRuntime().GetOptions().Page(camera.ID, std::string(camera.Title), camera.Order)->Add(controls.Page.MakeRow(WeaponSettings::Motion), 800);
+                context.Hooks.HookInstruction(Pose[0].Address, [this](bjit::hook::InstructionContext& cpu)
+                {
+                    if (!motion.Active())
+                        return;
+                    const auto* world = black::World::Get();
+                    if (!world)
+                        return;
+                    const foundry::GPointer<black::MuzzleTransform> copy(cpu.GetRegister(bjit::guest::Register::ESP) + 0x80);
+                    motion.Apply(world->Timer.Time, world->Local.Carried.Weapon.GetAddress(), *copy);
+                });
+            }
+
             std::unique_ptr<foundry::I18n::Source> texts; ///< The mod's translations.
+            WeaponSettings controls;                      ///< Shared by sound and camera controls.
+            WeaponMotion motion;                          ///< First-person animation only.
             std::optional<ProjectileTable> table;         ///< The weapons' speeds and calibres, where the table reads.
             std::optional<MuzzleFlash> flash;             ///< Weapon flashes where the renderer and draw sites are available.
             std::optional<Insane> insane;                 ///< INSANE, where its code matches.

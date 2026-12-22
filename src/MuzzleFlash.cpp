@@ -28,7 +28,6 @@ namespace gameplay
         /// Instruction sites verified together before any draws change.
         enum Site : std::size_t
         {
-            Start,         ///< Reset of a new flash.
             Caller,        ///< Only caller of the billboard draw.
             Draw,          ///< Immediate triangles.
             Particle,      ///< First-person particle request after the flash starts.
@@ -78,8 +77,9 @@ namespace gameplay
         }
     }
 
-    constinit const std::array<foundry::game::CodeSite, 8> MuzzleFlash::Sites = { {
-        { { 0x00159D82 }, "C6 86 C9 00 00 00 00 59 C3" },
+    constinit const foundry::game::CodeSite MuzzleFlash::Start = { { 0x00159D82 }, "C6 86 C9 00 00 00 00 59 C3" };
+
+    constinit const std::array<foundry::game::CodeSite, 7> MuzzleFlash::Sites = { {
         { { 0x0016B499 }, "E8 ? ? ? ? 83 C4 08 E8 ? ? ? ? 5F 5B 8B E5" },
         { { 0x000D4B09 }, "E8 ? ? ? ? 83 C4 10 5F 5E 8B E5 5D C3" },
         { { 0x001DBF17 }, "8B 48 10 0B 48 14 74 30 8B 43 04 8B 90 F0 00 00 00" },
@@ -111,10 +111,6 @@ namespace gameplay
         if (actors && vertex && fragment && noise)
             ObserveActors(context);
 
-        context.Hooks.HookInstruction(Sites[Start].Address, [this](bjit::hook::InstructionContext&)
-        {
-            seed += 0x9e3779b9u;
-        });
         // Both shotguns set up the same flash and sizes but request a separate particle instead.
         // Keep the native transform, including its sight and suppressor adjustments. The texture
         // binder at 0xC6420 accepts null. The draw below consumes no title textures.
@@ -163,6 +159,12 @@ namespace gameplay
                 cpu.Skip();
             }
         });
+    }
+
+    std::uint32_t MuzzleFlash::Fire() noexcept
+    {
+        seed += 0x9e3779b9u;
+        return Mix(seed);
     }
 
     void MuzzleFlash::ObserveActors(foundry::ModContext& context)

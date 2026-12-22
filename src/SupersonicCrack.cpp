@@ -27,7 +27,7 @@ namespace gameplay
     namespace
     {
         using bjit::guest::Register;
-        using foundry::ui::options::ModSetting;
+        using Setting = WeaponSettings::Row;
 
         /// Sites, by what each is.
         enum Site : std::size_t
@@ -38,17 +38,6 @@ namespace gameplay
             PlayerTracerDone, ///< The same hit after its tracer, or past it.
             ChannelFrame,     ///< The sound frame about to hand every channel's gain to its voice, the system in EBX.
             SiteCount,
-        };
-
-        /// The SUPERSONIC page's settings, by their index in its definitions.
-        enum Setting : std::size_t
-        {
-            Enabled,      ///< Whether the supersonic weapons crack, in place of their bullet-bys.
-            Volume,       ///< The cracks' volume, in percent.
-            OwnWhiz,      ///< Whether the player's own bullets keep the game's bullet-by.
-            Reports,      ///< Whether to replace weapon reports.
-            ReportVolume, ///< Output level of generated reports.
-            SettingCount,
         };
 
         /// Where the fire mode is in the player's bullet's hit routine's frame: its first argument.
@@ -164,25 +153,18 @@ namespace gameplay
 
     static_assert(Site::SiteCount == std::tuple_size_v<decltype(SupersonicCrack::Sites)>);
 
-    SupersonicCrack::SupersonicCrack(foundry::ModContext& context, const ProjectileTable& table, const Air& air, bool reports) :
+    SupersonicCrack::SupersonicCrack(foundry::ModContext& context, const ProjectileTable& table, const Air& air, bool reports, WeaponSettings& controls) :
         projectiles(table),
         pressure(air.Pressure * PascalsPerKilopascal),
-        settings(context, {
-                              ModSetting::Toggle("supersonic_crack", "gameplay-enhancements/supersonic_crack", true),
-                              ModSetting::Range("crack_volume", "gameplay-enhancements/crack_volume", 100, 0, 200, 10, "%"),
-                              ModSetting::Toggle("own_bullet_whiz", "gameplay-enhancements/own_bullet_whiz", false),
-                              ModSetting::Toggle("muzzle_blast", "gameplay-enhancements/muzzle_blast", true),
-                              ModSetting::Range("muzzle_volume", "gameplay-enhancements/muzzle_volume", 100, 0, 200, 10, "%"),
-                          })
+        settings(controls.Page)
     {
-        static_assert(Setting::SettingCount == 5);
         if (reports)
         {
-            muzzle.emplace(context.Hooks, table, settings, Reports);
+            muzzle.emplace(context.Hooks, table, settings, Setting::Reports);
         }
         held.reserve(Capacity);
         const auto& sound = foundry::ui::options::pages::Sound;
-        foundry::GetRuntime().GetOptions().Page(sound.ID, std::string(sound.Title), sound.Order)->Add(settings.MakeLink(std::string(PageKey), Enabled, reports ? SettingCount : Reports), PageOrder);
+        foundry::GetRuntime().GetOptions().Page(sound.ID, std::string(sound.Title), sound.Order)->Add(settings.MakeLink(std::string(PageKey), Setting::Enabled, reports ? Setting::Motion : Setting::Reports), PageOrder);
 
         foundry::HookGroup& hooks = context.Hooks;
         hooks.HookFunction(black::FireMode::Fire, [this](auto& original, foundry::GPointer<black::FireMode> mode)

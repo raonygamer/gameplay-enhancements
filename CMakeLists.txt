@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.8.17 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.8.18 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
@@ -22,7 +22,8 @@ add_library(gameplay STATIC
     src/ProgressFile.cpp
     src/ProjectileTable.cpp
     src/SlotOrder.cpp
-    src/SniperShot.cpp)
+    src/SniperShot.cpp
+    src/WeaponMotion.cpp)
 target_link_libraries(gameplay PUBLIC bFoundry::SDK)
 target_compile_features(gameplay PUBLIC cxx_std_23)
 target_include_directories(gameplay PUBLIC include)
@@ -85,6 +86,9 @@ add_custom_command(TARGET GameplayEnhancements POST_BUILD
 option(GAMEPLAY_BUILD_TESTS "Build Gameplay+ tests" ${PROJECT_IS_TOP_LEVEL})
 if(GAMEPLAY_BUILD_TESTS)
     enable_testing()
+    add_executable(GameplayWeaponMotionTests tests/WeaponMotionTest.cpp)
+    target_link_libraries(GameplayWeaponMotionTests PRIVATE gameplay)
+    add_test(NAME gameplay-weapon-motion COMMAND GameplayWeaponMotionTests)
     add_executable(GameplayFlashProjectionTests tests/FlashProjectionTest.cpp)
     target_link_libraries(GameplayFlashProjectionTests PRIVATE gameplay)
     add_test(NAME gameplay-flash-projection COMMAND GameplayFlashProjectionTests)
