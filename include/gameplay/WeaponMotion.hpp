@@ -19,7 +19,7 @@ namespace gameplay
 
         /// @param time Level time in seconds.
         /// @param weapon Current weapon. Changing it cancels the previous response.
-        /// @param pose Temporary copy of the model transform shared by the attachments.
+        /// @param pose Model transform shared by the mesh and attachments, rebuilt each frame.
         void Apply(float time, std::uint32_t weapon, black::MuzzleTransform& pose) noexcept;
 
         /// @return Whether any motion remains to apply.

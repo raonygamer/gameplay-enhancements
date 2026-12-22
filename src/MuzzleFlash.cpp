@@ -65,6 +65,22 @@ namespace gameplay
 #include "Muzzle.frag.inc"
             ;
 
+        constexpr std::uint32_t GapVertex[] =
+#include "Cylinder.vert.inc"
+            ;
+        constexpr std::uint32_t GapFragment[] =
+#include "Cylinder.frag.inc"
+            ;
+
+        /// Identified by its size, distinct from any number of regular flash records.
+        struct Revolver
+        {
+            FlashProjection Main;
+            CylinderProjection Gap;
+        };
+
+        static_assert(sizeof(Revolver) % sizeof(FlashProjection) && offsetof(Revolver, Gap) == sizeof(FlashProjection));
+
         /// @param value Counter independent of the title's random streams.
         /// @return Scrambled bits for the four independent noise channels.
         constexpr std::uint32_t Mix(std::uint32_t value) noexcept
@@ -105,6 +121,8 @@ namespace gameplay
         auto& renderer = *host.Renderer;
         vertex = renderer.CreateShader(ShaderStage::Vertex, Vertex);
         fragment = renderer.CreateShader(ShaderStage::Fragment, Fragment);
+        gapVertex = renderer.CreateShader(ShaderStage::Vertex, GapVertex);
+        gapFragment = renderer.CreateShader(ShaderStage::Fragment, GapFragment);
         noise = renderer.CreateTexture({ TextureType::Texture2D, { Side, Side } });
         renderer.UpdateTexture(noise, 0, 0, std::as_bytes(std::span(tile)), Side * sizeof(std::uint32_t));
         renderer.AddObserver(*this);
@@ -155,7 +173,19 @@ namespace gameplay
             const foundry::GPointer<const FlashProjection::Transform> matrix(stack + 0x20);
             if (const auto draw = FlashProjection::Project(*matrix, stage, Alpha(*flash->Definition, flash->Stage), Mix(seed)))
             {
-                host.Direct3D->MarkPass(*this, std::as_bytes(std::span(&*draw, 1)));
+                const auto* world = name == *black::ResourceKey::Encode("BG1_MGN") ? black::World::Get() : nullptr;
+                const float age = world ? world->Timer.Time - fired : 1.f;
+                if (gapVertex && gapFragment && world && age >= 0.f && age < .024f)
+                {
+                    const auto weapon = world->Local.Carried.Weapon;
+                    const float extension = weapon && weapon->Suppressed ? profile.SuppressorOffset : 0.f;
+                    auto pulse = draw->Pulse;
+                    pulse[3] = .48f * (1.f - age / .024f);
+                    const Revolver shot = { *draw, CylinderProjection::Project(*matrix, flash->Angle, profile.Size[stage], extension, pulse) };
+                    host.Direct3D->MarkPass(*this, std::as_bytes(std::span(&shot, 1)));
+                }
+                else
+                    host.Direct3D->MarkPass(*this, std::as_bytes(std::span(&*draw, 1)));
                 cpu.Skip();
             }
         });
@@ -163,6 +193,8 @@ namespace gameplay
 
     std::uint32_t MuzzleFlash::Fire() noexcept
     {
+        if (const auto* world = black::World::Get())
+            fired = world->Timer.Time;
         seed += 0x9e3779b9u;
         return Mix(seed);
     }
@@ -288,6 +320,8 @@ namespace gameplay
             host.GPU->DetachScene(*this);
         renderer.RemoveObserver(*this);
         renderer.DestroyTexture(noise);
+        renderer.DestroyShader(gapFragment);
+        renderer.DestroyShader(gapVertex);
         renderer.DestroyShader(fragment);
         renderer.DestroyShader(vertex);
     }
@@ -301,7 +335,8 @@ namespace gameplay
     {
         using namespace runner::render;
         const auto target = surface.Resolve(pass);
-        if (!target || data.empty() || data.size() % sizeof(FlashProjection))
+        const bool revolver = data.size() == sizeof(Revolver);
+        if (!target || data.empty() || (!revolver && data.size() % sizeof(FlashProjection)))
             return;
         DrawCall draw = {};
         draw.Count = 6;
@@ -319,11 +354,22 @@ namespace gameplay
         draw.State.DepthTest = true;
         draw.Textures[0].Texture = noise;
         backend.BeginPass(*target);
+        const auto gap = revolver ? data.last(sizeof(CylinderProjection)) : std::span<const std::byte>{};
+        data = data.first(data.size() - gap.size());
         while (!data.empty())
         {
             draw.VertexUniforms.Bytes = data.first(sizeof(FlashProjection));
             backend.Draw(*target, draw);
             data = data.subspan(sizeof(FlashProjection));
+        }
+        if (!gap.empty())
+        {
+            // A plane through the gap and two rings of 32 quads across the bevel and wall.
+            draw.Count = 6 + 2 * 32 * 6;
+            draw.Pipeline.VertexShader = gapVertex;
+            draw.Pipeline.FragmentShader = gapFragment;
+            draw.VertexUniforms.Bytes = gap;
+            backend.Draw(*target, draw);
         }
         backend.EndPass(*target);
     }

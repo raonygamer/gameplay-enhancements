@@ -36,5 +36,24 @@ namespace gameplay
         static Transform World(const black::RenderCamera& camera, const black::MuzzleTransform& muzzle, float size) noexcept;
     };
 
+    /// Magnum cylinder rim and gap in homogeneous clip space.
+    struct CylinderProjection
+    {
+        std::array<float, 4> Origin;   ///< Cylinder axis between the two faces.
+        std::array<float, 4> Lateral;  ///< Across the cylinder, including the depth gradient.
+        std::array<float, 4> Vertical; ///< Normal to the top strap in the same plane.
+        std::array<float, 4> Axial;    ///< Clip-space displacement one millimetre back along the cylinder.
+        std::array<float, 4> Pulse;    ///< Seed and strength, independent of the muzzle opacity.
+
+        /// @param matrix Scaled and spun muzzle plane at c112.
+        /// @param angle Native texture roll in degrees.
+        /// @param size Stage size before the title's 0.2 multiplier.
+        /// @param extension Current suppressor translation along the bore.
+        /// @param pulse Stable per-shot noise coordinates and envelope.
+        /// @return Cylinder in model axes, without the texture roll.
+        static CylinderProjection Project(const FlashProjection::Transform& matrix, float angle, float size, float extension, std::array<float, 4> pulse) noexcept;
+    };
+
+    static_assert(sizeof(CylinderProjection) == 20 * sizeof(float));
     static_assert(sizeof(FlashProjection) == 12 * sizeof(float));
 }

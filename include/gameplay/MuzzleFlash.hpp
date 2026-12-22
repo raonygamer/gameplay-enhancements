@@ -75,7 +75,7 @@ namespace gameplay
         /// Submits the flash against the depth of the same frame and colour target.
         /// @param backend Renderer playing this frame.
         /// @param pass Last pass before the billboard draw, sometimes colour only.
-        /// @param data Consecutive FlashProjection records from the title thread.
+        /// @param data World flash batch or one player flash with an optional cylinder geometry.
         void MarkedPass(runner::render::Backend& backend, const runner::render::PassInfo& pass, std::span<const std::byte> data) override;
 
         static constexpr std::size_t Capacity = 80;  ///< BLACK's attachment pool at 0x176C27.
@@ -89,6 +89,9 @@ namespace gameplay
         runner::Context& host;                       ///< Services borrowed until mod shutdown.
         runner::render::ShaderHandle vertex;         ///< Projects the local plane.
         runner::render::ShaderHandle fragment;       ///< Evaluates emission and cooling smoke.
+        runner::render::ShaderHandle gapVertex;      ///< Projects the Magnum's transverse gap.
+        runner::render::ShaderHandle gapFragment;    ///< Venting gas and reflected light on the cylinder.
+        float fired = 0;                             ///< First-person shot time on the simulation clock.
         runner::render::TextureHandle noise;         ///< Immutable four-channel noise tile shared by every shot.
         FlashTarget surface;                         ///< Matches the weapon and flash on the playback thread.
         std::uint32_t seed = 0;                      ///< Advanced only when BLACK accepts a flash.

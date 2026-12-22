@@ -254,9 +254,10 @@ namespace gameplay
             /// @param code Search for the player-only attachment transform.
             void ObserveWeapon(foundry::ModContext& context, const foundry::game::CodeSearch& code)
             {
-                // The player branch copies its animated weapon root to ESP+0x80
-                // at 0x17F0F0, then composes that copy with the character transform.
-                constexpr foundry::game::CodeSite Pose[] = { { { 0x0017F0F2 }, "52 8D 8C 24 04 01 00 00 51 8D 8C 24 88 00 00 00" } };
+                // EDI points to the player's weapon transform, rebuilt from identity
+                // at 0x1E632C. Apply once after sway, before the attachments (0x17F0F0)
+                // and the rendered mesh (0x1D265D) take separate copies.
+                constexpr foundry::game::CodeSite Pose[] = { { { 0x001E6757 }, "8B 8B 28 03 00 00 51 E8 ? ? ? ? 5F 5E 5B 8B E5 5D C2 04 00" } };
                 const bool supported = foundry::game::Present(code, "weapon motion", Pose);
                 context.Hooks.HookInstruction(MuzzleFlash::Start.Address, [this, supported](bjit::hook::InstructionContext&)
                 {
@@ -282,8 +283,8 @@ namespace gameplay
                     const auto* world = black::World::Get();
                     if (!world)
                         return;
-                    const foundry::GPointer<black::MuzzleTransform> copy(cpu.GetRegister(bjit::guest::Register::ESP) + 0x80);
-                    motion.Apply(world->Timer.Time, world->Local.Carried.Weapon.GetAddress(), *copy);
+                    const foundry::GPointer<black::MuzzleTransform> root(cpu.GetRegister(bjit::guest::Register::EDI));
+                    motion.Apply(world->Timer.Time, world->Local.Carried.Weapon.GetAddress(), *root);
                 });
             }
 

@@ -63,6 +63,22 @@ namespace
 int main()
 {
     CheckDepth();
+    // Two texture rolls and two stage sizes of the same revolver pose.
+    const auto straight = gameplay::CylinderProjection::Project(Plane(.5f), 0.f, .5f, 0.f, {});
+    auto spin = Plane(1.f);
+    for (auto& row : spin)
+    {
+        std::swap(row[0], row[1]);
+        row[1] = -row[1];
+    }
+    const auto turned = gameplay::CylinderProjection::Project(spin, 90.f, 1.f, 0.f, {});
+    Check(std::abs(straight.Origin[3] - .81331f) < 1.e-5f && straight.Lateral[0] > .03f && std::abs(straight.Origin[1] - .00813f) < 1.e-5f && straight.Vertical[1] < -.01f, "cylinder sits behind the muzzle, jets leave laterally");
+    for (int i = 0; i < 4; ++i)
+        Check(std::abs(turned.Origin[i] - straight.Origin[i]) < 1.e-5f && std::abs(turned.Lateral[i] - straight.Lateral[i]) < 1.e-5f && std::abs(turned.Vertical[i] - straight.Vertical[i]) < 1.e-5f && std::abs(turned.Axial[i] - straight.Axial[i]) < 1.e-5f, "the gap follows the model through texture rotation and stage changes");
+    spin[3][3] += .2f;
+    spin[2][3] += .2f;
+    const auto extended = gameplay::CylinderProjection::Project(spin, 90.f, 1.f, .2f, {});
+    Check(std::abs(extended.Origin[3] - straight.Origin[3]) < 1.e-5f, "the gap stays put when the muzzle attachment moves");
     black::RenderCamera camera = {};
     camera.NearPlane = .1f;
     camera.FarPlane = 100;
