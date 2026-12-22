@@ -23,8 +23,8 @@ namespace gameplay
         /// @param zoom Fraction of the way from hip to full magnification.
         /// @param muzzle Local animated attachment before the player's pose is applied.
         /// @param pose Model transform including hip motion, shared with the flash and mesh.
-        /// @note At 0x1E6757 the slide cycles relative to Pistol_Root. The local muzzle
-        /// follows the root through the shot, allowing the slide to keep its own travel.
+        /// @note At 0x1E6757 the local muzzle follows Pistol_Root. Aligning that
+        /// frame preserves independent slide, hammer and cylinder animations.
         void Apply(float time, std::uint32_t weapon, std::uint64_t model, bool aiming, float zoom, const black::MuzzleTransform& muzzle, black::MuzzleTransform& pose) noexcept;
 
         /// Discard the reference pose on unequip, loss of the rig or return to the hip.
@@ -34,13 +34,16 @@ namespace gameplay
         }
 
     private:
-        std::uint32_t owner = 0;          ///< Instance that supplied the resting transform.
-        std::uint64_t key = 0;            ///< Also identifies changes that reuse an instance.
-        black::MuzzleTransform rest = {}; ///< Last pose before firing or leaving aim.
-        float last = 0.f;                 ///< Last aim sample on the level clock.
-        float fired = -1.f;               ///< Time of the latest kick.
-        float lateral = 0.f;              ///< Signed horizontal impulse.
-        float twist = 0.f;                ///< Signed twist about the bore.
-        float lift = 1.f;                 ///< Scale of the native pitch impulse.
+        std::uint32_t owner = 0;               ///< Instance that supplied the resting transform.
+        std::uint64_t key = 0;                 ///< Also identifies changes that reuse an instance.
+        black::MuzzleTransform reference = {}; ///< Attachment at the last aligned frame.
+        float elevation = 0.f;                 ///< Vertical barrel component before the kick.
+        float depth = 0.f;                     ///< Muzzle depth before the kick, in metres.
+        float last = 0.f;                      ///< Last aim sample on the level clock.
+        float fired = -1.f;                    ///< Time of the latest kick.
+        float lateral = 0.f;                   ///< Signed horizontal impulse.
+        float twist = 0.f;                     ///< Signed twist about the bore.
+        float turn = 0.f;                      ///< Left turn while drawing the hammer, in radians.
+        float lift = 1.f;                      ///< Scale of the native pitch impulse.
     };
 }

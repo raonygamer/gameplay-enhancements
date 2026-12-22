@@ -38,15 +38,27 @@ namespace gameplay
             };
         }
 
+        /// How the weapon's first-person animation carries into the sight picture.
+        struct Recoil
+        {
+            float Scale;                   ///< Fraction of the root's rise and travel to retain.
+            float GripToMuzzle = .242f;    ///< Pivot distance in metres.
+            float ReturnStart = .175f;     ///< Seconds before damping the native motion.
+            float ReturnEnd = .31f;        ///< Seconds until the first kick settles.
+            float MinimumAlignment = .86f; ///< Smallest forward and up components of a usable pose.
+            float Rotation = 1.f;          ///< Angular kick relative to grip travel.
+            bool Recock = false;           ///< Lower the frame as the thumb draws the hammer.
+        };
+
         /// The muzzle transform that places both sight tops on the camera axis.
         struct SightLine
         {
             /// @param rear Centre between the two rear ears.
             /// @param front Centre of the top of the post.
             /// @param muzzle Attachment position in the pistol root's bind space.
-            /// @param scale Fraction of the hip animation's rise and travel used in the sights.
-            SightLine(Point rear, Point front, Point muzzle, float scale) noexcept :
-                KickScale(scale)
+            /// @param recoil Response of this weapon while aiming.
+            SightLine(Point rear, Point front, Point muzzle, Recoil recoil) noexcept :
+                Kick(recoil)
             {
                 constexpr float EyeRelief = .27f;
                 const float dy = rear[1] - front[1];
@@ -62,28 +74,44 @@ namespace gameplay
                 Target.Position[2] += EyeRelief;
             }
 
-            float KickScale;               ///< Scale of the weapon root's movement relative to the slide.
+            Recoil Kick;                   ///< Rise, travel and recovery of this weapon.
             float Yaw;                     ///< Horizontal correction for an off-centre notch.
             black::MuzzleTransform Target; ///< Resting muzzle in view space.
         };
 
         /// @param model First-person weapon resource key.
         /// @return Calibrated line of sight or null for an unmeasured model.
-        /// @note Sight locations come from Pistol_Slide in the matching fpguns mesh.
+        /// @note Sight locations come from Pistol_Slide on the automatics and Pistol_Root
+        /// on the Magnum in the matching fpguns meshes.
         /// Local muzzle offsets were measured against the Pistol_Root skin matrix.
         const SightLine* Find(std::uint64_t model) noexcept
         {
             switch (model)
             {
             case *black::ResourceKey::Encode("BG1_GK1"): {
-                static const SightLine Glock({ .00002f, .06299f, -.079735f }, { .00002f, .06223f, .09047f }, { 0.f, .05091183f, .11964217f }, 1.f);
+                static const SightLine Glock({ .00002f, .06299f, -.079735f }, { .00002f, .06223f, .09047f }, { 0.f, .05091183f, .11964217f }, { 1.f });
                 return &Glock;
             }
             case *black::ResourceKey::Encode("BG1_PST"): {
                 // The two DC3 clips rise by 16 and 21 degrees and pull the grip back
                 // by up to 14 cm. Keep the stronger kick clear of the eye in close aim.
-                static const SightLine DC3({ -.0001155f, .071037f, -.062506f }, { .0000005f, .067851f, .118458f }, { 0.f, .05091181f, .14463983f }, .42f);
+                static const SightLine DC3({ -.0001155f, .071037f, -.062506f }, { .0000005f, .067851f, .118458f }, { 0.f, .05091181f, .14463983f }, { .42f });
                 return &DC3;
+            }
+            case *black::ResourceKey::Encode("BG1_MGN"): {
+                // The Magnum holds a 45-degree tilt before the hammer returns. Its
+                // grip centre lies about 83 mm behind the root along the bore.
+                constexpr Recoil Response = {
+                    .Scale = .30f,
+                    .GripToMuzzle = .30f,
+                    .ReturnStart = .10f,
+                    .ReturnEnd = .78f,
+                    .MinimumAlignment = .60f,
+                    .Rotation = 1.85f,
+                    .Recock = true,
+                };
+                static const SightLine Magnum({ .000769f, .07759f, -.023416f }, { .000873f, .077765f, .180244f }, { 0.f, .05308813f, .21739811f }, Response);
+                return &Magnum;
             }
             default:
                 return nullptr;
@@ -126,7 +154,9 @@ namespace gameplay
         fired = time;
         lateral = sample(seed) * strength;
         twist = sample(seed >> 8) * strength;
-        lift = 1.f + .085f * std::min(1.f, strength) * sample(seed >> 16);
+        const float weight = std::min(1.f, strength);
+        lift = 1.f + .085f * weight * sample(seed >> 16);
+        turn = (.12f + .025f * sample(seed >> 24)) * weight;
     }
 
     void PistolSights::Apply(float time, std::uint32_t weapon, std::uint64_t model, bool aiming, float zoom, const black::MuzzleTransform& muzzle, black::MuzzleTransform& pose) noexcept
@@ -146,47 +176,65 @@ namespace gameplay
             }
             owner = weapon;
             key = model;
-            rest = muzzle;
             fired = -1.f;
         }
         last = time;
 
-        // Release the alignment with the game's zoom. Freezing the reference during
-        // aim-out lets the reload move the pistol freely as it leaves the sights.
-        const auto& local = aiming ? muzzle : rest;
+        const auto& kick = line->Kick;
+        const float elapsed = time - fired;
+        const bool shot = fired >= 0.f && elapsed >= 0.f;
+        const bool recocking = shot && kick.Recock && elapsed < 1.48f;
+        // Follow the hammer even during aim-out. Otherwise releasing aim snaps
+        // back to the pose before the shot. Freeze the last aligned frame for
+        // ordinary aim-out so that reloading can move the gun independently.
+        if (aiming || recocking)
+            reference = muzzle;
         // Discard the lowered or uninitialised rig. Leave room for the longer
         // DC3 animation, where the muzzle comes back to about .29 m before sway.
-        if (!(local.Forward[2] > .86f && local.Up[1] > .86f && local.Position[2] > .2f))
+        if (!(reference.Forward[2] > kick.MinimumAlignment && reference.Up[1] > kick.MinimumAlignment && reference.Position[2] > .2f))
         {
             Reset();
             return;
         }
-        const float elapsed = time - fired;
-        if (!(elapsed >= 0.f && elapsed < .31f))
+        if (!shot || (!recocking && elapsed >= kick.ReturnEnd))
         {
-            if (aiming)
-                rest = muzzle;
-            Align(local, line->Target, Smooth(zoom), pose);
+            elevation = reference.Forward[1];
+            depth = reference.Position[2];
+            Align(reference, line->Target, Smooth(zoom), pose);
             return;
         }
 
         // Retain the clip's vertical rise and travel, damping its downward rebound.
         // Drive yaw and roll from the shot instead of inheriting the clip's right turn.
-        const float recovery = 1.f - Smooth((elapsed - .175f) / .135f);
-        const float scale = line->KickScale * recovery;
-        float rise = (local.Forward[1] - rest.Forward[1]) * scale;
+        const float recovery = 1.f - Smooth((elapsed - kick.ReturnStart) / (kick.ReturnEnd - kick.ReturnStart));
+        const float scale = kick.Scale * recovery;
+        float rise = (reference.Forward[1] - elevation) * scale * kick.Rotation;
         if (rise < 0.f)
             rise *= .23f;
         const float u = elapsed / .076f;
         const float impulse = .58f * std::clamp(rise / .106f, 0.f, 1.f) + .48f * u * std::exp(1.f - u) * recovery;
-        const float yaw = std::clamp(.042f * lateral * impulse, -.065f, .065f);
-        const float roll = std::clamp((.0275f * twist - .0176f * lateral) * impulse, -.06f, .06f);
+        float yaw = kick.Rotation * std::clamp(.042f * lateral * impulse, -.065f, .065f);
+        float roll = kick.Rotation * std::clamp((.0275f * twist - .0176f * lateral) * impulse, -.06f, .06f);
+        float pitch = lift * rise;
+        float drop = 0.f;
+        if (recocking)
+        {
+            // The thumb crosses the sight line twice between .55 and 1.2 s.
+            // Lower the grip first, then turn the barrel up and to camera left
+            // (positive X) as the thumb finds the hammer.
+            const float grip = Smooth((elapsed - .38f) / .24f) * (1.f - Smooth((elapsed - 1.05f) / .43f));
+            const float hammer = Smooth((elapsed - .48f) / .36f) * (1.f - Smooth((elapsed - .91f) / .57f));
+            drop = .026f * grip;
+            pitch += .085f * lift * hammer;
+            yaw += turn * hammer;
+            roll -= turn * hammer;
+        }
         const auto& atRest = line->Target;
-        auto target = Orientation(std::clamp(atRest.Forward[1] + lift * rise, -.4f, .4f), line->Yaw + yaw, roll);
-        constexpr float GripToMuzzle = .242f;
+        auto target = Orientation(std::clamp(atRest.Forward[1] + pitch, -.4f, .4f), line->Yaw + yaw, roll);
         for (unsigned i = 0; i < 3; ++i)
-            target.Position[i] = atRest.Position[i] + GripToMuzzle * (target.Forward[i] - atRest.Forward[i]);
-        target.Position[2] += (local.Position[2] - rest.Position[2]) * scale;
-        Align(local, target, Smooth(zoom), pose);
+            target.Position[i] = atRest.Position[i] + kick.GripToMuzzle * (target.Forward[i] - atRest.Forward[i]);
+        target.Position[1] -= drop;
+        target.Position[2] += (reference.Position[2] - depth) * scale;
+        Align(reference, target, Smooth(zoom), pose);
     }
 }

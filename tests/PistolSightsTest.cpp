@@ -10,6 +10,8 @@ namespace
     constexpr auto DC3 = *black::ResourceKey::Encode("BG1_PST");
     /// Glock model with the shorter slide.
     constexpr auto Glock = *black::ResourceKey::Encode("BG1_GK1");
+    /// Revolver with both sights fixed to the frame.
+    constexpr auto Magnum = *black::ResourceKey::Encode("BG1_MGN");
     /// Distinct fourth words catch overwrites of title-owned data.
     constexpr black::MuzzleTransform Identity = { { 1, 0, 0, 1 }, { 0, 1, 0, 2 }, { 0, 0, 1, 3 }, { 0, 0, 0, 4 } };
 
@@ -116,5 +118,66 @@ int main()
         return 9;
     pose = Identity;
     sights.Apply(.02f, 2, DC3, true, 1.f, muzzle, pose);
-    return Centred(pose, muzzle, { .0000005f, .01693919f, -.02618183f }) ? 0 : 10;
+    if (!Centred(pose, muzzle, { .0000005f, .01693919f, -.02618183f }))
+        return 10;
+
+    // The Magnum's rear notch and post are both slightly off the root's X axis.
+    auto ready = Muzzle(.08f);
+    ready.Position[2] = .55f;
+    constexpr black::Vector4 Notch = { .000769f, .02450187f, -.24081411f };
+    constexpr black::Vector4 Post = { .000873f, .02467687f, -.03715411f };
+    pose = Identity;
+    sights.Apply(4.f, 3, Magnum, true, 1.f, ready, pose);
+    if (!Centred(pose, ready, Notch) || !Centred(pose, ready, Post))
+        return 11;
+
+    // The barrel is still high after the shorter pistol clips have settled.
+    sights.Fire(4.f, 3, 0x808080, 1.f);
+    constexpr float Diagonal = .70710678f;
+    raised.Up = { 0.f, Diagonal, -Diagonal, 0.f };
+    raised.Forward = { 0.f, Diagonal, Diagonal, 0.f };
+    raised.Position = { -.09f, .21f, .30f, 1.f };
+    pose = Identity;
+    sights.Apply(4.34f, 3, Magnum, true, 1.f, raised, pose);
+    const float elevation = Diagonal * (pose.Up[1] + pose.Forward[1]);
+    if (!(elevation > .24f && elevation < .3f))
+        return 12;
+
+    // With the grip lowered, the barrel tilts up and to camera left.
+    auto hammer = Muzzle(0);
+    hammer.Position[2] = .535f;
+    pose = Identity;
+    sights.Apply(4.86f, 3, Magnum, true, 1.f, hammer, pose);
+    const auto first = pose;
+    const float height = pose.Position[1] + pose.Right[1] * hammer.Position[0] + pose.Up[1] * hammer.Position[1] + pose.Forward[1] * hammer.Position[2];
+    if (!(pose.Forward[0] > .09f && pose.Forward[1] > .07f && pose.Right[1] < -.05f && height < -.02f))
+        return 13;
+
+    // Aim-out must continue to follow the rotating wrist. The same snapshot
+    // at full zoom must not jump back to the muzzle before the shot.
+    auto wrist = Muzzle(.26f);
+    pose = Identity;
+    sights.Apply(4.86f, 3, Magnum, false, 1.f, wrist, pose);
+    const float x = pose.Right[0] * wrist.Forward[0] + pose.Forward[0] * wrist.Forward[2];
+    if (std::abs(x - first.Forward[0]) > .000001f)
+        return 14;
+    pose = Identity;
+    sights.Apply(5.55f, 3, Magnum, true, 1.f, ready, pose);
+    if (!Centred(pose, ready, Notch) || !Centred(pose, ready, Post))
+        return 15;
+    sights.Fire(6.f, 3, 0xffffffff, 1.f);
+    pose = Identity;
+    sights.Apply(6.86f, 3, Magnum, true, 1.f, hammer, pose);
+    if (!(pose.Forward[0] > first.Forward[0] + .03f && pose.Forward[1] > first.Forward[1]))
+        return 16;
+    pose = Identity;
+    sights.Apply(.01f, 3, Magnum, true, 1.f, ready, pose);
+    if (!Centred(pose, ready, Notch) || !Centred(pose, ready, Post))
+        return 17;
+
+    // With extra motion disabled only the calibrated yaw remains.
+    sights.Fire(.1f, 3, 0xffffffff, 0.f);
+    pose = Identity;
+    sights.Apply(.96f, 3, Magnum, true, 1.f, hammer, pose);
+    return std::abs(pose.Forward[0]) < .001f && pose.Right[1] == 0.f ? 0 : 18;
 }
