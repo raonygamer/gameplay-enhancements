@@ -246,7 +246,7 @@ namespace gameplay
         /// @param suppressed Whether the muzzle has a suppressor fitted.
         void ShapeFront(std::span<std::int16_t> out, float spread, float edge, float amplitude, bool suppressed) noexcept
         {
-            const float rise = (suppressed ? 0.0068f : 0.0095f) * spread / std::sqrt(edge);
+            const float rise = (suppressed ? 0.011f : 0.0095f) * spread / std::sqrt(edge);
             const auto length = std::min(out.size(), static_cast<std::size_t>(MuzzleBlast::Rate * rise));
             const float step = 1.f / (MuzzleBlast::Rate * (suppressed ? 0.00025f : 0.00042f) * spread);
             for (std::size_t i = 0; i < length; ++i)
@@ -431,8 +431,10 @@ namespace gameplay
         const float edgeLoss = Decay(0.0023f * body * voice.Timing);
         const float rushLoss = Decay((0.016f + 0.007f * voice.Bite) * duration);
         const float sustain = 0.004f + 0.009f * presence;
-        const float gasLoss = Decay(0.032f * duration + sustain);
-        const float barkLoss = Decay(0.053f * duration + sustain);
+        // Let the muzzle noise recede before the action closes.
+        const float release = cycle ? 0.56f : 1.f;
+        const float gasLoss = Decay((0.032f * duration + sustain) * release);
+        const float barkLoss = Decay((0.053f * duration + sustain) * release);
         const float midLoss = Decay(0.088f * spread + sustain + 0.045f * voice.Boom);
         const float bassLoss = Decay(0.109f * spread + sustain + 0.040f * voice.Boom);
         const float swellAt = scaledRate * (0.005f + 0.002f * Noise(seed));
@@ -456,12 +458,10 @@ namespace gameplay
         // Suppress the low return most. On self-loading weapons, leave enough
         // midrange for the report to carry through the cycling action.
         float front = 30200.f;
-        float outputGain = 21400.f;
         float bassDrive = drive * voice.Weight;
         if (suppressed)
         {
             front = cycle ? 23600.f : 19000.f;
-            outputGain = cycle ? 13100.f : 10600.f;
             bassDrive *= cycle ? 0.39f : 0.53f;
             barkGain *= cycle ? 0.87f : 0.70f;
             sharp *= 0.80f;
@@ -479,6 +479,9 @@ namespace gameplay
         const auto fadeEnd = suppressed ? std::min(out.size(), Rate / 4) : Rate * 23 / 100 + static_cast<std::size_t>(0.131f * Rate * voice.Boom);
         const auto direct = std::min(out.size(), fadeEnd);
         const float fadeLength = suppressed ? Rate / 25 : Rate / 20 + 0.082f * Rate * voice.Boom;
+        // The soft knee peaks at 1.4. Use the same PCM scale for both reports,
+        // leaving headroom for the action mixed after the discharge.
+        constexpr float OutputGain = 21400.f;
         for (std::size_t i = 0; i < direct; ++i)
         {
             if (next < surges.size() && i == surges[next])
@@ -518,7 +521,7 @@ namespace gameplay
             const float excess = std::max(0.f, magnitude - knee);
             const float kneePeak = magnitude - curvature * excess * excess;
             const float peak = kneePeak + punch * kneePeak * (1.f - kneePeak / 1.4f);
-            out[i] = static_cast<std::int16_t>(std::copysign(peak, smooth) * fade * outputGain);
+            out[i] = static_cast<std::int16_t>(std::copysign(peak, smooth) * fade * OutputGain);
             sharp = sharp > 1e-12f ? sharp * edgeLoss : 0.f;
             punch *= punchLoss;
             rush *= rushLoss;

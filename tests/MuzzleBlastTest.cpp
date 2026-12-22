@@ -194,11 +194,13 @@ int main(int count, char** arguments)
             return 1;
         }
         // Keep a body behind the suppressed attack, even on the shortest
-        // SMGs. Two isolated clicks used to leave almost no energy here.
+        // SMGs. The shorter envelope should leave the full report 4 to 10 dB
+        // below the open one without clipping the louder body.
         if (!MuzzleBlast::Render(again, *p, 0, true) || !MuzzleBlast::Render(other, *p, 1, true) || again == other ||
             !HasFront(again) || !HasFront(other) ||
             Energy(std::span(again).subspan(60 * Millisecond, 70 * Millisecond)) < 0.06 * Energy(again) ||
-            Energy(again) >= 0.16 * Energy(first) || Energy(again) < 0.003 * Energy(first) ||
+            Energy(again) >= 0.40 * Energy(first) || Energy(again) < 0.10 * Energy(first) ||
+            std::ranges::max(again) > 31000 || std::ranges::min(again) < -31000 ||
             Energy(std::span(again).subspan(25 * Millisecond, 50 * Millisecond)) < 1e8 ||
             Energy(std::span(again).subspan(250 * Millisecond)) != 0)
         {
@@ -251,22 +253,26 @@ int main(int count, char** arguments)
         }
         constexpr auto Millisecond = MuzzleBlast::Rate / 1000;
         const auto contact = quiet.Profile->Weapon == "BG1_MP1" ? 55 : 70;
+        double openAttack = 0;
         double attack = 0;
         double before = 0;
         double closing = 0;
         constexpr std::uint32_t Shots = 12;
         for (std::uint32_t seed = 0; seed < Shots; ++seed)
         {
-            if (!MuzzleBlast::Render(first, *quiet.Profile, seed, true))
+            if (!MuzzleBlast::Render(first, *quiet.Profile, seed, true) || !MuzzleBlast::Render(other, *quiet.Profile, seed))
             {
                 return 1;
             }
             const auto wave = std::span(first);
+            openAttack += PresenceEnergy(std::span(other).subspan(5 * Millisecond, 20 * Millisecond));
             attack += PresenceEnergy(wave.subspan(5 * Millisecond, 20 * Millisecond));
             before += PresenceEnergy(wave.subspan((contact - 12) * Millisecond, 10 * Millisecond));
             closing += PresenceEnergy(wave.subspan(contact * Millisecond, 10 * Millisecond));
         }
-        if (attack < 0.011 * 32768 * 32768 * Shots * 20 * Millisecond || closing < 1.2 * before)
+        // Preserve more of the midrange attack than of the whole shot. A
+        // second volume cut on the mixed signal would also attenuate this band.
+        if (attack < 0.40 * openAttack || attack > 0.75 * openAttack || closing < 1.2 * before)
         {
             std::fprintf(stderr, "%s: suppressed attack or cycling action lost in the report\n", key);
             return 1;
