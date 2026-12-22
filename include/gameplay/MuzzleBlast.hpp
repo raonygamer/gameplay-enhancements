@@ -21,7 +21,7 @@ namespace gameplay
         struct Report
         {
             const ProjectileTable::Projectile* Profile; ///< Matched weapon or null for a stock sample.
-            bool Suppressed;                            ///< Use the fitted suppressor's voice.
+            bool Suppressed;                            ///< Apply the suppressor to this weapon's report.
         };
 
         /// @param distance Actual distance to the shooter in metres.
@@ -44,7 +44,7 @@ namespace gameplay
         /// @param out Destination for 16-bit PCM, Minimum to Samples frames.
         /// @param projectile Weapon and round with its matched audio profile.
         /// @param seed Variation of the gas noise and attack for this discharge.
-        /// @param suppressed Whether to synthesize the shorter gas pulse and action sound.
+        /// @param suppressed Whether to attenuate the discharge and expose the action.
         /// @return False with a silent buffer if the length or profile is invalid.
         static bool Render(std::span<std::int16_t> out, const ProjectileTable::Projectile& projectile, std::uint32_t seed, bool suppressed = false) noexcept;
     };

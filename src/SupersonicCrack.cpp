@@ -46,7 +46,7 @@ namespace gameplay
             Enabled,      ///< Whether the supersonic weapons crack, in place of their bullet-bys.
             Volume,       ///< The cracks' volume, in percent.
             OwnWhiz,      ///< Whether the player's own bullets keep the game's bullet-by.
-            Reports,      ///< Whether to replace unsuppressed weapon sounds.
+            Reports,      ///< Whether to replace weapon reports.
             ReportVolume, ///< Output level of generated reports.
             SettingCount,
         };

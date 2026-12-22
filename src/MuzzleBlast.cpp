@@ -236,60 +236,63 @@ namespace gameplay
             }
         }
 
-        /// A short, rounded discharge with a separate dry mechanical click.
+        /// Keep the pressure front clear of the noise that follows. Both halves
+        /// enclose the same area, with twice as long for the pressure to recover.
         ///
-        /// @param out Destination at the mixer rate, including any silence after the action.
-        /// @param voice Timbre of the host weapon.
-        /// @param seed Noise and timing variation.
-        /// @param body Relative duration from the round and barrel.
-        /// @param pressure Strength of the discharge.
-        void Suppressed(std::span<std::int16_t> out, const Voice& voice, std::uint32_t seed, float body, float pressure) noexcept
+        /// @param out Dry discharge at the mixer rate.
+        /// @param spread Relative duration of the muzzle impulse.
+        /// @param edge Brightness of the opening noise.
+        /// @param pressure Relative strength of the round and barrel.
+        /// @param suppressed Whether the muzzle has a suppressor fitted.
+        void ShapeFront(std::span<std::int16_t> out, float spread, float edge, float pressure, bool suppressed) noexcept
+        {
+            const float rise = (suppressed ? 0.0068f : 0.0095f) * spread / std::sqrt(edge);
+            const auto length = std::min(out.size(), static_cast<std::size_t>(MuzzleBlast::Rate * rise));
+            const float step = 1.f / (MuzzleBlast::Rate * (suppressed ? 0.00025f : 0.00042f) * spread);
+            const float height = (suppressed ? 19000.f : 30200.f) * std::min(1.f, 1.2f * std::sqrt(pressure));
+            for (std::size_t i = 0; i < length; ++i)
+            {
+                const float age = static_cast<float>(i) * step;
+                const float recovery = std::clamp((age - 1.f) * 0.5f, 0.f, 1.f);
+                const float pulse = std::max(0.f, 1.f - age) - 1.5f * recovery * (1.f - recovery);
+                const float t = static_cast<float>(i) / length;
+                const float mix = 0.10f + 0.90f * t * t * (3.f - 2.f * t);
+                out[i] = static_cast<std::int16_t>(height * pulse + out[i] * mix * (1.f - std::abs(pulse)));
+            }
+        }
+
+        /// Mix a short metal contact into the moving action. Give it its own excitation
+        /// so its edge stays audible as the report falls away.
+        ///
+        /// @param out Discharge including the contact.
+        /// @param seed Noise independent of the muzzle.
+        /// @param voice Gun that fired.
+        /// @param spread Time scale of the cycle.
+        void CycleAction(std::span<std::int16_t> out, std::uint32_t seed, const Voice& voice, float spread) noexcept
         {
             constexpr auto Rate = MuzzleBlast::Rate;
-            const auto length = std::min(out.size(), Rate / 4);
-            const float scale = std::sqrt(body);
-            const auto clickAt = static_cast<std::size_t>(Rate * (0.023f * voice.Timing + 0.003f * Noise(seed)) * scale);
-            const auto closeAt = clickAt + static_cast<std::size_t>(Rate * 0.039f * scale * voice.Timing);
-            Band vent(345.f / scale + 0.35f * voice.Bark, 2.1f);
-            Band hiss(1800.f * voice.Edge, 0.67f);
-            Band chamber(voice.Bass * 1.75f, 1.3f);
-            Band metal(1300.f + 1.48f * voice.Bark, 4.3f);
-            Pulse front(2.6f, 0.00051f * body);
-            Pulse action(1.8f, 0.00013f);
-            const float gasLoss = Decay(0.021f * scale);
-            const float lowLoss = Decay(0.036f * scale);
-            const float clickLoss = Decay(0.0043f);
-            float gas = 0.63f * voice.Edge;
-            float low = 0.57f * voice.Weight;
-            float click = 0.64f * voice.Edge;
+            const auto start = static_cast<std::size_t>((0.055f + 0.016f * voice.Timing + 0.002f * Noise(seed)) * spread * Rate);
+            if (start >= out.size())
+            {
+                return;
+            }
+            Band slide(voice.Bark * 1.35f, 2.7f);
+            Band stop(2700.f + 1200.f * voice.Edge, 4.2f);
+            const float loss = Decay(0.0046f);
+            float gain = 3450.f;
             float previous = 0.f;
             float older = 0.f;
-            float smooth = 0.f;
-            for (std::size_t i = 0; i < length; ++i)
+            for (std::size_t i = start; i < std::min(out.size(), start + Rate / 40); ++i)
             {
                 const float noise = Noise(seed);
                 const float difference = noise - older;
                 older = previous;
                 previous = noise;
-                const float puff = front.Run() + vent.Run(difference) * gas + chamber.Run(difference) * low;
-                smooth += 0.23f * (pressure * puff - smooth);
-                float value = smooth + 0.33f * gas * hiss.Run(difference);
-                if (i == closeAt)
-                {
-                    action = Pulse(1.4f, 0.00029f);
-                    click = 0.25f;
-                }
-                if ((i >= clickAt && i - clickAt < Rate / 25) || (i >= closeAt && i - closeAt < Rate / 25))
-                {
-                    value += click * (action.Run() + metal.Run(difference));
-                    click *= clickLoss;
-                }
-                const float fade = std::min(1.f, static_cast<float>(length - 1 - i) / (Rate / 50));
-                out[i] = static_cast<std::int16_t>(19000.f * fade * value / std::sqrt(1.f + value * value));
-                gas *= gasLoss;
-                low *= lowLoss;
+                const float value = 0.78f * slide.Run(difference) + 0.62f * stop.Run(difference);
+                const float fade = std::min(1.f, static_cast<float>(out.size() - 1 - i) / (Rate / 200));
+                out[i] += static_cast<std::int16_t>(gain * fade * std::clamp(value, -2.f, 2.f));
+                gain *= loss;
             }
-            std::ranges::fill(out.subspan(length), 0);
         }
     }
 
@@ -393,12 +396,7 @@ namespace gameplay
         const float buck = projectile.Round == "00_buck" ? 1.f : 0.f;
         const float weight = std::clamp((projectile.Length - 0.012f) / 0.024f, 0.f, 1.f);
         const float body = (0.40f + 0.7f * span + 0.54f * weight + 0.84f * buck) * variation;
-        if (suppressed)
-        {
-            Suppressed(out, voice, seed, body, pressure);
-            return true;
-        }
-        const bool revolver = voice.Weapon == "BG1_MGN";
+        const bool revolver = !suppressed && voice.Weapon == "BG1_MGN";
         if (revolver)
         {
             const auto gap = static_cast<std::size_t>(0.007f * Rate * variation);
@@ -427,7 +425,7 @@ namespace gameplay
             const float delay = static_cast<float>(j) + 1.f + 0.45f * Noise(seed);
             surges[j] = static_cast<std::size_t>(scaledRate * voice.Timing * delay * (0.0015f + 0.00025f * delay));
         }
-        const float duration = spread * voice.Timing;
+        const float duration = spread * voice.Timing * (suppressed ? 0.72f : 1.f);
         const float edgeLoss = Decay(0.0023f * body * voice.Timing);
         const float rushLoss = Decay((0.016f + 0.007f * voice.Bite) * duration);
         const float sustain = 0.004f + 0.009f * presence;
@@ -439,7 +437,7 @@ namespace gameplay
         const float rise = 1.f / (scaledRate * 0.009f);
         const float dcRate = 1.f - std::exp(-Radians * 32.f);
         const float smoothing = 1.f - std::exp(-Radians * (10700.f + 1300.f * presence));
-        const float drive = 1.31f * pressure * (1.f + 0.24f * presence);
+        const float drive = (suppressed ? 0.63f : 1.31f) * pressure * (1.f + 0.24f * presence);
         // Widen the soft knee for stronger voices. Both bands can peak at
         // once, but the curve always reaches 1.4 with zero slope.
         const float kneeExtension = 0.12f * presence + 0.065f * voice.Boom;
@@ -453,7 +451,16 @@ namespace gameplay
         float hiss = 0.40f * voice.Edge + 0.13f * presence;
         float barkGain = 0.54f + 0.18f * presence;
         float mid = 0.21f + 0.11f * presence + 0.25f * voice.Boom;
-        const float bassDrive = drive * voice.Weight;
+        // The same gun drives both reports. Cut more of the low and middle
+        // bands than the brief edge. The projectile crack is spatialized separately.
+        if (suppressed)
+        {
+            sharp *= 0.80f;
+            barkGain *= 0.70f;
+            mid *= 0.40f;
+        }
+        const float bassDrive = drive * voice.Weight * (suppressed ? 0.53f : 1.f);
+        const float surgeGain = suppressed ? 0.64f : 1.f;
         // Excite the low resonance with the muzzle front before the turbulent tail.
         bass.Run(-0.19f);
         float deep = 0.67f + 0.07f * weight + 0.14f * buck;
@@ -462,13 +469,15 @@ namespace gameplay
         float dc = 0.f;
         float smooth = 0.f;
         // Crossfade the direct pressure band into the decaying noise.
-        const auto direct = Rate * 23 / 100 + static_cast<std::size_t>(0.131f * Rate * voice.Boom);
-        const float fadeLength = Rate / 20 + 0.082f * Rate * voice.Boom;
-        for (std::size_t i = 0; i < std::min(out.size(), direct); ++i)
+        const auto fadeEnd = suppressed ? std::min(out.size(), Rate / 4) : Rate * 23 / 100 + static_cast<std::size_t>(0.131f * Rate * voice.Boom);
+        const auto direct = std::min(out.size(), fadeEnd);
+        const float fadeLength = suppressed ? Rate / 25 : Rate / 20 + 0.082f * Rate * voice.Boom;
+        const float outputGain = suppressed ? 10600.f : 21400.f;
+        for (std::size_t i = 0; i < direct; ++i)
         {
             if (next < surges.size() && i == surges[next])
             {
-                sharp += (0.54f + 0.24f * Noise(seed) + 0.36f * presence) * (1.f - 0.088f * static_cast<float>(next));
+                sharp += surgeGain * (0.54f + 0.24f * Noise(seed) + 0.36f * presence) * (1.f - 0.088f * static_cast<float>(next));
                 ++next;
             }
             const float bright = Noise(seed);
@@ -498,12 +507,12 @@ namespace gameplay
             const float limited = sample / std::sqrt(1.f + sample * sample) + 1.24f * bottom / std::sqrt(1.f + bottom * bottom);
             dc += dcRate * (limited - dc);
             smooth += smoothing * (limited - dc - smooth);
-            const float fade = std::min(1.f, static_cast<float>(direct - 1 - i) / fadeLength);
+            const float fade = std::min(1.f, static_cast<float>(fadeEnd - 1 - i) / fadeLength);
             const float magnitude = std::min(ceiling, std::abs(smooth));
             const float excess = std::max(0.f, magnitude - knee);
             const float kneePeak = magnitude - curvature * excess * excess;
             const float peak = kneePeak + punch * kneePeak * (1.f - kneePeak / 1.4f);
-            out[i] = static_cast<std::int16_t>(std::copysign(peak, smooth) * fade * 21400.f);
+            out[i] = static_cast<std::int16_t>(std::copysign(peak, smooth) * fade * outputGain);
             sharp = sharp > 1e-12f ? sharp * edgeLoss : 0.f;
             punch *= punchLoss;
             rush *= rushLoss;
@@ -512,9 +521,18 @@ namespace gameplay
             mid *= midLoss;
             deep *= bassLoss;
         }
-        if (out.size() > direct)
+        std::ranges::fill(out.subspan(direct), 0);
+        if (!revolver)
         {
-            std::ranges::fill(out.subspan(direct), 0);
+            ShapeFront(out, spread, voice.Edge, pressure, suppressed);
+        }
+        if (suppressed)
+        {
+            if (voice.Weapon != "BG1_MGN" && voice.Weapon != "BG1_RM1")
+            {
+                CycleAction(out.first(direct), tailSeed, voice, spread);
+            }
+            return true;
         }
         if (revolver)
         {

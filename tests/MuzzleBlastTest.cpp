@@ -27,6 +27,18 @@ namespace
         return energy;
     }
 
+    /// The opening half millisecond should have at least twice the mean power
+    /// of the following recovery, measured from 1 to 3 ms.
+    ///
+    /// @param wave Full report at the mixer rate.
+    /// @return Whether the pressure front stands above the following noise.
+    bool HasFront(const Wave& wave)
+    {
+        constexpr auto Millisecond = gameplay::MuzzleBlast::Rate / 1000;
+        const auto samples = std::span(wave);
+        return 2 * Energy(samples.first(Millisecond / 2)) > Energy(samples.subspan(Millisecond, 2 * Millisecond));
+    }
+
     /// @param wave Main discharge, after the sharp front.
     /// @return Energy between two one-pole low passes at roughly 900 Hz and 4.4 kHz.
     double PresenceEnergy(std::span<const std::int16_t> wave)
@@ -176,9 +188,16 @@ int main(int count, char** arguments)
                 return 1;
             }
         }
-        // The suppressed report retains its own action noise and fades to
-        // silence well before the end of the buffer, including on reuse.
+        if (p->Weapon != "BG1_MGN" && (!HasFront(first) || !HasFront(other)))
+        {
+            std::fprintf(stderr, "%s: pressure front buried in the report\n", name);
+            return 1;
+        }
+        // Keep a body behind the suppressed attack, even on the shortest
+        // SMGs. Two isolated clicks used to leave almost no energy here.
         if (!MuzzleBlast::Render(again, *p, 0, true) || !MuzzleBlast::Render(other, *p, 1, true) || again == other ||
+            !HasFront(again) || !HasFront(other) ||
+            Energy(std::span(again).subspan(60 * Millisecond, 70 * Millisecond)) < 0.06 * Energy(again) ||
             Energy(again) >= 0.16 * Energy(first) || Energy(again) < 0.003 * Energy(first) ||
             Energy(std::span(again).subspan(25 * Millisecond, 50 * Millisecond)) < 1e8 ||
             Energy(std::span(again).subspan(250 * Millisecond)) != 0)
