@@ -4,6 +4,7 @@
 #include <gameplay/InsaneProgress.hpp>
 #include <gameplay/InsaneRun.hpp>
 #include <gameplay/MuzzleFlash.hpp>
+#include <gameplay/PistolSights.hpp>
 #include <gameplay/ProgressSave.hpp>
 #include <gameplay/ProjectileSpeed.hpp>
 #include <gameplay/ProjectileTable.hpp>
@@ -54,6 +55,7 @@ namespace gameplay
                           ModSetting::Toggle("muzzle_blast", "gameplay-enhancements/muzzle_blast", true),
                           ModSetting::Range("muzzle_volume", "gameplay-enhancements/muzzle_volume", 100, 0, 200, 10, "%"),
                           ModSetting::Range("weapon_motion", "gameplay-enhancements/weapon_motion", 100, 0, 150, 10, "%"),
+                          ModSetting::Toggle("pistol_sights", "gameplay-enhancements/pistol_sights", true),
                       })
     {
     }
@@ -258,38 +260,55 @@ namespace gameplay
                 // at 0x1E632C. Apply once after sway, before the attachments (0x17F0F0)
                 // and the rendered mesh (0x1D265D) take separate copies.
                 constexpr foundry::game::CodeSite Pose[] = { { { 0x001E6757 }, "8B 8B 28 03 00 00 51 E8 ? ? ? ? 5F 5E 5B 8B E5 5D C2 04 00" } };
-                const bool supported = foundry::game::Present(code, "weapon motion", Pose);
+                const bool supported = black::World::Current && foundry::game::Present(code, "weapon motion", Pose);
                 context.Hooks.HookInstruction(MuzzleFlash::Start.Address, [this, supported](bjit::hook::InstructionContext&)
                 {
                     const auto seed = flash->Fire();
-                    if (!supported || !controls.Page.IsEnabled(WeaponSettings::Motion))
+                    if (!supported)
                         return;
                     const auto* world = black::World::Get();
                     if (world && world->Local.Carried.Weapon)
                     {
                         const auto weapon = world->Local.Carried.Weapon;
-                        const float strength = float(controls.Page.Value(WeaponSettings::Motion)) * (weapon->Aiming ? .0035f : .01f);
-                        motion.Fire(world->Timer.Time, weapon.GetAddress(), seed, strength);
+                        const float strength = float(controls.Page.Value(WeaponSettings::Motion)) * .01f;
+                        sights.Fire(world->Timer.Time, weapon.GetAddress(), seed, strength);
+                        motion.Fire(world->Timer.Time, weapon.GetAddress(), seed, weapon->Aiming ? .35f * strength : strength);
                     }
                 });
                 if (!supported)
                     return;
                 const auto& camera = foundry::ui::options::pages::Camera;
-                foundry::GetRuntime().GetOptions().Page(camera.ID, std::string(camera.Title), camera.Order)->Add(controls.Page.MakeRow(WeaponSettings::Motion), 800);
+                const auto page = foundry::GetRuntime().GetOptions().Page(camera.ID, std::string(camera.Title), camera.Order);
+                page->Add(controls.Page.MakeRow(WeaponSettings::Motion), 800);
+                page->Add(controls.Page.MakeRow(WeaponSettings::Sights), 810);
                 context.Hooks.HookInstruction(Pose[0].Address, [this](bjit::hook::InstructionContext& cpu)
                 {
-                    if (!motion.Active())
-                        return;
                     const auto* world = black::World::Get();
-                    if (!world)
+                    if (!world || !world->Local.Carried.Weapon)
+                    {
+                        sights.Reset();
+                        motion = {};
                         return;
+                    }
+                    const auto& local = world->Local;
+                    const auto weapon = local.Carried.Weapon;
                     const foundry::GPointer<black::MuzzleTransform> root(cpu.GetRegister(bjit::guest::Register::EDI));
-                    motion.Apply(world->Timer.Time, world->Local.Carried.Weapon.GetAddress(), *root);
+                    if (motion.Active())
+                        motion.Apply(world->Timer.Time, weapon.GetAddress(), *root);
+                    if (!(local.Carried.Zoom > 1.f) || !controls.Page.IsEnabled(WeaponSettings::Sights) ||
+                        !weapon->Definition || !weapon->Optics || !(weapon->Optics->Zoom > 1.f) || !local.Rig || !local.Rig->Muzzle)
+                    {
+                        sights.Reset();
+                        return;
+                    }
+                    const float zoom = (local.Carried.Zoom - 1.f) / (weapon->Optics->Zoom - 1.f);
+                    sights.Apply(world->Timer.Time, weapon.GetAddress(), weapon->Definition->Name, weapon->Aiming, zoom, local.Rig->Muzzle->Local, *root);
                 });
             }
 
             std::unique_ptr<foundry::I18n::Source> texts; ///< The mod's translations.
             WeaponSettings controls;                      ///< Shared by sound and camera controls.
+            PistolSights sights;                          ///< Local attachment reference while aiming.
             WeaponMotion motion;                          ///< First-person animation only.
             std::optional<ProjectileTable> table;         ///< The weapons' speeds and calibres, where the table reads.
             std::optional<MuzzleFlash> flash;             ///< Weapon flashes where the renderer and draw sites are available.

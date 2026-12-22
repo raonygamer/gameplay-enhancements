@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.8.22 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.8.23 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
@@ -19,6 +19,7 @@ add_library(gameplay STATIC
     src/MachCone.cpp
     src/MuzzleBlast.cpp
     src/NWave.cpp
+    src/PistolSights.cpp
     src/ProgressFile.cpp
     src/ProjectileTable.cpp
     src/SlotOrder.cpp
@@ -86,6 +87,9 @@ add_custom_command(TARGET GameplayEnhancements POST_BUILD
 option(GAMEPLAY_BUILD_TESTS "Build Gameplay+ tests" ${PROJECT_IS_TOP_LEVEL})
 if(GAMEPLAY_BUILD_TESTS)
     enable_testing()
+    add_executable(GameplayPistolSightsTests tests/PistolSightsTest.cpp)
+    target_link_libraries(GameplayPistolSightsTests PRIVATE gameplay)
+    add_test(NAME gameplay-pistol-sights COMMAND GameplayPistolSightsTests)
     add_executable(GameplayWeaponMotionTests tests/WeaponMotionTest.cpp)
     target_link_libraries(GameplayWeaponMotionTests PRIVATE gameplay)
     add_test(NAME gameplay-weapon-motion COMMAND GameplayWeaponMotionTests)

@@ -8,7 +8,8 @@
     "gameplay-enhancements/own_bullet_whiz": "OWN BULLET WHIZ",
     "gameplay-enhancements/muzzle_blast": "MUZZLE BLAST",
     "gameplay-enhancements/muzzle_volume": "MUZZLE VOLUME",
-    "gameplay-enhancements/weapon_motion": "WEAPON MOTION"
+    "gameplay-enhancements/weapon_motion": "WEAPON MOTION",
+    "gameplay-enhancements/pistol_sights": "PISTOL SIGHTS"
   },
   "translations": {
     "fr": {
@@ -20,7 +21,8 @@
       "gameplay-enhancements/own_bullet_whiz": "SIFFLEMENT DE VOS BALLES",
       "gameplay-enhancements/muzzle_blast": "DÉTONATION",
       "gameplay-enhancements/muzzle_volume": "VOLUME DE LA DÉTONATION",
-      "gameplay-enhancements/weapon_motion": "MOUVEMENT DE L’ARME"
+      "gameplay-enhancements/weapon_motion": "MOUVEMENT DE L’ARME",
+      "gameplay-enhancements/pistol_sights": "VISÉE AU PISTOLET"
     },
     "de": {
       "gameplay-enhancements/insane": "WAHNSINNIG",
@@ -31,7 +33,8 @@
       "gameplay-enhancements/own_bullet_whiz": "PFEIFEN EIGENER KUGELN",
       "gameplay-enhancements/muzzle_blast": "MÜNDUNGSKNALL",
       "gameplay-enhancements/muzzle_volume": "LAUTSTÄRKE MÜNDUNGSKNALL",
-      "gameplay-enhancements/weapon_motion": "WAFFENBEWEGUNG"
+      "gameplay-enhancements/weapon_motion": "WAFFENBEWEGUNG",
+      "gameplay-enhancements/pistol_sights": "PISTOLENVISIER"
     },
     "it": {
       "gameplay-enhancements/insane": "FOLLE",
@@ -42,7 +45,8 @@
       "gameplay-enhancements/own_bullet_whiz": "SIBILO DEI TUOI PROIETTILI",
       "gameplay-enhancements/muzzle_blast": "SPARO",
       "gameplay-enhancements/muzzle_volume": "VOLUME SPARO",
-      "gameplay-enhancements/weapon_motion": "MOVIMENTO ARMA"
+      "gameplay-enhancements/weapon_motion": "MOVIMENTO ARMA",
+      "gameplay-enhancements/pistol_sights": "MIRA PISTOLA"
     },
     "es": {
       "gameplay-enhancements/insane": "DEMENCIAL",
@@ -53,7 +57,8 @@
       "gameplay-enhancements/own_bullet_whiz": "SILBIDO DE TUS BALAS",
       "gameplay-enhancements/muzzle_blast": "DETONACIÓN",
       "gameplay-enhancements/muzzle_volume": "VOLUMEN DE DETONACIÓN",
-      "gameplay-enhancements/weapon_motion": "MOVIMIENTO DEL ARMA"
+      "gameplay-enhancements/weapon_motion": "MOVIMIENTO DEL ARMA",
+      "gameplay-enhancements/pistol_sights": "MIRA DE PISTOLA"
     }
   }
 }

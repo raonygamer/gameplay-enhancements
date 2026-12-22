@@ -16,7 +16,8 @@ namespace gameplay
             OwnWhiz,      ///< The player's own bullet-by sound.
             Reports,      ///< Generated weapon reports.
             ReportVolume, ///< Report gain.
-            Motion        ///< Visual recoil scale.
+            Motion,       ///< Visual recoil scale.
+            Sights        ///< Align supported pistol sights while aiming.
         };
 
         /// @param context Settings directory and section for this mod.
