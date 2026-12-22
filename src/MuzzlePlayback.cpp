@@ -85,7 +85,7 @@ namespace gameplay
     {
         hooks.HookInstruction(Sites[Player].Address, [this](bjit::hook::InstructionContext& cpu)
         {
-            Replaced = Replace(cpu.GetRegister(Register::ESP), false);
+            Replaced = Replace(cpu, false);
         });
         hooks.HookInstruction(Sites[Bass].Address, [](bjit::hook::InstructionContext& cpu)
         {
@@ -97,7 +97,7 @@ namespace gameplay
         });
         hooks.HookInstruction(Sites[World].Address, [this](bjit::hook::InstructionContext& cpu)
         {
-            Replace(cpu.GetRegister(Register::ESP), true);
+            Replace(cpu, true);
         });
         hooks.HookInstruction(Sites[Burst].Address, [this](bjit::hook::InstructionContext& cpu)
         {
@@ -116,7 +116,7 @@ namespace gameplay
             }
             const auto voice = sound->Definition.As<const black::GunVoice>();
             // A one-shot chooses a sample modulo ShotCount (0x14AEE5).
-            if (!voice->ShotCount || voice->ShotCount > voice->Shots.size() || voice->Silenced)
+            if (!voice->ShotCount || voice->ShotCount > voice->Shots.size())
             {
                 return;
             }
@@ -223,12 +223,13 @@ namespace gameplay
         foundry::Logger::Info("muzzle: {} waves of {} samples", made, MuzzleBlast::Samples);
     }
 
-    bool MuzzlePlayback::Replace(bjit::guest::Address stack, bool positional)
+    bool MuzzlePlayback::Replace(bjit::hook::InstructionContext& cpu, bool positional)
     {
         if (!settings.IsEnabled(enabled))
         {
             return false;
         }
+        const auto stack = cpu.GetRegister(Register::ESP);
         const foundry::GPointer<black::SoundChannel> channel(bjit::guest::Load<std::uint32_t>(stack));
         const foundry::GPointer<black::PlayRequest> request(bjit::guest::Load<std::uint32_t>(stack + 4));
         if (!channel || !request || !request->Sample)
@@ -236,8 +237,8 @@ namespace gameplay
             return false;
         }
         const std::uint64_t key = request->Sample->Key;
-        float gain = 1.f;
-        const ProjectileTable::Projectile* projectile = nullptr;
+        float gain = request->Gain;
+        MuzzleBlast::Report report{};
         bool release = false;
         if (positional)
         {
@@ -249,21 +250,27 @@ namespace gameplay
                 return false;
             }
             const auto voice = sound->Definition.As<const black::GunVoice>();
-            if (!key || key == voice->Silenced)
+            if (!key)
             {
                 return false;
             }
-            projectile = projectiles.Find(Weapon(voice));
-            // BLACK multiplies the caller's gain by the stock sample trim (7x for the
-            // opening AKs). Keep attenuation and remove boosts meant for quiet recordings.
-            gain = MuzzleBlast::WorldGain(sound->Distance, request->MinDistance, request->MaxDistance, voice->Gain);
+            // At 0x14AEB4 the distant sample wins even when BL selects the
+            // suppressor. BL survives to Play, including for burst starts.
+            const bool quiet = key == voice->Silenced || (key == voice->Distant && (cpu.GetRegister(Register::EBX) & 0xffu));
+            report = { projectiles.Find(Weapon(voice)), quiet };
+            gain = MuzzleBlast::WorldGain(sound->Distance, request->MinDistance, request->MaxDistance, voice->Gain, gain);
             release = voice->HasBursts && key == voice->End;
         }
         else
         {
-            projectile = MuzzleBlast::FindReport(projectiles, key);
+            report = MuzzleBlast::FindReport(projectiles, key);
+            // PlayerWeapon supplies a per-recording trim at 0x14CC25. The AK's
+            // 0.60 and SPAS's 0.74 would unbalance generated samples relative
+            // to the MP5 and M16A2 at 0.82. Keep mutes and the mixer downstream.
+            constexpr float PlayerGain = 0.82f;
+            gain = gain > 0x1p-16f ? PlayerGain : 0.f;
         }
-        if (!projectile || !projectile->Blast)
+        if (!report.Profile || !report.Profile->Blast)
         {
             return false;
         }
@@ -278,13 +285,13 @@ namespace gameplay
                 continue;
             }
             const auto volume = settings.Value(enabled + 1);
-            if (release || !volume)
+            if (release || !volume || !(gain > 0.f))
             {
                 request->Gain = 0.f;
                 return true;
             }
             auto samples = std::span(slot.Wave.Data.As<std::int16_t>().Get(), MuzzleBlast::Samples);
-            if (!MuzzleBlast::Render(samples, *projectile, ++seed))
+            if (!MuzzleBlast::Render(samples, *report.Profile, ++seed, report.Suppressed))
             {
                 return false;
             }
@@ -299,7 +306,7 @@ namespace gameplay
                 request->MinDistance = std::max(request->MaxDistance, MuzzleBlast::Range);
                 request->MaxDistance = request->MinDistance + 1.f;
             }
-            request->Gain *= gain * static_cast<float>(volume) / 100.f;
+            request->Gain = gain * static_cast<float>(volume) / 100.f;
             return true;
         }
         return false;

@@ -51,15 +51,15 @@ The baker estimates `barrel.length` along the first-person mesh’s Z axis. It m
 
 **Audio → Supersonic → Muzzle Blast** generates a new report for each supported shot. It defaults to on. **Muzzle Volume** adjusts the reports from 0 to 200% independently of **Bullet Crack**. Switch Muzzle Blast off to restore the original samples.
 
-A player shot replaces both the main sample and its separate bass layer. The 14 silver variants use their regular weapon’s profile. The bonus M16A2 retains its own profile. The AI uses BLACK’s positional channels at the shooter, with the existing travel delay and air absorption. A nearby bullet’s crack can reach you before the gunshot. The game still chooses which voices to play. Suppressed shots, unrecognized weapons and requests without an available wave keep their original audio.
+A player shot replaces both the main sample and its separate bass layer. The generated shots share the MP5 and M16A2’s 0.82 playback gain so the stock sound files’ volume adjustments no longer affect the balance. The 14 silver variants use their regular weapon’s profile. The bonus M16A2 retains its own profile. The AI uses BLACK’s positional channels at the shooter, with the existing travel delay and air absorption. A nearby bullet’s crack can reach you before the gunshot. The game still chooses which voices to play. Suppressed shots use a shorter gas pulse and two mechanical clicks. Unrecognized weapons and requests without an available wave keep their original audio.
 
 Each shot has 900 ms of mono 48 kHz PCM. DirectSound maps 1,814,400 bytes outside console RAM for four player channels and up to 17 world weapon channels. Each channel has its own wave, and the bank is reused across missions. If the bank is unavailable, the original sounds play.
 
 ### Weapon and round profiles
 
-Barrel length and round shape the attack. Each weapon has its own bass resonance, midrange level and decay, and timing for early reflections. The .357 Magnum opens with a cylinder-gap snap, followed by a low impact on the main report and a darker return about 117 ms later. The attack and bass are limited separately, then mixed through a soft knee. The Magnum, WA2000 and shotguns sustain their low end for about 340–370 ms, with a longer bass decay in the reflections. The 9 mm pistols have a shorter return.
+Each weapon has its own bass resonance, attack and decay. Barrel length and round affect the initial pulse. Across shots, the generator varies the midrange resonance by up to 4.3%, the high band by 3.6% and the timing by 3.1%. The Magnum opens with a cylinder-gap snap, followed by a low impact and a broader swell. Two decaying noise bands carry the tail without replaying the attack. BLACK’s mixer supplies the room reflections.
 
-Player and squad shots have no extra gain. Generated shots drop the boosts for quiet stock recordings, including the opening mission's 7× AK boost. AI gunfire falls off from the listener using `r / sqrt(r² + d²)`, where `d` is the distance at arrival and `r` is twice the weapon’s near distance with a minimum of 20 m. Beyond the near field, doubling the distance costs about 6 dB. Shots can reach 1,000 m, or the level's original limit when longer. The last quarter of that range fades to silence.
+AI gunfire uses the distance at arrival. Each doubling beyond the near field costs about 3 dB. The generator removes the original recording’s trim, including the opening mission’s 7× AK boost, and halves BLACK’s ducking of competing shots in dB. The gain before the final fade is `sqrt(priority * r / hypot(r, distance))`, where `r` is twice the weapon’s near distance with a minimum of 20 m. Shots can reach 1,000 m or the level's original limit when longer. The last quarter of that range fades to silence. The volume controls, travel delay, air absorption and speaker placement still apply.
 
 At startup Gameplay+ looks up `guns.json` by weapon ID, then `pressure_scale` by the exact `round` ID in `projectiles.json`. A missing pair leaves the muzzle profile unset. Projectile speed and supersonic cracks work independently.
 
@@ -69,13 +69,14 @@ Regenerate the catalog with `python3 tools/bake_guns.py /path/to/extracted/disc`
 
 ### Offline muzzle preview
 
-The preview runs the game’s generator with its full 900 ms report. The initial pulse and short, irregular surges give way to a slower low-frequency swell. Five noise bands decay at different rates. Each discharge gets a fresh seed, including a single report for a whole load of buckshot.
+The preview runs the same generator as the game. Use BG1 for normal shots and SG1 for suppressed shots. Both accept regular and silver weapon keys. Each discharge gets a fresh seed, including a single report for a whole load of buckshot.
 
 From a configured Linux release build, export three dry shots with one second between starts.
 
 ```sh
 cmake --build out/build/linux-release --target GameplayMuzzlePreview
 out/build/linux-release/GameplayMuzzlePreview assets BG1_AK1 ak.wav
+out/build/linux-release/GameplayMuzzlePreview assets SG1_AK1 ak-suppressed.wav
 ```
 
 For the M249 reference, render four shots and then eight, 100 ms apart. The shots overlap through their full decay. The preview scales the complete burst recording to a peak of 29,500 in 16-bit PCM. Use the isolated shots to compare volume between weapons.
@@ -84,7 +85,7 @@ For the M249 reference, render four shots and then eight, 100 ms apart. The shot
 out/build/linux-release/GameplayMuzzlePreview assets BG1_HVY m249-burst.wav --burst
 ```
 
-Choose a new destination each time. The WAV excludes room reflections, actions, impacts and bullet cracks. The preview runs without starting BLACK.
+Choose a new destination each time. The WAV excludes room reflections, impacts and bullet cracks. The preview runs without starting BLACK.
 
 ## Sound Travel
 

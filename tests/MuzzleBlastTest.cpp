@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <string>
 #include <string_view>
 
 namespace
@@ -97,7 +98,7 @@ int main(int count, char** arguments)
     {
         return MuzzleBlast::FindReport(*table, *black::ResourceKey::Encode(name));
     };
-    if (report("SG1_ASR") || report("SG1_AK5") || report("BG1_AS5LF") || report("BG1_RPG"))
+    if (report("SG1_AS5LF").Profile || report("SG1_RPG").Profile || report("SG2_ASR").Profile || report("BG1_AS5LF").Profile || report("BG1_RPG").Profile)
     {
         std::fprintf(stderr, "unrelated sample mistaken for a silver report\n");
         return 1;
@@ -123,10 +124,17 @@ int main(int count, char** arguments)
     for (const auto& [name, silver] : Banks)
     {
         const auto* p = table->Find(*black::ResourceKey::Encode(name));
-        if (report(silver) != p || report(name) != p)
+        for (const auto* key : { name, silver })
         {
-            std::fprintf(stderr, "%s: wrong weapon for sample %s\n", name, silver);
-            return 1;
+            auto suppressed = std::string(key);
+            suppressed.front() = 'S';
+            const auto open = report(key);
+            const auto quiet = report(suppressed);
+            if (open.Profile != p || open.Suppressed || quiet.Profile != p || !quiet.Suppressed)
+            {
+                std::fprintf(stderr, "%s: wrong weapon or suppressor state for %s\n", name, key);
+                return 1;
+            }
         }
         if (!p || !MuzzleBlast::Render(first, *p, 0) || !MuzzleBlast::Render(again, *p, 0) || !MuzzleBlast::Render(other, *p, 1) || first != again || first == other)
         {
@@ -168,11 +176,27 @@ int main(int count, char** arguments)
                 return 1;
             }
         }
+        // The suppressed report retains its own action noise and fades to
+        // silence well before the end of the buffer, including on reuse.
+        if (!MuzzleBlast::Render(again, *p, 0, true) || !MuzzleBlast::Render(other, *p, 1, true) || again == other ||
+            Energy(again) >= 0.16 * Energy(first) || Energy(again) < 0.003 * Energy(first) ||
+            Energy(std::span(again).subspan(25 * Millisecond, 50 * Millisecond)) < 1e8 ||
+            Energy(std::span(again).subspan(250 * Millisecond)) != 0)
+        {
+            std::fprintf(stderr, "%s: invalid suppressed shot\n", name);
+            return 1;
+        }
         // Short preview buffers must keep the first 60 ms of the full shot.
         for (const auto length : { MuzzleBlast::Minimum, MuzzleBlast::Rate * 3 / 20, MuzzleBlast::Rate / 5, MuzzleBlast::Rate / 4 })
         {
             auto shortened = std::span(other).first(length);
             other[length] = 123;
+            if (!MuzzleBlast::Render(shortened, *p, 0, true) || shortened.back() != 0 || other[length] != 123 ||
+                !std::ranges::equal(shortened.first(60 * Millisecond), std::span(again).first(60 * Millisecond)))
+            {
+                std::fprintf(stderr, "%s: truncated suppressed shot\n", name);
+                return 1;
+            }
             if (!MuzzleBlast::Render(shortened, *p, 0) || shortened.back() != 0 || other[length] != 123 ||
                 !std::ranges::equal(shortened.first(2880), std::span(first).first(2880)))
             {
@@ -186,7 +210,7 @@ int main(int count, char** arguments)
         const auto late = Energy(std::span(first).subspan(19200, 2400));
         if (late < early * 0.00005 || late > early * 0.15)
         {
-            std::fprintf(stderr, "%s: missing or sustained reflections\n", name);
+            std::fprintf(stderr, "%s: missing or excessive tail\n", name);
             return 1;
         }
         const auto start = Energy(std::span(first).first(960));
@@ -207,28 +231,61 @@ int main(int count, char** arguments)
     };
     for (const auto& [bright, dark] : Pairs)
     {
-        const double sharp = Brightness(*report(bright));
-        const double deep = Brightness(*report(dark));
+        const double sharp = Brightness(*report(bright).Profile);
+        const double deep = Brightness(*report(dark).Profile);
         if (deep <= 0 || sharp < 1.25 * deep)
         {
             std::fprintf(stderr, "%s and %s lost bass or separation (%.3f, %.3f)\n", bright, dark, sharp, deep);
             return 1;
         }
     }
+    // Compare the first 100 ms across bursts. The individual attacks vary,
+    // but changing between SMGs or between rifles should cost less than 1.2 dB.
+    constexpr const char* Groups[][4] = {
+        { "BG1_SMG", "BG1_SM3", "BG1_MP1", "BG1_P90" },
+        { "BG1_AK1", "BG1_M16", "BG1_ASR", "BG1_BNS" },
+    };
+    for (const auto& group : Groups)
+    {
+        double loudest = 0;
+        double quietest = 0;
+        for (const auto* name : group)
+        {
+            const auto* profile = report(name).Profile;
+            double total = 0;
+            for (std::uint32_t seed = 0; seed < 12; ++seed)
+            {
+                if (!profile || !MuzzleBlast::Render(first, *profile, seed))
+                {
+                    return 1;
+                }
+                total += Energy(std::span(first).first(MuzzleBlast::Minimum));
+            }
+            quietest = loudest > 0 ? std::min(quietest, total) : total;
+            loudest = std::max(loudest, total);
+        }
+        if (loudest > quietest * 1.32)
+        {
+            std::fprintf(stderr, "%s group: uneven average shot levels\n", group[0]);
+            return 1;
+        }
+    }
     // A 10 m stock near distance should reach 40 and 100 m without boosting
-    // the source. Check the 6 dB per doubling slope well beyond that radius.
+    // the source. Check the 3 dB per doubling slope well beyond that radius.
     const auto gain = [](float distance)
     {
-        return MuzzleBlast::WorldGain(distance, 10.f, 40.f, 1.f);
+        return MuzzleBlast::WorldGain(distance, 10.f, 40.f, 1.f, 1.f);
     };
     if (gain(0.f) != 1.f || gain(5.f) >= gain(0.f) || gain(10.f) >= gain(5.f) ||
-        gain(40.f) < 0.44f || gain(40.f) >= gain(10.f) || gain(100.f) < 0.19f || gain(100.f) >= gain(40.f) ||
-        MuzzleBlast::WorldGain(40.f, 1.f, 40.f, 1.f) != gain(40.f) || MuzzleBlast::WorldGain(40.f, 20.f, 40.f, 1.f) <= gain(40.f) ||
-        std::abs(gain(480.f) / gain(240.f) - 0.5f) > 0.002f ||
-        std::abs(7.f * MuzzleBlast::WorldGain(40.f, 10.f, 40.f, 7.f) - gain(40.f)) > 1e-6f ||
-        MuzzleBlast::WorldGain(40.f, 10.f, 40.f, 0.8f) != gain(40.f) ||
+        gain(40.f) < 0.66f || gain(40.f) >= gain(10.f) || gain(100.f) < 0.44f || gain(100.f) >= gain(40.f) ||
+        MuzzleBlast::WorldGain(40.f, 1.f, 40.f, 1.f, 1.f) != gain(40.f) || MuzzleBlast::WorldGain(40.f, 20.f, 40.f, 1.f, 1.f) <= gain(40.f) ||
+        std::abs(gain(480.f) / gain(240.f) - std::sqrt(0.5f)) > 0.002f ||
+        MuzzleBlast::WorldGain(40.f, 10.f, 40.f, 7.f, 7.f) != gain(40.f) ||
+        MuzzleBlast::WorldGain(40.f, 10.f, 40.f, 1.f, 0.f) != 0.f || MuzzleBlast::WorldGain(40.f, 10.f, 40.f, 0.f, 0.f) != 0.f ||
+        std::abs(MuzzleBlast::WorldGain(40.f, 10.f, 40.f, 0.8f, 0.2f) - 0.5f * gain(40.f)) > 1e-6f ||
+        MuzzleBlast::WorldGain(40.f, 10.f, 40.f, 0.8f, 0.8f) != gain(40.f) ||
         gain(875.f) >= gain(750.f) * 0.5f || gain(999.f) <= 0.f || gain(1000.f) != 0.f ||
-        MuzzleBlast::WorldGain(1100.f, 10.f, 1200.f, 1.f) <= 0.f)
+        MuzzleBlast::WorldGain(1100.f, 10.f, 1200.f, 1.f, 1.f) <= 0.f)
     {
         std::fprintf(stderr, "incorrect recording gain, pressure falloff or world range fade\n");
         return 1;

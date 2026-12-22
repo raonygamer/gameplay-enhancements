@@ -34,8 +34,8 @@ int main(int count, char** arguments)
         std::fprintf(stderr, "Cannot read the profiles or encode the weapon ID\n");
         return 1;
     }
-    const auto* projectile = MuzzleBlast::FindReport(*table, *key);
-    if (!projectile || !projectile->Blast)
+    const auto report = MuzzleBlast::FindReport(*table, *key);
+    if (!report.Profile || !report.Profile->Blast)
     {
         std::fprintf(stderr, "Missing muzzle profile for %s\n", arguments[2]);
         return 1;
@@ -54,7 +54,7 @@ int main(int count, char** arguments)
     std::uint32_t seed = 343;
     for (const auto start : starts)
     {
-        if (!MuzzleBlast::Render(shot, *projectile, seed++))
+        if (!MuzzleBlast::Render(shot, *report.Profile, seed++, report.Suppressed))
         {
             std::fprintf(stderr, "Invalid muzzle profile for %s\n", arguments[2]);
             return 1;
@@ -75,6 +75,10 @@ int main(int count, char** arguments)
         if (peak)
         {
             gain = 29500.0 / peak;
+            if (report.Suppressed)
+            {
+                gain = std::min(1.0, gain);
+            }
         }
     }
     const auto bytes = static_cast<std::uint32_t>(mix.size() * sizeof(std::int16_t));

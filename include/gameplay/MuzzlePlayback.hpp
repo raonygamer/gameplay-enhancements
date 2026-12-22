@@ -15,7 +15,7 @@
 namespace gameplay
 {
     /// Replaces only the samples in BLACK's outgoing weapon requests. The game owns the channels,
-    /// the travel delay, spatial routing and distance rolloff.
+    /// the travel delay, spatial routing and mixer groups.
     class MuzzlePlayback
     {
     public:
@@ -51,12 +51,12 @@ namespace gameplay
             black::SoundSample Sample;                      ///< The request's replacement.
         };
 
-        /// @param stack Guest stack at a call to SoundChannel::Play.
+        /// @param cpu Registers at the call to SoundChannel::Play.
         /// @param positional Whether the request comes from a world weapon.
         /// @return Whether a generated report or intentional silence replaces the request.
         /// @note Both the player (0x1416D0) and AI (0x14E2A8) reclaim their chosen channel before
         ///       the call. Refill only its dedicated wave, never another channel's active PCM.
-        bool Replace(bjit::guest::Address stack, bool positional);
+        bool Replace(bjit::hook::InstructionContext& cpu, bool positional);
 
         const ProjectileTable& projectiles;                    ///< Immutable for the mod's lifetime.
         const foundry::ui::options::ModSettingsPage& settings; ///< Controls shared with the bullet crack page.
