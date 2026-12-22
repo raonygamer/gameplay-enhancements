@@ -57,7 +57,7 @@ Each shot has 900 ms of mono 48 kHz PCM. DirectSound reserves a separate 1,036,8
 
 ### Weapon and round profiles
 
-Barrel length and round shape the attack. Each weapon has its own bass resonance, midrange level and decay, and timing for early reflections. The .357 Magnum opens with a short cylinder-gap snap just before the main report. The attack and bass are limited separately, then mixed through a soft knee. Filtered reflections and diffuse noise carry the sound through the decay.
+Barrel length and round shape the attack. Each weapon has its own bass resonance, midrange level and decay, and timing for early reflections. The .357 Magnum opens with a short cylinder-gap snap just before the main report. The attack and bass are limited separately, then mixed through a soft knee. The Magnum and shotguns sustain their low end for 320–360 ms, with a longer bass decay in the reflections. The 9 mm pistols have a shorter return.
 
 Player and squad shots have no extra gain. Generated shots drop the boosts for quiet stock recordings, including the opening mission's 7× AK boost. AI gunfire falls off from the listener using `r / sqrt(r² + d²)`, where `d` is the distance at arrival and `r` is the weapon’s near distance. Beyond the near field, doubling the distance costs about 6 dB. Shots can reach 1,000 m, or the level's original limit when longer. The last quarter of that range fades to silence.
 

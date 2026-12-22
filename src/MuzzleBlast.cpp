@@ -75,6 +75,7 @@ namespace gameplay
             float Timing;            ///< Spacing and decay of the short reflections.
             float Weight;            ///< Low-band amplitude.
             float Presence;          ///< Strength and sustain of the discharge relative to the base voice.
+            float Boom = 0.f;        ///< Additional weight and length of the low return.
         };
 
         /// @param weapon The projectile table's weapon ID.
@@ -82,9 +83,9 @@ namespace gameplay
         Voice Voicing(std::string_view weapon) noexcept
         {
             static constexpr Voice Voices[] = {
-                { "BG1_GK1", 132, 1410, 1.35f, 0.91f, 1.23f, 1.10f },
-                { "BG1_PST", 101, 810, 0.83f, 1.13f, 1.28f, 0.95f },
-                { "BG1_MGN", 76, 840, 1.28f, 1.48f, 1.44f, 1.33f },
+                { "BG1_GK1", 127, 1460, 1.36f, 1.00f, 1.34f, 1.31f, 0.17f },
+                { "BG1_PST", 110, 890, 0.90f, 1.27f, 1.44f, 1.20f, 0.20f },
+                { "BG1_MGN", 100, 1190, 1.20f, 1.87f, 1.92f, 1.76f, 0.83f },
                 { "BG1_SMG", 114, 1560, 1.28f, 1.01f, 1.24f, 1.12f },
                 { "BG1_SM3", 107, 1040, 1.34f, 0.76f, 1.20f, 1.25f },
                 { "BG1_MP1", 91, 815, 0.76f, 0.96f, 1.30f, 0.98f },
@@ -93,8 +94,8 @@ namespace gameplay
                 { "BG1_M16", 84, 1080, 0.76f, 1.19f, 1.08f, 0.96f },
                 { "BG1_HVY", 95, 1330, 0.77f, 0.96f, 1.19f, 0.00f },
                 { "BG1_AK1", 74, 805, 0.69f, 1.09f, 1.18f, 1.12f },
-                { "BG1_SHG", 88, 1100, 1.46f, 0.84f, 1.04f, 0.88f },
-                { "BG1_RM1", 63, 760, 0.68f, 1.17f, 1.20f, 1.08f },
+                { "BG1_SHG", 97, 1280, 1.42f, 1.02f, 1.35f, 1.08f, 0.91f },
+                { "BG1_RM1", 81, 810, 0.73f, 1.27f, 1.49f, 1.18f, 1.08f },
                 { "BG1_SNR", 68, 962, 1.15f, 1.44f, 1.12f, 0.87f },
             };
             if (weapon == "BG1_BNS")
@@ -118,7 +119,8 @@ namespace gameplay
         /// @param seed Per-shot jitter for the reflection times.
         /// @param duration Relative decay time of this weapon.
         /// @param pressure Round and barrel amplitude feeding the diffuse field.
-        void Reflections(std::span<std::int16_t> out, std::uint32_t seed, float duration, float pressure) noexcept
+        /// @param boom Extra level and decay of the low return.
+        void Reflections(std::span<std::int16_t> out, std::uint32_t seed, float duration, float pressure, float boom) noexcept
         {
             constexpr auto Rate = MuzzleBlast::Rate;
             constexpr std::size_t Millisecond = Rate / 1000;
@@ -134,6 +136,9 @@ namespace gameplay
             const auto far = delay(137.f);
             const float decay = Decay(0.168f * duration);
             float level = 7000.f * pressure;
+            const float lowDecay = Decay(0.168f * duration + 0.074f * boom);
+            float lowLevel = level * 5.4f * boom;
+            const float roomScale = boom > 0.f ? 1.f / 31000.f : 1.f / 32768.f;
             float low = 0.f;
             float band = 0.f;
             float reflected = 0.f;
@@ -157,12 +162,13 @@ namespace gameplay
                 band += 0.19f * (Noise(seed) - band);
                 low += 0.021f * (band - low);
                 const float rise = std::min(1.f, static_cast<float>(i - Start) / (24 * Millisecond));
-                const float wet = reflected + level * (band + 2.8f * low);
-                const float room = 1.f - std::abs(static_cast<float>(out[i])) / 32768.f;
+                const float wet = reflected + level * (band + 2.8f * low) + lowLevel * low;
+                const float room = 1.f - std::abs(static_cast<float>(out[i])) * roomScale;
                 const float mix = out[i] + room * rise * wet;
                 const float fade = std::min(1.f, static_cast<float>(out.size() - 1 - i) / Fade);
                 out[i] = static_cast<std::int16_t>(std::clamp(mix * fade, -31000.f, 31000.f));
                 level *= decay;
+                lowLevel *= lowDecay;
             }
         }
 
@@ -339,8 +345,8 @@ namespace gameplay
         const float sustain = 0.009f * presence;
         const float gasLoss = Decay(0.032f * duration + sustain);
         const float barkLoss = Decay(0.053f * duration + sustain);
-        const float midLoss = Decay(0.088f * spread + sustain);
-        const float bassLoss = Decay(0.095f * spread + sustain);
+        const float midLoss = Decay(0.088f * spread + sustain + 0.045f * voice.Boom);
+        const float bassLoss = Decay(0.095f * spread + sustain + 0.040f * voice.Boom);
         const float swellAt = scaledRate * (0.005f + 0.002f * Noise(seed));
         const float rise = 1.f / (scaledRate * 0.009f);
         const float dcRate = 1.f - std::exp(-Radians * 34.f);
@@ -348,7 +354,7 @@ namespace gameplay
         const float drive = 1.31f * pressure * (1.f + 0.24f * presence);
         // Widen the soft knee for stronger voices. Both bands can peak at
         // once, but the curve always reaches 1.4 with zero slope.
-        const float kneeExtension = 0.12f * presence;
+        const float kneeExtension = 0.12f * presence + 0.065f * voice.Boom;
         const float knee = 1.f - kneeExtension;
         const float ceiling = 1.8f + kneeExtension;
         const float curvature = 0.25f / (0.4f + kneeExtension);
@@ -356,7 +362,7 @@ namespace gameplay
         float rush = 0.44f * voice.Edge + 0.18f * presence;
         float hiss = 0.40f * voice.Edge + 0.13f * presence;
         float barkGain = 0.54f + 0.18f * presence;
-        float mid = 0.21f + 0.11f * presence;
+        float mid = 0.21f + 0.11f * presence + 0.25f * voice.Boom;
         const float bassDrive = drive * voice.Weight;
         // Excite the low resonance with the muzzle front before the turbulent tail.
         bass.Run(-0.19f);
@@ -365,10 +371,10 @@ namespace gameplay
         std::size_t next = 0;
         float dc = 0.f;
         float smooth = 0.f;
-        // Keep the direct discharge short. Reflections then carry it through the rest of the wave.
-        constexpr std::size_t Direct = Rate / 5;
-        constexpr std::size_t Fade = Rate / 20;
-        for (std::size_t i = 0; i < std::min(out.size(), Direct); ++i)
+        // Let the pressure band die away under the reflections.
+        const auto direct = Rate / 5 + static_cast<std::size_t>(0.146f * Rate * voice.Boom);
+        const float fadeLength = Rate / 20 + 0.082f * Rate * voice.Boom;
+        for (std::size_t i = 0; i < std::min(out.size(), direct); ++i)
         {
             if (next < surges.size() && i == surges[next])
             {
@@ -402,7 +408,7 @@ namespace gameplay
             const float limited = sample / std::sqrt(1.f + sample * sample) + bottom / std::sqrt(1.f + bottom * bottom);
             dc += dcRate * (limited - dc);
             smooth += smoothing * (limited - dc - smooth);
-            const float fade = std::min(1.f, static_cast<float>(Direct - 1 - i) / Fade);
+            const float fade = std::min(1.f, static_cast<float>(direct - 1 - i) / fadeLength);
             const float magnitude = std::min(ceiling, std::abs(smooth));
             const float excess = std::max(0.f, magnitude - knee);
             const float peak = magnitude - curvature * excess * excess;
@@ -414,11 +420,11 @@ namespace gameplay
             mid *= midLoss;
             deep *= bassLoss;
         }
-        if (out.size() > Direct)
+        if (out.size() > direct)
         {
-            std::ranges::fill(out.subspan(Direct), 0);
+            std::ranges::fill(out.subspan(direct), 0);
         }
-        Reflections(out, reflectionSeed, std::clamp(duration, 0.78f, 1.32f), pressure * (1.f + 0.31f * presence));
+        Reflections(out, reflectionSeed, std::clamp(duration, 0.78f, 1.32f), pressure * (1.f + 0.31f * presence), voice.Boom);
         return true;
     }
 }

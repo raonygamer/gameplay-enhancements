@@ -156,6 +156,18 @@ int main(int count, char** arguments)
                 return 1;
             }
         }
+        if (p->Weapon == "BG1_MGN" || p->Round == "00_buck")
+        {
+            // The old fixed cutoff left only reflections after 200 ms.
+            const auto wave = std::span(first);
+            const double front = Energy(wave.first(100 * Millisecond));
+            const double boom = Energy(wave.subspan(200 * Millisecond, 100 * Millisecond));
+            if (boom < 0.10 * front || boom > 0.45 * front)
+            {
+                std::fprintf(stderr, "%s: missing boom or excessive sustain\n", name);
+                return 1;
+            }
+        }
         // Short preview buffers must keep the first 60 ms of the full shot.
         for (const auto length : { MuzzleBlast::Minimum, MuzzleBlast::Rate * 3 / 20, MuzzleBlast::Rate / 5, MuzzleBlast::Rate / 4 })
         {
