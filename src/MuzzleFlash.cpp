@@ -299,6 +299,8 @@ namespace gameplay
     void MuzzleFlash::SceneDraw(const runner::nv2a::Kelvin& registers, const runner::shader::nv2a::FragmentShaderKey& fragmentKey, runner::render::DrawCall& call) noexcept
     {
         using runner::render::BlendFactor;
+        if (call.Count == PumpGrip::Count)
+            grip.Fit(call);
         const auto& blend = call.Pipeline.Blend;
         if (!replacing || !blend.Enable || call.State.DepthWrite || blend.SourceColor != BlendFactor::SourceAlpha || blend.DestinationColor != BlendFactor::One ||
             call.Pipeline.Bindings[0].Stride != 28 || fragmentKey.StageProgram != 1 || fragmentKey.FinalInputs0 != 0xC || *replacing != host.Renderer->GetFrameIndex())

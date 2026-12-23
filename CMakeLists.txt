@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.8.35 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.8.36 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
@@ -25,6 +25,7 @@ add_library(gameplay STATIC
     src/NWave.cpp
     src/ProgressFile.cpp
     src/ProjectileTable.cpp
+    src/PumpGrip.cpp
     src/SightMesh.cpp
     src/SPAS12Sight.cpp
     src/SlotOrder.cpp
@@ -98,6 +99,9 @@ if(GAMEPLAY_BUILD_TESTS)
     add_executable(GameplaySightMeshTests tests/SightMeshTest.cpp)
     target_link_libraries(GameplaySightMeshTests PRIVATE gameplay)
     add_test(NAME gameplay-sight-mesh COMMAND GameplaySightMeshTests)
+    add_executable(GameplayPumpGripTests tests/PumpGripTest.cpp)
+    target_link_libraries(GameplayPumpGripTests PRIVATE gameplay)
+    add_test(NAME gameplay-pump-grip COMMAND GameplayPumpGripTests)
     add_executable(GameplayWeaponMotionTests tests/WeaponMotionTest.cpp)
     target_link_libraries(GameplayWeaponMotionTests PRIVATE gameplay)
     add_test(NAME gameplay-weapon-motion COMMAND GameplayWeaponMotionTests)

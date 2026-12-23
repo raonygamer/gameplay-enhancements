@@ -2,6 +2,7 @@
 
 #include <gameplay/FlashProjection.hpp>
 #include <gameplay/FlashTarget.hpp>
+#include <gameplay/PumpGrip.hpp>
 
 #include <foundry/HookGroup.hpp>
 #include <foundry/Mod.hpp>
@@ -94,6 +95,7 @@ namespace gameplay
         float fired = 0;                             ///< First-person shot time on the simulation clock.
         runner::render::TextureHandle noise;         ///< Immutable four-channel noise tile shared by every shot.
         FlashTarget surface;                         ///< Matches the weapon and flash on the playback thread.
+        PumpGrip grip;                               ///< SPAS hand palette for the current draw.
         std::uint32_t seed = 0;                      ///< Advanced only when BLACK accepts a flash.
     };
 }

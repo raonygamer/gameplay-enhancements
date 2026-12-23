@@ -454,18 +454,28 @@ int main()
         sights.Apply(21.7f, 8, model, true, 1.f, pump, pose);
         if (!sights.IsAiming())
             return 46;
-        if (!spas)
-        {
-            const auto at = View(pose, pump, {});
-            const auto right = View(pose, pump, { 1.f, 0.f, 0.f });
-            const auto barrel = View(pose, pump, { 0.f, 0.f, 1.f });
-            if (right[1] - at[1] > -.65f || barrel[0] - at[0] < .32f || barrel[2] - at[2] < .7f)
-                return 48;
-        }
+        // At ejection the whole arm, grip and port must follow BLACK's pose.
+        if (pose.Right != Identity.Right || pose.Up != Identity.Up || pose.Forward != Identity.Forward || pose.Position != Identity.Position)
+            return 48;
         pose = Identity;
         sights.Apply(22.8f, 8, model, true, 1.f, rifle, pose);
         if (!Centred(pose, rifle, rear) || !Centred(pose, rifle, front))
             return 47;
+
+        // Fire at the hip, then press and release aim with the action open.
+        sights.Reset();
+        pose = Identity;
+        sights.Apply(23.f, 9, model, false, 0.f, rifle, pose);
+        sights.Fire(23.f, 9, 5, 1.f);
+        for (const bool held : { true, false, true })
+        {
+            sights.Apply(23.75f, 9, model, held, .8f, pump, pose);
+            if (sights.IsAiming() != held || pose.Position != Identity.Position || pose.Right != Identity.Right || pose.Up != Identity.Up || pose.Forward != Identity.Forward)
+                return 49;
+        }
+        sights.Apply(25.f, 9, model, true, 1.f, rifle, pose);
+        if (!Centred(pose, rifle, rear) || !Centred(pose, rifle, front))
+            return 50;
     }
     return 0;
 }

@@ -312,8 +312,8 @@ namespace gameplay
                     const foundry::GPointer<black::MuzzleTransform> root(cpu.GetRegister(bjit::guest::Register::EDI));
                     if (motion.Active())
                         motion.Apply(world->Timer.Time, weapon.GetAddress(), *root);
-                    if (!(local.Carried.Zoom > 1.f) || !controls.Page.IsEnabled(WeaponSettings::Sights) ||
-                        !weapon->Definition || !weapon->Optics || !local.Rig || !local.Rig->Muzzle)
+                    if (!weapon->Optics || (!(local.Carried.Zoom > 1.f) && weapon->Optics->Zoom != 1.f) ||
+                        !controls.Page.IsEnabled(WeaponSettings::Sights) || !weapon->Definition || !local.Rig || !local.Rig->Muzzle)
                     {
                         sights.Reset();
                         return;
@@ -385,7 +385,7 @@ namespace gameplay
                     {
                         const float share = foundry::fixes::FrameClock::GetShare();
                         const float limit = share > 1.f ? current * std::pow(target / current, 1.f / share) : target;
-                        current = std::min(limit, current * (1.f + weapon->Optics->Rate));
+                        current = std::min(limit, current * (1.f + std::min(.025f, weapon->Optics->Rate)));
                     }
                 };
                 context.Hooks.HookInstruction(Sites[0].Address, [zoom](auto& cpu)

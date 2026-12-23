@@ -39,7 +39,7 @@ namespace gameplay
             return owner != 0 && aimed;
         }
 
-        /// Discard the reference pose on unequip, loss of the rig or return to the hip.
+        /// Discard the reference pose on unequip or loss of the rig.
         void Reset() noexcept
         {
             owner = 0;

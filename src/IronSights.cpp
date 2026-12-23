@@ -53,7 +53,6 @@ namespace gameplay
             float Climb = 0.f;             ///< Extra pitch per metre of rearward travel.
             float Burst = 0.f;             ///< Peak pitch added per automatic shot, in radians.
             float ExtraRise = 0.f;         ///< Extra rise for a short firing clip, in radians.
-            float PumpTurn = 0.f;          ///< Share of the Remington receiver turn to keep.
             bool Pump = false;             ///< Follow the shotgun through the full pump stroke.
             bool Recock = false;           ///< Follow the wrist through the hammer stroke.
 
@@ -185,7 +184,7 @@ namespace gameplay
             case *black::ResourceKey::Encode("BG1_RM1"):
             case *black::ResourceKey::Encode("BG1_RM5"): {
                 // The pump stroke rolls the receiver past vertical.
-                constexpr Recoil Kick{ .Scale = .45f, .Travel = .14f, .GripToMuzzle = .65f, .ReturnStart = 1.38f, .ReturnEnd = 1.7f, .MinimumAlignment = -.5f, .ExtraRise = .04f, .PumpTurn = .55f, .Pump = true };
+                constexpr Recoil Kick{ .Scale = .45f, .Travel = .14f, .GripToMuzzle = .65f, .ReturnStart = 1.38f, .ReturnEnd = 1.7f, .MinimumAlignment = -.5f, .ExtraRise = .04f, .Pump = true };
                 static const SightLine Remington({ -.0000525f, .085018f, .227769f }, { -.0001855f, .08861f, .694146f }, { 0.f, .05869277f, .78988646f }, Kick, .29f);
                 return &Remington;
             }
@@ -310,14 +309,14 @@ namespace gameplay
     void IronSights::Apply(float time, std::uint32_t weapon, std::uint64_t model, bool aiming, float zoom, const black::MuzzleTransform& muzzle, black::MuzzleTransform& pose, bool suppressed) noexcept
     {
         const auto* line = Find(model, suppressed);
-        if (!weapon || !line || !(zoom > 0.f))
+        if (!weapon || !line || (!(zoom > 0.f) && !line->Kick.Pump))
         {
             Reset();
             return;
         }
         if (owner != weapon || key != model || hasSuppressor != suppressed || time < last)
         {
-            if (!aiming)
+            if (!aiming && !line->Kick.Pump)
             {
                 Reset();
                 return;
@@ -326,13 +325,37 @@ namespace gameplay
             key = model;
             hasSuppressor = suppressed;
             fired = -1.f;
+            reference = muzzle;
         }
         last = time;
-        aimed = aiming;
+        aimed = aiming && zoom > 0.f;
 
         const auto& kick = line->Kick;
         const float elapsed = time - fired;
         const bool active = fired >= 0.f && elapsed >= 0.f && elapsed < kick.ReturnEnd;
+        // Keep the shot clock across aim transitions. BLACK drives the
+        // pump, hands and sleeve together and ejects into the original view.
+        // Release alignment before the receiver turns, then shoulder it again
+        // as the action closes. At full extension keep the exact authored pose.
+        if (kick.Pump)
+        {
+            if (active)
+            {
+                const float stroke = Smooth((elapsed - .22f) / .28f) * kick.Recovery(elapsed);
+                zoom = std::min(zoom, 1.f) * (1.f - stroke);
+            }
+            // The title's exponential zoom-out can settle a few ulps above 1x.
+            if (!(zoom > .0001f))
+            {
+                if (!active)
+                {
+                    elevation = muzzle.Forward[1];
+                    origin = muzzle.Position;
+                    reference = muzzle;
+                }
+                return;
+            }
+        }
         // Follow the hammer even during aim-out. Otherwise releasing aim snaps
         // back to the pose before the shot. Freeze the last aligned frame for
         // ordinary aim-out so that reloading can move the gun independently.
@@ -405,16 +428,6 @@ namespace gameplay
         }
         else
         {
-            if (kick.PumpTurn > 0.f)
-            {
-                // The Remington rolls past vertical on the pump stroke. Carry
-                // the forearm with it instead of sweeping it across the eye.
-                const float weight = kick.PumpTurn * recovery;
-                yaw += .76f * weight * std::atan2(reference.Forward[0], reference.Forward[2]);
-                roll += weight * (std::atan2(reference.Right[1], reference.Up[1]) - bank);
-            }
-            else if (kick.Pump)
-                roll += .3f * (reference.Right[1] - bank) * recovery;
             pitch = std::clamp(pitch + lift * rise * (rise < 0.f ? .11f : 1.f), -.4f, .4f);
         }
         auto target = Orientation(std::clamp(pitch, -.8f, .8f), line->Yaw + yaw, roll);
