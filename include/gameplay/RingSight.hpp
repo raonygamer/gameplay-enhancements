@@ -12,8 +12,8 @@ namespace gameplay
         Vector Center; ///< Rear window in clip space.
         Vector Right;  ///< Horizontal half extent in clip space.
         Vector Up;     ///< Vertical half extent in clip space.
-        Vector View;   ///< Eye to window in sight coordinates and collector illumination.
-        Vector Lens;   ///< Half extents and tunnel length in metres, then whether glow has run.
+        Vector View;   ///< Eye to window in sight coordinates and fallback model illumination.
+        Vector Lens;   ///< Window half extents, tunnel length and corner cut in metres.
 
         /// @param constants The same camera and bone rows consumed by the housing draw.
         /// @return Whether the rear glass faces the eye and can reach the viewport.

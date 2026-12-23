@@ -1,6 +1,7 @@
 #version 450
 
 layout(set = 0, binding = 2) uniform sampler2D grain;
+layout(set = 0, binding = 3) uniform sampler2D collector;
 layout(location = 0) in vec2 plane;
 layout(location = 1) flat in vec4 view;
 layout(location = 2) flat in vec4 lens;
@@ -9,7 +10,7 @@ layout(location = 0) out vec4 color;
 float clearance(vec2 at)
 {
     vec2 side = lens.xy - abs(at);
-    return min(min(side.x, side.y), (side.x + side.y - .0012) * .707107);
+    return min(min(side.x, side.y), (side.x + side.y - lens.w) * .707107);
 }
 
 // Thin scuffs in the coating, tapered at both ends and filtered at distance.
@@ -27,8 +28,9 @@ void main()
     float px = max(length(dFdx(ray)), length(dFdy(ray)));
     float pixel = max(.00001, px * view.z);
     float rear = clearance(plane);
-    float front = clearance(plane + ray * lens.z);
-    float day = smoothstep(.09, .31, view.w);
+    float front = lens.y - length(plane + ray * lens.z);
+    vec4 field = textureLod(collector, vec2(.5), 0.);
+    float day = field.a > .5 ? smoothstep(.065, .22, field.r) : smoothstep(.09, .31, view.w);
 
     // The wipe pattern, dust and scratches stay on the rear glass. Fade
     // the fine detail below a pixel instead of letting it sparkle at the hip.
@@ -65,19 +67,18 @@ void main()
     float center = radius - max(.00051, px * .78);
     float daylight = min(outer, min(inner, center));
     vec2 a = abs(ray);
-    float bars = max(max(.003 - a.x, a.x - .017), a.y - .00075);
-    float stem = max(max(ray.y + .003, -ray.y - .019), a.x - .00075);
+    float bars = max(max(.0033 - a.x, a.x - .02618), a.y - .001);
+    float stem = max(max(ray.y + .0033, -ray.y - .02618), a.x - .001);
     float night = min(bars, stem);
     float blur = max(.00047, .77 * px);
-    float ink = mix(1. - smoothstep(-blur, blur, night),
-                    1. - smoothstep(-blur, blur, daylight), day);
+    float rings = (1. - smoothstep(-blur, blur, daylight)) * smoothstep(.04, .58, day);
+    float tritium = (1. - smoothstep(-blur, blur, night)) * (1. - smoothstep(.42, .96, day));
     float through = smoothstep(0., pixel * (1. + lens.z / view.z), front);
+    // The aperture stops the field inside the rectangular rear window.
+    // Keep the surface reflections and wear over the dark inner wall.
+    shade = mix(.96, shade, through);
     float scatter = 1. - smoothstep(0., 4. * blur, daylight);
-    // Keep a narrow absorbing layer under the strokes. BLACK clips
-    // bright clouds to white on the display ramp after this draw.
-    // A pane drawn after the muzzle flash already bypasses glow.
-    // Reduce absorption there to keep the same apparent line weight.
-    shade += (1. - shade) * mix(.79, .53, lens.w) * day * through * scatter;
-    vec3 mark = mix(vec3(.21, .65, .38), vec3(.63, .61, .50), day);
-    color = mix(vec4(glass, shade), vec4(mark, 1.), ink * through * .9) * smoothstep(0., pixel, rear);
+    shade += (1. - shade) * .53 * day * through * scatter;
+    vec4 pane = mix(vec4(glass, shade), vec4(.63, .63, .63, 1.), rings * through * .9);
+    color = mix(pane, vec4(.50, .19, .065, 1.), tritium * through * .9) * smoothstep(0., pixel, rear);
 }

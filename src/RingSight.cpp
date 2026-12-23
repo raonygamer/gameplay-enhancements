@@ -44,7 +44,7 @@ namespace gameplay
         const auto& light = constants[5];
         View = { det(Center, Up, axis) / scale, det(Right, Center, axis) / scale, det(Right, Up, Center) / scale,
                  std::clamp(.21f * light[0] + .72f * light[1] + .07f * light[2], 0.f, 1.f) };
-        Lens = { SightMesh::Width, SightMesh::Height, SightMesh::Tunnel, 0.f };
+        Lens = { SightMesh::Width, SightMesh::Height, SightMesh::Tunnel, .0012f };
         // The glass is still visible when the front opening is occluded.
         // Cull only back views and quads wholly outside the viewport.
         if (!(View[2] > .02f))

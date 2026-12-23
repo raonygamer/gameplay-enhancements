@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.8.38 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.8.39 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
@@ -62,7 +62,7 @@ add_library(GameplayEnhancements SHARED
 find_program(GAMEPLAY_GLSLC glslc HINTS "$ENV{VULKAN_SDK}/Bin"
     "$ENV{ANDROID_NDK_HOME}/shader-tools/linux-x86_64" "$ENV{ANDROID_NDK_HOME}/shader-tools/windows-x86_64"
     NO_CMAKE_FIND_ROOT_PATH REQUIRED)
-foreach(stage Muzzle.vert Muzzle.frag Vent.vert Vent.frag Ring.vert Ring.frag)
+foreach(stage Muzzle.vert Muzzle.frag Vent.vert Vent.frag Ring.vert Ring.frag Collector.vert Collector.frag)
     set(source "${CMAKE_CURRENT_SOURCE_DIR}/assets/shaders/${stage}")
     set(output "${CMAKE_CURRENT_BINARY_DIR}/shaders/${stage}.inc")
     add_custom_command(OUTPUT "${output}"

@@ -8,8 +8,6 @@
 #include <foundry/black/ResourceKey.hpp>
 #include <foundry/black/Weapon.hpp>
 
-#include <foundry/game/CodeSearch.hpp>
-
 #include <runner/d3d/Direct3D.hpp>
 #include <runner/nv2a/GPUThread.hpp>
 #include <runner/render/Backend.hpp>
@@ -42,8 +40,7 @@ namespace gameplay
         };
 
         constexpr std::byte BeginFlashes = std::byte{ 1 }; ///< Start of the world particle list.
-        constexpr std::byte EndWeapon = std::byte{ 2 };    ///< The skinned weapon and hands have written their depth.
-        constexpr std::byte LateGlass = std::byte{ 3 };    ///< Active flash stage with no billboard to draw.
+        constexpr std::byte Glass = std::byte{ 2 };        ///< Pane without a player billboard.
 
         /// @param definition Weapon selected for the first-person flash.
         /// @return Whether it supplies a particle effect in place of a textured quad.
@@ -85,6 +82,13 @@ namespace gameplay
             ;
         constexpr std::uint32_t RingFragment[] =
 #include "Ring.frag.inc"
+            ;
+
+        constexpr std::uint32_t CollectorVertex[] =
+#include "Collector.vert.inc"
+            ;
+        constexpr std::uint32_t CollectorFragment[] =
+#include "Collector.frag.inc"
             ;
 
         /// Identified by its size, distinct from any number of regular flash records.
@@ -145,6 +149,13 @@ namespace gameplay
         {
             ringVertex = renderer.CreateShader(ShaderStage::Vertex, RingVertex);
             ringFragment = renderer.CreateShader(ShaderStage::Fragment, RingFragment);
+            if (ringVertex && ringFragment)
+            {
+                collectorVertex = renderer.CreateShader(ShaderStage::Vertex, CollectorVertex);
+                collectorFragment = renderer.CreateShader(ShaderStage::Fragment, CollectorFragment);
+                if (collectorVertex && collectorFragment)
+                    collector = renderer.CreateTarget({ { 1, 1 }, Format::BGRA8 });
+            }
             ObserveActors(context);
         }
 
@@ -230,20 +241,9 @@ namespace gameplay
         {
             Capture(cpu);
         });
-        // BLACK sets this byte for the duration of the viewmodel draw if
-        // the first-person flash stage is active. A deferred weapon is
-        // already in front of the flash. Keep the ordinary in-pass draw
-        // on builds where the flag cannot be identified.
-        constexpr foundry::game::CodeSite Active = { { 0x001EE95E }, "8A 88 B9 E2 04 00 8B 35 ? ? ? ? 80 F9 03 0F 9C C1 81 C6 E4 CA 00 00 88 0D ? ? ? ? E8 ? ? ? ? C6 05 ? ? ? ? 00" };
-        const foundry::game::CodeSearch code(*host.Machine);
-        foundry::GPointer<const std::uint8_t> active;
-        if (HasRingSight() && code.Matches(Active.Address, Active.Code))
-        {
-            const auto flag = bjit::guest::Load<std::uint32_t>(Active.Address + 26);
-            if (flag && flag == bjit::guest::Load<std::uint32_t>(Active.Address + 37))
-                active = foundry::GPointer<const std::uint8_t>(flag);
-        }
-        context.Hooks.HookFunction(black::DrawList::Draw, [this, active](auto& original, foundry::GPointer<black::DrawList> list)
+        // Both the scene effects and the hands must precede the glass.
+        // BLACK can draw the viewmodel on either side of the effects.
+        context.Hooks.HookFunction(black::DrawList::Draw, [this](auto& original, foundry::GPointer<black::DrawList> list)
         {
             const auto* display = black::Display::Get();
             if (display && list.Get() == display->SceneLists.data() && count && frame == *black::GameTimer::Frame && display->Camera.Render)
@@ -258,9 +258,9 @@ namespace gameplay
             const auto definition = world->Local.Carried.Weapon->Definition;
             if (!definition || !SightMesh::IsP90(definition->Name))
                 return;
-            waitForFlash = active && *active && effectsFrame != *black::GameTimer::Frame;
+            waitForFlash = effectsFrame != *black::GameTimer::Frame;
             if (!waitForFlash)
-                host.Direct3D->MarkPass(*this, { &EndWeapon, 1 });
+                host.Direct3D->MarkPass(*this, { &Glass, 1 });
         });
         context.Hooks.HookInstruction(ActorSites[1].Address, [this](bjit::hook::InstructionContext&)
         {
@@ -269,14 +269,14 @@ namespace gameplay
             visible = count = 0;
             effectsFrame = *black::GameTimer::Frame;
         });
-        // The call at 0x178CE6 can return without a billboard for a
-        // zero-alpha stage or a hidden muzzle. Never drop the glass.
-        if (active)
+        // A player billboard consumes the pane in its own pass. If the
+        // call at 0x178CE6 drew nothing, submit just the pane on return.
+        if (HasRingSight())
             context.Hooks.HookInstruction(ActorSites[1].Address + 11, [this](bjit::hook::InstructionContext&)
             {
                 if (waitForFlash)
                 {
-                    host.Direct3D->MarkPass(*this, { &LateGlass, 1 });
+                    host.Direct3D->MarkPass(*this, { &Glass, 1 });
                     waitForFlash = false;
                 }
             });
@@ -343,19 +343,10 @@ namespace gameplay
         {
             if (data.front() == BeginFlashes)
                 replacing = host.Renderer->GetFrameIndex();
-            else if (data.front() == LateGlass && sightFrame == host.Renderer->GetFrameIndex())
+            else if (data.front() == Glass && sightFrame == host.Renderer->GetFrameIndex())
             {
                 sightFrame.reset();
-                sight.Projection.Lens[3] = 1.f;
                 return std::as_bytes(std::span(&sight.Projection, 1));
-            }
-            else if (data.front() == EndWeapon)
-            {
-                // The rear pane reflects across the inner walls. Depth still
-                // hides the glass under the lip or a passing hand.
-                if (sightFrame == host.Renderer->GetFrameIndex() && host.Renderer->IsInPass())
-                    host.Renderer->Draw(glass);
-                sightFrame.reset();
             }
             return {};
         }
@@ -367,7 +358,6 @@ namespace gameplay
         if (!actors && data.size() == sizeof(FlashProjection) && sightFrame == current)
         {
             sightFrame.reset();
-            sight.Projection.Lens[3] = 1.f;
             std::memcpy(&sight.Flash, data.data(), data.size());
             return std::as_bytes(std::span(&sight, 1));
         }
@@ -376,7 +366,6 @@ namespace gameplay
 
     void MuzzleFlash::CaptureSight(const runner::nv2a::Kelvin& registers, const runner::render::DrawCall& call) noexcept
     {
-        using namespace runner::render;
         if (!HasRingSight() || call.Pipeline.Bindings[0].Stride != 36 || call.WideIndices ||
             call.Indices.size() != SightMesh::Equipped * 2 || !call.Pipeline.Blend.WriteMask)
             return;
@@ -385,27 +374,8 @@ namespace gameplay
         if (std::memcmp(call.Indices.data() + 4987 * 2, rim, sizeof(rim)))
             return;
         sightFrame.reset();
-        auto& lens = sight.Projection;
-        if (!lens.Project(registers.GetConstants()))
-            return;
-        auto& draw = glass;
-        draw.Count = 6;
-        draw.Pipeline.VertexShader = ringVertex;
-        draw.Pipeline.FragmentShader = ringFragment;
-        draw.Pipeline.ColorFormat = call.Pipeline.ColorFormat;
-        draw.Pipeline.DepthFormat = call.Pipeline.DepthFormat;
-        draw.Pipeline.MaterialFormat = call.Pipeline.MaterialFormat;
-        draw.Pipeline.Samples = call.Pipeline.Samples;
-        draw.Pipeline.Blend.Enable = true;
-        draw.Pipeline.Blend.DestinationColor = BlendFactor::InverseSourceAlpha;
-        draw.Pipeline.Blend.WriteMask = 7;
-        draw.State = call.State;
-        draw.State.Cull = CullMode::None;
-        draw.State.DepthWrite = false;
-        draw.State.Stencil = {};
-        draw.VertexUniforms.Bytes = std::as_bytes(std::span(&lens, 1));
-        draw.Textures[0].Texture = noise;
-        sightFrame = host.Renderer->GetFrameIndex();
+        if (sight.Projection.Project(registers.GetConstants()))
+            sightFrame = host.Renderer->GetFrameIndex();
     }
 
     void MuzzleFlash::SceneDraw(const runner::nv2a::Kelvin& registers, const runner::shader::nv2a::FragmentShaderKey& fragmentKey, runner::render::DrawCall& call) noexcept
@@ -439,6 +409,11 @@ namespace gameplay
             host.GPU->DetachScene(*this);
         renderer.RemoveObserver(*this);
         renderer.DestroyTexture(noise);
+        renderer.DestroyTarget(collector);
+        if (collectorVertex)
+            renderer.DestroyShader(collectorVertex);
+        if (collectorFragment)
+            renderer.DestroyShader(collectorFragment);
         if (ringVertex)
             renderer.DestroyShader(ringVertex);
         if (ringFragment)
@@ -454,6 +429,25 @@ namespace gameplay
         surface.Observe(pass);
     }
 
+    void MuzzleFlash::CollectLight(runner::render::Backend& backend, const runner::render::PassInfo& pass) const
+    {
+        using namespace runner::render;
+        // Read the finished scene before opening it again for the lens.
+        // Sampling the active attachment would copy the entire frame.
+        const PassInfo meter = { .Frame = pass.Frame, .Index = pass.Index, .Color = collector, .Size = { 1, 1 } };
+        DrawCall draw = {};
+        draw.Count = 3;
+        draw.Pipeline.VertexShader = collectorVertex;
+        draw.Pipeline.FragmentShader = collectorFragment;
+        draw.Pipeline.ColorFormat = Format::BGRA8;
+        draw.State.Viewport = { 0, 0, 1, 1 };
+        draw.State.Scissor = draw.State.Viewport;
+        draw.Textures[0].Target = pass.Color;
+        backend.BeginPass(meter);
+        backend.Draw(meter, draw);
+        backend.EndPass(meter);
+    }
+
     void MuzzleFlash::MarkedPass(runner::render::Backend& backend, const runner::render::PassInfo& pass, std::span<const std::byte> data)
     {
         using namespace runner::render;
@@ -463,6 +457,8 @@ namespace gameplay
         const bool coated = data.size() == sizeof(SightShot) || data.size() == sizeof(RingSight);
         if (!target || data.empty() || (!coated && !vented && data.size() % sizeof(FlashProjection)))
             return;
+        if (coated && collector)
+            CollectLight(backend, pass);
         DrawCall draw = {};
         draw.Count = 6;
         draw.Pipeline.VertexShader = vertex;
@@ -505,6 +501,7 @@ namespace gameplay
             draw.Pipeline.VertexShader = ringVertex;
             draw.Pipeline.FragmentShader = ringFragment;
             draw.VertexUniforms.Bytes = pane;
+            draw.Textures[1].Target = collector;
             backend.Draw(*target, draw);
         }
         backend.EndPass(*target);

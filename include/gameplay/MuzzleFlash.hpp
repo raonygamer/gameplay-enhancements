@@ -85,6 +85,11 @@ namespace gameplay
         /// @param pass Just completed attachments.
         void PassEnd(runner::render::Backend& backend, const runner::render::PassInfo& pass) override;
 
+        /// Measures the forward light for both markings of the P90 in a single pixel.
+        /// @param backend Renderer playing this frame.
+        /// @param pass Completed scene before the first-person flash.
+        void CollectLight(runner::render::Backend& backend, const runner::render::PassInfo& pass) const;
+
         /// Submits the flash against the depth of the same frame and colour target.
         /// @param backend Renderer playing this frame.
         /// @param pass Last pass before the billboard draw, sometimes colour only.
@@ -108,21 +113,23 @@ namespace gameplay
             RingSight Projection;  ///< Recorded bone projection, copied with the flash.
         };
 
-        SightShot sight;                           ///< Projection from the housing draw on the recording thread.
-        runner::render::DrawCall glass;            ///< Lens draw borrowing only the stored projection.
-        std::optional<std::uint64_t> sightFrame;   ///< Frame awaiting the end of the viewmodel list.
-        std::optional<std::uint64_t> replacing;    ///< Recording thread only. Frame currently drawing replacement effects.
-        runner::Context& host;                     ///< Services borrowed until mod shutdown.
-        runner::render::ShaderHandle vertex;       ///< Projects the local plane.
-        runner::render::ShaderHandle fragment;     ///< Evaluates emission and cooling smoke.
-        runner::render::ShaderHandle gapVertex;    ///< Projects the local opening and any rim strips.
-        runner::render::ShaderHandle gapFragment;  ///< Venting gas and reflected light.
-        runner::render::ShaderHandle ringVertex;   ///< Projects the lens with the P90.
-        runner::render::ShaderHandle ringFragment; ///< Collimated reticle and glass.
-        float fired = 0;                           ///< First-person shot time on the simulation clock.
-        runner::render::TextureHandle noise;       ///< Immutable four-channel noise tile shared by every shot.
-        FlashTarget surface;                       ///< Matches the weapon and flash on the playback thread.
-        PumpGrip grip;                             ///< SPAS hand palette for the current draw.
-        std::uint32_t seed = 0;                    ///< Advanced only when BLACK accepts a flash.
+        SightShot sight;                                ///< Projection from the housing draw on the recording thread.
+        std::optional<std::uint64_t> sightFrame;        ///< Frame awaiting the end of the viewmodel list.
+        std::optional<std::uint64_t> replacing;         ///< Recording thread only. Frame currently drawing replacement effects.
+        runner::Context& host;                          ///< Services borrowed until mod shutdown.
+        runner::render::ShaderHandle vertex;            ///< Projects the local plane.
+        runner::render::ShaderHandle fragment;          ///< Evaluates emission and cooling smoke.
+        runner::render::ShaderHandle gapVertex;         ///< Projects the local opening and any rim strips.
+        runner::render::ShaderHandle gapFragment;       ///< Venting gas and reflected light.
+        runner::render::ShaderHandle ringVertex;        ///< Projects the lens with the P90.
+        runner::render::ShaderHandle ringFragment;      ///< Collimated reticle and glass.
+        runner::render::ShaderHandle collectorVertex;   ///< Covers the single light sample.
+        runner::render::ShaderHandle collectorFragment; ///< Forward illumination of the P90 sight.
+        runner::render::TargetHandle collector;         ///< Shared by all fragments of this frame's lens.
+        float fired = 0;                                ///< First-person shot time on the simulation clock.
+        runner::render::TextureHandle noise;            ///< Immutable four-channel noise tile shared by every shot.
+        FlashTarget surface;                            ///< Matches the weapon and flash on the playback thread.
+        PumpGrip grip;                                  ///< SPAS hand palette for the current draw.
+        std::uint32_t seed = 0;                         ///< Advanced only when BLACK accepts a flash.
     };
 }
