@@ -1,7 +1,6 @@
 #pragma once
 
 #include <foundry/Mod.hpp>
-#include <foundry/game/CodeSearch.hpp>
 #include <foundry/ui/options/ModSettingsPage.hpp>
 
 namespace gameplay
@@ -24,8 +23,7 @@ namespace gameplay
         };
 
         /// @param context Settings directory and section for this mod.
-        /// @param code Loaded title used to verify the sniper scope text bindings.
-        WeaponSettings(foundry::ModContext& context, const foundry::game::CodeSearch& code);
+        explicit WeaponSettings(foundry::ModContext& context);
 
         /// Releases the camera overrides before removing the menu rows.
         ~WeaponSettings();
@@ -34,9 +32,6 @@ namespace gameplay
 
     private:
         /// Publishes the weapon choices on load and after menu changes.
-        void ApplyZoom() noexcept;
-
-        bool scopeLabels = false; ///< The scope registration hook matches this title.
-        bool stages = false;      ///< The WA2000 has a custom maximum.
+        void ApplyZoom() const noexcept;
     };
 }

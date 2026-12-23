@@ -179,7 +179,7 @@ namespace gameplay
             /// @param code Search over the loaded title image.
             Gameplay(foundry::ModContext& context, const foundry::game::CodeSearch& code) :
                 texts(foundry::GetRuntime().GetTexts().Attach(context.ID, context.Directory)),
-                controls(context, code)
+                controls(context)
             {
                 if (!texts || !texts->Asset(Translations))
                 {
