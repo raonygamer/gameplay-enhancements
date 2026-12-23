@@ -37,6 +37,14 @@ namespace gameplay
         /// frame preserves independent slide, hammer and cylinder animations.
         void Apply(float time, std::uint32_t weapon, std::uint64_t model, bool aiming, float zoom, const black::MuzzleTransform& muzzle, black::MuzzleTransform& pose, bool suppressed = false, const black::Vector4& feet = {}, float strength = 1.f) noexcept;
 
+        /// Places a newly ejected case at the port of the last displayed weapon.
+        /// @param time Simulation time of the ejection event.
+        /// @param weapon Equipped instance.
+        /// @param model First-person resource key.
+        /// @param port Copy of the animated ejection attachment in model space.
+        /// @return Whether the attachment was transformed into the aligned view.
+        bool Eject(float time, std::uint32_t weapon, std::uint64_t model, black::MuzzleTransform& port) const noexcept;
+
         /// @return Whether a valid sight picture is replacing the HUD dot.
         bool IsAiming() const noexcept
         {
@@ -82,25 +90,27 @@ namespace gameplay
         /// @param strength Weapon Motion multiplier.
         void Sway(black::MuzzleTransform& target, float strength) const noexcept;
 
-        float footX = 0.f;                     ///< Last horizontal position, in metres.
-        float footZ = 0.f;                     ///< Last forward position, in metres.
-        float stride = 0.f;                    ///< Phase of one left-right stride in radians.
-        float pace = 0.f;                      ///< Smoothed fraction of a full walking pace.
-        bool aimed = false;                    ///< Aim input, independent of the zoom easing back to the hip.
-        bool hasSuppressor = false;            ///< Attachment used to calibrate this reference pose.
-        std::uint32_t owner = 0;               ///< Instance that supplied the resting transform.
-        std::uint64_t key = 0;                 ///< Also identifies changes that reuse an instance.
-        black::MuzzleTransform reference = {}; ///< Attachment at the last aligned frame.
-        float elevation = 0.f;                 ///< Vertical barrel component before the kick.
-        black::Vector4 origin = {};            ///< Resting grip or muzzle before the kick, in metres.
-        float bank = 0.f;                      ///< Vertical component of the resting right axis.
-        float last = 0.f;                      ///< Last aim sample on the level clock.
-        float fired = -1.f;                    ///< Time of the latest kick.
-        Impulse lateral;                       ///< Signed horizontal impulse.
-        Impulse twist;                         ///< Signed twist about the bore.
-        Impulse climb;                         ///< Additional vertical response through a burst.
-        float motion = 0.f;                    ///< Extra motion requested for this shot.
-        float turn = 0.f;                      ///< Left turn while drawing the hammer, in radians.
-        float lift = 1.f;                      ///< Scale of the native pitch impulse.
+        float footX = 0.f;                       ///< Last horizontal position, in metres.
+        float footZ = 0.f;                       ///< Last forward position, in metres.
+        float stride = 0.f;                      ///< Phase of one left-right stride in radians.
+        float pace = 0.f;                        ///< Smoothed fraction of a full walking pace.
+        bool aimed = false;                      ///< Aim input, independent of the zoom easing back to the hip.
+        bool hasSuppressor = false;              ///< Attachment used to calibrate this reference pose.
+        std::uint32_t owner = 0;                 ///< Instance that supplied the resting transform.
+        std::uint64_t key = 0;                   ///< Also identifies changes that reuse an instance.
+        black::MuzzleTransform reference = {};   ///< Attachment at the last aligned frame.
+        black::MuzzleTransform alignedPose = {}; ///< Model transform at the last successful alignment.
+        bool aligned = false;                    ///< False during the unaligned part of a pump stroke.
+        float elevation = 0.f;                   ///< Vertical barrel component before the kick.
+        black::Vector4 origin = {};              ///< Resting grip or muzzle before the kick, in metres.
+        float bank = 0.f;                        ///< Vertical component of the resting right axis.
+        float last = 0.f;                        ///< Last aim sample on the level clock.
+        float fired = -1.f;                      ///< Time of the latest kick.
+        Impulse lateral;                         ///< Signed horizontal impulse.
+        Impulse twist;                           ///< Signed twist about the bore.
+        Impulse climb;                           ///< Additional vertical response through a burst.
+        float motion = 0.f;                      ///< Extra motion requested for this shot.
+        float turn = 0.f;                        ///< Left turn while drawing the hammer, in radians.
+        float lift = 1.f;                        ///< Scale of the native pitch impulse.
     };
 }

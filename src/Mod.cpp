@@ -285,6 +285,7 @@ namespace gameplay
                 page->Add(controls.Page.MakeRow(WeaponSettings::Sights), 810);
                 ObserveSightMeshes(context, code);
                 ObserveShotgunAim(context, code);
+                ObserveEjection(context, code);
                 // The reticle update blends two layers. XMM0 holds each layer's
                 // final opacity just before the store at 0x139F2E. BLACK already
                 // writes zero on the other path and rebuilds both on every update.
@@ -324,6 +325,33 @@ namespace gameplay
                     const float zoom = (local.Carried.Zoom - 1.f) / (target - 1.f);
                     const float strength = float(controls.Page.Value(WeaponSettings::Motion)) * .01f;
                     sights.Apply(world->Timer.Time, weapon.GetAddress(), weapon->Definition->Name, weapon->Aiming, zoom, local.Rig->Muzzle->Local, *root, weapon->Suppressed, local.Position, strength);
+                });
+            }
+
+            /// Aligns the case once, before BLACK computes its launch velocity.
+            /// @param context Hooks for the lifetime of the mod.
+            /// @param code Search for the case pool insertion.
+            /// @note USA 0x162FEC reads the character at EBP+8. At 0x163035 BLACK has copied the
+            ///       local port from the rig to ESP+0x60 and kept its forward axis in XMM6.
+            ///       The animation event precedes the next weapon pose update at 0x1E6757.
+            void ObserveEjection(foundry::ModContext& context, const foundry::game::CodeSearch& code)
+            {
+                constexpr foundry::game::CodeSite Ejection[] = { { { 0x00163035 }, "33 DB 8D 41 30 8D 9B 00 00 00 00 83 38 00 74 14 43 05 80 00 00 00 83 FB 0E" } };
+                if (!foundry::game::Present(code, "case ejection", Ejection))
+                    return;
+                context.Hooks.HookInstruction(Ejection[0].Address, [this](bjit::hook::InstructionContext& cpu)
+                {
+                    using bjit::guest::Register;
+                    const auto* world = black::World::Get();
+                    const foundry::GPointer<const foundry::GPointer<black::Character>> character(cpu.GetRegister(Register::EBP) + 8);
+                    if (!world || character->Get() != &world->Local)
+                        return;
+                    const auto weapon = world->Local.Carried.Weapon;
+                    const foundry::GPointer<black::MuzzleTransform> port(cpu.GetRegister(Register::ESP) + 0x60);
+                    if (!weapon || !weapon->Definition || !sights.Eject(world->Timer.Time, weapon.GetAddress(), weapon->Definition->Name, *port))
+                        return;
+                    for (unsigned i = 0; i < 3; ++i)
+                        cpu.GetXMM(6).F32[i] = port->Forward[i];
                 });
             }
 

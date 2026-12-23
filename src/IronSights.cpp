@@ -371,8 +371,28 @@ namespace gameplay
         target.Position[2] += Pivot;
     }
 
+    bool IronSights::Eject(float time, std::uint32_t weapon, std::uint64_t model, black::MuzzleTransform& port) const noexcept
+    {
+        if (!aligned || !owner || owner != weapon || key != model || time < last)
+            return false;
+        const auto rotate = [&](black::Vector4& axis)
+        {
+            const auto local = axis;
+            for (unsigned i = 0; i < 3; ++i)
+                axis[i] = alignedPose.Right[i] * local[0] + alignedPose.Up[i] * local[1] + alignedPose.Forward[i] * local[2];
+        };
+        rotate(port.Right);
+        rotate(port.Up);
+        rotate(port.Forward);
+        rotate(port.Position);
+        for (unsigned i = 0; i < 3; ++i)
+            port.Position[i] += alignedPose.Position[i];
+        return true;
+    }
+
     void IronSights::Apply(float time, std::uint32_t weapon, std::uint64_t model, bool aiming, float zoom, const black::MuzzleTransform& muzzle, black::MuzzleTransform& pose, bool suppressed, const black::Vector4& feet, float strength) noexcept
     {
+        aligned = false;
         const auto* line = Find(model, suppressed);
         if (!weapon || !line || (!(zoom > 0.f) && !line->Kick.Pump))
         {
@@ -406,7 +426,7 @@ namespace gameplay
         const float elapsed = time - fired;
         const bool active = fired >= 0.f && elapsed >= 0.f && elapsed < kick.ReturnEnd;
         // Keep the shot clock across aim transitions. BLACK drives the
-        // pump, hands and sleeve together and ejects into the original view.
+        // pump, hands and sleeve together through the ejection event.
         // Release alignment before the receiver turns, then shoulder it again
         // as the action closes. At full extension keep the exact authored pose.
         if (kick.Pump)
@@ -446,15 +466,22 @@ namespace gameplay
         auto grip = reference.Position;
         for (unsigned i = 0; i < 3; ++i)
             grip[i] -= lever * reference.Forward[i];
+        const auto applyPose = [&](black::MuzzleTransform& target)
+        {
+            Sway(target, strength);
+            aligned = Align(reference, target, Smooth(zoom), pose);
+            if (aligned)
+                alignedPose = pose;
+            else
+                Reset();
+        };
         if (!active)
         {
             elevation = reference.Forward[1];
             origin = grip;
             bank = reference.Right[1];
             auto target = line->Target;
-            Sway(target, strength);
-            if (!Align(reference, target, Smooth(zoom), pose))
-                Reset();
+            applyPose(target);
             return;
         }
 
@@ -507,8 +534,6 @@ namespace gameplay
         auto target = Orientation(std::clamp(pitch, -.8f, .8f), line->Yaw + yaw, roll);
         for (unsigned i = 0; i < 3; ++i)
             target.Position[i] = atRest.Position[i] + travel[i] + kick.GripToMuzzle * (target.Forward[i] - atRest.Forward[i]);
-        Sway(target, strength);
-        if (!Align(reference, target, Smooth(zoom), pose))
-            Reset();
+        applyPose(target);
     }
 }

@@ -522,5 +522,29 @@ int main()
     const float walking = walk(30, 1.f);
     if (!(walking > .00045f && walking < .0007f) || std::abs(walk(144, 1.f) - walking) > .000002f || std::abs(walk(60, 0.f)) > .000001f)
         return 51;
+    // Case creation reads a local attachment before the next weapon pose update.
+    gameplay::IronSights ejection;
+    auto port = Identity;
+    port.Position = { -.084f, -.056f, .282f, 4.f };
+    const auto local = port;
+    if (ejection.Eject(1.f, 1, Glock, port))
+        return 52;
+    for (float zoom : { .35f, 1.f, .62f })
+    {
+        pose = Identity;
+        ejection.Apply(1.f, 1, Glock, zoom != .62f, zoom, muzzle, pose);
+        port = local;
+        if (ejection.Eject(1.f, 2, Glock, port) || ejection.Eject(1.f, 1, DC3, port) || ejection.Eject(.5f, 1, Glock, port) || !ejection.Eject(1.01f, 1, Glock, port))
+            return 53;
+        const auto expected = View(pose, Identity, local.Position);
+        for (unsigned i = 0; i < 3; ++i)
+            if (std::abs(port.Position[i] - expected[i]) > .000001f || port.Right[i] != pose.Right[i] || port.Up[i] != pose.Up[i] || port.Forward[i] != pose.Forward[i])
+                return 54;
+        if (port.Position[3] != local.Position[3] || port.Right[3] != local.Right[3] || port.Up[3] != local.Up[3] || port.Forward[3] != local.Forward[3])
+            return 55;
+    }
+    ejection.Reset();
+    if (ejection.Eject(1.f, 1, Glock, port))
+        return 56;
     return 0;
 }
