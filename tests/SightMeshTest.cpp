@@ -198,6 +198,21 @@ namespace
         }
         if (model->Original == 4985)
         {
+            // Each bevel and mount face must sample an area of the rail
+            // texture. Collapsed coordinates turn the whole face flat.
+            for (unsigned i = 0; i < 7 * 8 + 5 * 6; ++i)
+            {
+                std::array<std::array<float, 2>, 4> uv;
+                for (unsigned j = 0; j < 4; ++j)
+                {
+                    read(batch + vertices + (4 * i + j) * Stride + 28, uv[j]);
+                    if (!(uv[j][0] >= 0.f && uv[j][0] <= 1.f && uv[j][1] >= -1.f && uv[j][1] <= 0.f))
+                        return false;
+                }
+                if (uv[0][0] == uv[1][0] || uv[0][1] == uv[2][1] ||
+                    uv[3][0] != uv[1][0] || uv[3][1] != uv[2][1])
+                    return false;
+            }
             // Both openings share the optical axis and leave the centre clear.
             for (const unsigned i : { 1024u, 1216u })
             {

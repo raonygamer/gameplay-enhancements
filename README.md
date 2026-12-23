@@ -57,7 +57,7 @@ The AK-47’s front post sits level with the top of the rear notch. The MP5 line
 
 With Iron Sights enabled, Gameplay+ rounds and slightly widens the MP5 aperture when the first-person model loads. The AK-47 gets a narrow U-notch and a flat-topped front post. The G36C gets a wider rear aperture and a post inside the front hood. The M16 and M16A2 keep their original aperture size with a round opening. The SPAS-12 stock unfolds behind the receiver to clear the notch. These changes work with either finish. Changes to the zoom pose take effect immediately. The sight geometry updates the next time the model loads.
 
-The P90 keeps BLACK’s zoom and gets an HC-14-62-style ring sight. Aim with the centre dot. The reticle moves across the glass as the gun shifts and disappears outside the viewing angle. The game’s lighting controls the transition from white rings to an open T in low light. The optic needs the scene observer available since bRunner 1.0.456. Without it, the P90 keeps the HUD dot.
+The P90 keeps BLACK’s zoom and gets an HC-14-62-style ring sight. Aim with the centre dot. The dot follows the barrel as it pitches and turns. When the housing shifts sideways, the rings slide across the glass until the rim cuts them off. Dust and scuffs stay on the pane. In low light the rings give way to an open T. The optic needs the scene observer available since bRunner 1.0.456. Without it, the P90 keeps the HUD dot.
 
 The Magnum follows the original recoil and wrist motion. It tips up and left as the thumb draws the hammer, with a slightly different angle on each shot. BLACK still controls the cylinder, hammer and timing of the next shot.
 

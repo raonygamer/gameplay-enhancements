@@ -44,15 +44,18 @@ namespace gameplay
         const auto& light = constants[5];
         View = { det(Center, Up, axis) / scale, det(Right, Center, axis) / scale, det(Right, Up, Center) / scale,
                  std::clamp(.21f * light[0] + .72f * light[1] + .07f * light[2], 0.f, 1.f) };
-        Lens = { SightMesh::Width, SightMesh::Height, SightMesh::Tunnel, .0012f };
-        const float limit = 1.f + 2.f * View[2] / Lens[2];
-        if (!(View[2] > .02f && std::abs(View[0]) < limit * Lens[0] && std::abs(View[1]) < limit * Lens[1]))
+        Lens = { SightMesh::Width, SightMesh::Height, SightMesh::Tunnel, 0.f };
+        // The glass is still visible when the front opening is occluded.
+        // Cull only back views and quads wholly outside the viewport.
+        if (!(View[2] > .02f))
             return false;
         for (unsigned i = 0; i < 4; ++i)
         {
             Right[i] *= Lens[0];
             Up[i] *= Lens[1];
         }
-        return true;
+        const float farthest = Center[3] + std::abs(Right[3]) + std::abs(Up[3]);
+        return std::abs(Center[0]) <= farthest + std::abs(Right[0]) + std::abs(Up[0]) &&
+               std::abs(Center[1]) <= farthest + std::abs(Right[1]) + std::abs(Up[1]);
     }
 }

@@ -3,6 +3,7 @@
 #include <gameplay/FlashProjection.hpp>
 #include <gameplay/FlashTarget.hpp>
 #include <gameplay/PumpGrip.hpp>
+#include <gameplay/RingSight.hpp>
 
 #include <foundry/HookGroup.hpp>
 #include <foundry/Mod.hpp>
@@ -68,8 +69,8 @@ namespace gameplay
         void Project(const black::RenderCamera& camera);
 
         /// @param registers Camera and sight transform at the P90 draw.
-        /// @param call Skinned first-person housing that will occlude the glass.
-        void DrawSight(const runner::nv2a::Kelvin& registers, const runner::render::DrawCall& call) noexcept;
+        /// @param call Skinned first-person housing supplying depth and viewport state.
+        void CaptureSight(const runner::nv2a::Kelvin& registers, const runner::render::DrawCall& call) noexcept;
 
         /// @param registers NV2A state at the sprite batch.
         /// @param fragment Fragment combiner description.
@@ -87,7 +88,7 @@ namespace gameplay
         /// Submits the flash against the depth of the same frame and colour target.
         /// @param backend Renderer playing this frame.
         /// @param pass Last pass before the billboard draw, sometimes colour only.
-        /// @param data World flash batch or one player flash with optional vent geometry.
+        /// @param data World flash batch, player billboard, vented shot or delayed glass.
         void MarkedPass(runner::render::Backend& backend, const runner::render::PassInfo& pass, std::span<const std::byte> data) override;
 
         static constexpr std::size_t Capacity = 80;  ///< BLACK's attachment pool at 0x176C27.
@@ -97,18 +98,31 @@ namespace gameplay
         std::size_t visible = 0;                     ///< Visible projections in draws.
         std::uint32_t frame = 0;                     ///< Title frame owning both arrays.
         bool observing = false;                      ///< Owns a scene observer slot until shutdown.
-        std::optional<std::uint64_t> replacing;      ///< Recording thread only. Frame currently drawing replacement effects.
-        runner::Context& host;                       ///< Services borrowed until mod shutdown.
-        runner::render::ShaderHandle vertex;         ///< Projects the local plane.
-        runner::render::ShaderHandle fragment;       ///< Evaluates emission and cooling smoke.
-        runner::render::ShaderHandle gapVertex;      ///< Projects the local opening and any rim strips.
-        runner::render::ShaderHandle gapFragment;    ///< Venting gas and reflected light.
-        runner::render::ShaderHandle ringVertex;     ///< Projects the lens with the P90.
-        runner::render::ShaderHandle ringFragment;   ///< Collimated reticle and glass.
-        float fired = 0;                             ///< First-person shot time on the simulation clock.
-        runner::render::TextureHandle noise;         ///< Immutable four-channel noise tile shared by every shot.
-        FlashTarget surface;                         ///< Matches the weapon and flash on the playback thread.
-        PumpGrip grip;                               ///< SPAS hand palette for the current draw.
-        std::uint32_t seed = 0;                      ///< Advanced only when BLACK accepts a flash.
+        std::optional<std::uint32_t> effectsFrame;   ///< Title frame that has already drawn player effects.
+        bool waitForFlash = false;                   ///< Early weapon list requested glass after the player's billboard.
+
+        /// One player draw with the glass composited last, in the same pass.
+        struct SightShot
+        {
+            FlashProjection Flash; ///< Player billboard drawn behind the pane.
+            RingSight Projection;  ///< Recorded bone projection, copied with the flash.
+        };
+
+        SightShot sight;                           ///< Projection from the housing draw on the recording thread.
+        runner::render::DrawCall glass;            ///< Lens draw borrowing only the stored projection.
+        std::optional<std::uint64_t> sightFrame;   ///< Frame awaiting the end of the viewmodel list.
+        std::optional<std::uint64_t> replacing;    ///< Recording thread only. Frame currently drawing replacement effects.
+        runner::Context& host;                     ///< Services borrowed until mod shutdown.
+        runner::render::ShaderHandle vertex;       ///< Projects the local plane.
+        runner::render::ShaderHandle fragment;     ///< Evaluates emission and cooling smoke.
+        runner::render::ShaderHandle gapVertex;    ///< Projects the local opening and any rim strips.
+        runner::render::ShaderHandle gapFragment;  ///< Venting gas and reflected light.
+        runner::render::ShaderHandle ringVertex;   ///< Projects the lens with the P90.
+        runner::render::ShaderHandle ringFragment; ///< Collimated reticle and glass.
+        float fired = 0;                           ///< First-person shot time on the simulation clock.
+        runner::render::TextureHandle noise;       ///< Immutable four-channel noise tile shared by every shot.
+        FlashTarget surface;                       ///< Matches the weapon and flash on the playback thread.
+        PumpGrip grip;                             ///< SPAS hand palette for the current draw.
+        std::uint32_t seed = 0;                    ///< Advanced only when BLACK accepts a flash.
     };
 }

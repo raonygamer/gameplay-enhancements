@@ -70,6 +70,11 @@ namespace gameplay
         return component(x) | component(y) << 11;
     }
 
+    bool SightMesh::IsP90(std::uint64_t model) noexcept
+    {
+        return model == *black::ResourceKey::Encode("BG1_P90") || model == *black::ResourceKey::Encode("BG1_P95");
+    }
+
     bool SightMesh::MatchesSize(std::size_t size) noexcept
     {
         return std::ranges::any_of(Models, [size](const Layout& model)

@@ -35,6 +35,11 @@ namespace gameplay
         /// Unique index count of the P90 with its sight fitted.
         static constexpr unsigned Equipped = 4986 + (7 * 8 + 5 * 6 + 4 * 12) * 6;
 
+        /// @param model Stream key or weapon definition.
+        /// @return Whether the model uses the ring sight.
+        /// @note The silver BG1_P95 stream equips the BG1_P90 definition.
+        static bool IsP90(std::uint64_t model) noexcept;
+
         /// @param size Bytes returned by a single disc read.
         /// @return Whether the file could be a supported first-person weapon.
         static bool MatchesSize(std::size_t size) noexcept;

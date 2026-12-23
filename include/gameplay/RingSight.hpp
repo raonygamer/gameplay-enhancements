@@ -13,10 +13,10 @@ namespace gameplay
         Vector Right;  ///< Horizontal half extent in clip space.
         Vector Up;     ///< Vertical half extent in clip space.
         Vector View;   ///< Eye to window in sight coordinates and collector illumination.
-        Vector Lens;   ///< Half extents, distance to the front opening and corner cut in metres.
+        Vector Lens;   ///< Half extents and tunnel length in metres, then whether glow has run.
 
         /// @param constants The same camera and bone rows consumed by the housing draw.
-        /// @return Whether the eye can see through both openings.
+        /// @return Whether the rear glass faces the eye and can reach the viewport.
         bool Project(const std::array<Vector, runner::shader::nv2a::ConstantRegisters>& constants) noexcept;
     };
 

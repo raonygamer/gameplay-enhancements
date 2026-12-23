@@ -1,5 +1,6 @@
 #version 450
 
+layout(set = 0, binding = 2) uniform sampler2D grain;
 layout(location = 0) in vec2 plane;
 layout(location = 1) flat in vec4 view;
 layout(location = 2) flat in vec4 lens;
@@ -8,35 +9,75 @@ layout(location = 0) out vec4 color;
 float clearance(vec2 at)
 {
     vec2 side = lens.xy - abs(at);
-    return min(min(side.x, side.y), (side.x + side.y - lens.w) * .707107);
+    return min(min(side.x, side.y), (side.x + side.y - .0012) * .707107);
+}
+
+// Thin scuffs in the coating, tapered at both ends and filtered at distance.
+float scuff(vec2 p, vec2 direction, float halfLength, float pixel)
+{
+    float along = dot(p, direction) / halfLength;
+    float across = abs(dot(p, vec2(-direction.y, direction.x)));
+    return max(0., 1. - along * along) * max(0., 1. - across / pixel);
 }
 
 void main()
 {
-    // Rays parallel to the tube hit the same marking from anywhere in
-    // the exit pupil. A translated eye sees it slide across the glass.
+    // Only the collimated markings need a clear line through both openings.
     vec2 ray = (view.xy + plane) / view.z;
-    float edge = min(clearance(plane), clearance(plane + ray * lens.z));
     float px = max(length(dFdx(ray)), length(dFdy(ray)));
-    float radius = length(ray);
+    float pixel = max(.00001, px * view.z);
+    float rear = clearance(plane);
+    float front = clearance(plane + ray * lens.z);
     float day = smoothstep(.09, .31, view.w);
 
-    // Two white rings and a fine dot. Keep small features legible when
-    // the render scale drops below one pixel per stroke.
-    float outer = abs(radius - .02618) - max(.00075, px * .60);
-    float inner = abs(radius - .00291) - max(.00032, px * .44);
+    // The wipe pattern, dust and scratches stay on the rear glass. Fade
+    // the fine detail below a pixel instead of letting it sparkle at the hip.
+    vec2 p = plane / lens.xy;
+    vec4 film = textureLod(grain, p * vec2(.045, .028) + .35, 0.);
+    vec2 uv = mat2(.86, .51, -.51, .86) * (p * vec2(.48, .35));
+    vec4 specks = textureLod(grain, uv + .5, 0.);
+    float rim = 1. - smoothstep(0., .0024, rear);
+    float dirt = smoothstep(.75, .98, specks.x) * (.18 + .82 * rim) * (.36 + film.w);
+    float width = max(.006, pixel / lens.y);
+    float scratches = scuff(p - vec2(.52, .48), vec2(.89, .456), .27, width)
+                    + scuff(p - vec2(.67, .49), vec2(.918, .397), .13, width)
+                    + scuff(p + vec2(.66, .29), vec2(.54, -.842), .21, width);
+    float wear = min(1., .000046 / pixel) * (dirt + .23 * scratches);
+
+    // A coated window picks up a broad sky reflection that shifts with
+    // the eye. The seal shades its edges and catches a thin green glint.
+    float oblique = smoothstep(.05, .42, length(view.xy) / view.z);
+    float band = dot(p, vec2(-.43, .84)) + dot(ray, vec2(-3., 6.)) + .08 * (film.y - .5);
+    float sky = smoothstep(.03, .72, band);
+    float sheen = exp2(-48. * (band - .56) * (band - .56));
+    float seal = 1. - smoothstep(.00004, .00012 + pixel, abs(rear - .00029));
+    seal *= .38 + .62 * smoothstep(-.58, .62, band + .3 * (film.x - .5));
+    float light = .15 + .85 * day;
+    float shade = .28 + .12 * rim + .11 * oblique + .07 * (film.x - .5) + .19 * wear;
+    vec3 glass = vec3(.009, .023, .023) + vec3(.035, .065, .083) * (.47 * sky + .44 * sheen + .53 * oblique);
+    glass += vec3(.032, .062, .055) * seal + vec3(.14, .13, .105) * wear;
+    glass *= light * (.92 + .16 * film.z);
+
+    // Resolve the two rings and the open T as slightly diffused marks.
+    float radius = length(ray);
+    float outer = abs(radius - .02618) - max(.00059, px * .57);
+    float inner = abs(radius - .00291) - max(.00029, px * .45);
     float center = radius - max(.00051, px * .78);
     float daylight = min(outer, min(inner, center));
     vec2 a = abs(ray);
     float bars = max(max(.003 - a.x, a.x - .017), a.y - .00075);
     float stem = max(max(ray.y + .003, -ray.y - .019), a.x - .00075);
     float night = min(bars, stem);
-    float ink = mix(1. - smoothstep(-.5 * px, .5 * px, night),
-                    1. - smoothstep(-.5 * px, .5 * px, daylight), day);
-    float rim = 1. - smoothstep(0., .002, edge);
-    float shade = .21 + .21 * rim + .42 * (1. - smoothstep(.35 * px, 1.9 * px, daylight)) * day;
-    vec3 glass = vec3(.035, .085, .084) * shade;
-    vec3 mark = mix(vec3(.32, .92, .57), vec3(1., .985, .89), day);
-    float coverage = smoothstep(0., max(.00001, px * view.z), edge);
-    color = mix(vec4(glass, shade), vec4(mark, 1.), ink) * coverage;
+    float blur = max(.00047, .77 * px);
+    float ink = mix(1. - smoothstep(-blur, blur, night),
+                    1. - smoothstep(-blur, blur, daylight), day);
+    float through = smoothstep(0., pixel * (1. + lens.z / view.z), front);
+    float scatter = 1. - smoothstep(0., 4. * blur, daylight);
+    // Keep a narrow absorbing layer under the strokes. BLACK clips
+    // bright clouds to white on the display ramp after this draw.
+    // A pane drawn after the muzzle flash already bypasses glow.
+    // Reduce absorption there to keep the same apparent line weight.
+    shade += (1. - shade) * mix(.79, .53, lens.w) * day * through * scatter;
+    vec3 mark = mix(vec3(.21, .65, .38), vec3(.63, .61, .50), day);
+    color = mix(vec4(glass, shade), vec4(mark, 1.), ink * through * .9) * smoothstep(0., pixel, rear);
 }

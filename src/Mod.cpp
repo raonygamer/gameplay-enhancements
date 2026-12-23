@@ -322,7 +322,7 @@ namespace gameplay
                         return;
                     }
                     const float target = IronSights::Zoom(weapon->Definition->Name, weapon->Optics->Zoom);
-                    if (!(target > 1.f) || (IsP90(weapon->Definition->Name) && !mounted.load(std::memory_order_relaxed)))
+                    if (!(target > 1.f) || (SightMesh::IsP90(weapon->Definition->Name) && !mounted.load(std::memory_order_relaxed)))
                     {
                         sights.Reset();
                         return;
@@ -401,14 +401,6 @@ namespace gameplay
                 });
             }
 
-            /// @param model Stream key or weapon definition.
-            /// @return Whether the shared P90 sight is required. The silver stream
-            /// uses BG1_P95 while the equipped definition still reports BG1_P90.
-            static bool IsP90(std::uint64_t model) noexcept
-            {
-                return model == *black::ResourceKey::Encode("BG1_P90") || model == *black::ResourceKey::Encode("BG1_P95");
-            }
-
             /// Refines the sights once as BLACK loads a supported first-person weapon.
             /// @param context Mod hooks for the duration of title execution.
             /// @param code Search bound to the running title.
@@ -430,7 +422,7 @@ namespace gameplay
                         return;
                     std::uint64_t key;
                     std::memcpy(&key, job->Buffer.Get() + 16, sizeof(key));
-                    const bool ring = IsP90(key);
+                    const bool ring = SightMesh::IsP90(key);
                     std::span<std::byte> changed;
                     if (controls.Page.IsEnabled(WeaponSettings::Sights) && (!ring || flash->HasRingSight()))
                         changed = SightMesh::Open({ job->Buffer.Get(), size });

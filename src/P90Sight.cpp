@@ -33,7 +33,23 @@ namespace gameplay
             const float y[] = { -b, b, h, h, b, -b, -h, -h };
             return { X + x[i], Y + y[i], Z + r.Depth };
         };
-        const auto face = [&](unsigned material, SightStrip::Point a, SightStrip::Point b, SightStrip::Point c, SightStrip::Point d)
+
+        // Both finishes use the same UV layout. The rail has baked edge
+        // wear and a gloss mask, including on the silver model.
+        struct Patch
+        {
+            float U;      ///< Left edge in the standard 512 by 256 layout.
+            float V;      ///< Bottom edge in texels.
+            float Across; ///< Extent towards the second corner.
+            float Along;  ///< Extent towards the third corner.
+        };
+
+        const auto map = [](std::byte* vertex, float u, float v)
+        {
+            const float uv[] = { u / 512.f, v / 256.f - 1.f };
+            std::memcpy(vertex + 28, uv, sizeof(uv));
+        };
+        const auto face = [&](Patch patch, SightStrip::Point a, SightStrip::Point b, SightStrip::Point c, SightStrip::Point d)
         {
             const float dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
             const float x = dy * (c[2] - a[2]) - dz * (c[1] - a[1]);
@@ -42,54 +58,56 @@ namespace gameplay
             const float scale = 1.f / std::sqrt(x * x + y * y + z * z);
             const auto normal = Normal(x * scale, y * scale) | std::uint32_t(std::lround(511.f * z * scale)) << 22;
             const unsigned first = strip.Next;
-            strip.Face(material, normal, { a, b, c, d });
-            // Map the housing onto the receiver finish. Use the matte
-            // side panel inside the tube so the bevels do not mirror the sky.
-            if (material != 3338 && material != 3579)
-                return;
-            const bool wall = material == 3579;
-            const bool end = std::abs(z) > std::max(std::abs(x), std::abs(y));
-            const bool top = !end && std::abs(y) > std::abs(x);
-            for (unsigned i = first; i < strip.Next; ++i)
+            strip.Face(3338, normal, { a, b, c, d });
+            for (unsigned i = 0; i < 4; ++i)
             {
-                auto* vertex = vertices + i * Stride;
-                SightStrip::Point position;
-                std::memcpy(position.data(), vertex, sizeof(position));
-                const float u = end ? position[0] : position[2] - .025f;
-                const float v = top ? position[0] : position[1] - Y;
-                const float uv[] = { (wall ? 454.f + 600.f * u : 436.f + 693.f * u) / 512.f,
-                                     (wall ? 40.f - 680.f * v : 70.f - 585.f * v) / 256.f - 1.f };
-                std::memcpy(vertex + 28, uv, sizeof(uv));
+                auto* vertex = vertices + (first + i) * Stride;
+                map(vertex, patch.U + (i & 1u) * patch.Across, patch.V + (i >> 1) * patch.Along);
             }
         };
+        // Unwrap the lips as continuous worn metal strips. The long
+        // outer walls use the scratched top rail and the bore stays matte.
+        constexpr Patch Panels[] = {
+            { 231, 12, 84, -5 }, { 231, 7, 84, -5 }, { 231, 2, 84, -1 }, { 91, 96, 78, -22 }, { 311, 2, 85, 5 }, { 311, 7, 85, 6 }, { 427, 124, 60, 25 }
+        };
+        static_assert(std::size(Panels) == std::size(Sections));
         for (unsigned j = 0; j < std::size(Sections); ++j)
         {
             const auto from = Sections[j], to = Sections[(j + 1) % std::size(Sections)];
             for (unsigned i = 0; i < 8; ++i)
             {
                 const unsigned k = (i + 1) % 8;
-                face(j == 6 ? 3579 : j == 2 ? 3342
-                                            : 3338,
-                     corner(from, k), corner(from, i), corner(to, k), corner(to, i));
+                auto patch = Panels[j];
+                if (j == 3 || j == 6)
+                {
+                    // The long axis follows the barrel, across the texture.
+                    face(patch, corner(from, i), corner(to, i), corner(from, k), corner(to, k));
+                }
+                else
+                {
+                    patch.Across /= 8.f;
+                    patch.U += i * patch.Across;
+                    face(patch, corner(from, k), corner(from, i), corner(to, k), corner(to, i));
+                }
             }
         }
         // An angled saddle seats the optic on BLACK's raised rail. The
         // low extension at the front houses the daylight collector.
-        const auto block = [&](unsigned material, float width, float low, float high, float rear, float front, float left, float right)
+        const auto block = [&](Patch panel, float width, float low, float high, float rear, float front, float left, float right)
         {
             const float l = X - width, r = X + width;
-            face(material, { l, low, rear }, { l, high, left }, { r, low, rear }, { r, high, left });
-            face(material, { r, low, front }, { r, high, right }, { l, low, front }, { l, high, right });
-            face(material, { l, low, front }, { l, high, right }, { l, low, rear }, { l, high, left });
-            face(material, { r, low, rear }, { r, high, left }, { r, low, front }, { r, high, right });
-            face(material, { l, high, left }, { l, high, right }, { r, high, left }, { r, high, right });
-            face(material, { r, low, rear }, { r, low, front }, { l, low, rear }, { l, low, front });
+            face({ 73, 46, 9, 17 }, { l, low, rear }, { l, high, left }, { r, low, rear }, { r, high, left });
+            face({ 97, 46, 10, 17 }, { r, low, front }, { r, high, right }, { l, low, front }, { l, high, right });
+            face(panel, { l, low, rear }, { l, low, front }, { l, high, left }, { l, high, right });
+            face(panel, { r, low, front }, { r, low, rear }, { r, high, right }, { r, high, left });
+            face({ 309, 23, 83, -20 }, { l, high, left }, { l, high, right }, { r, high, left }, { r, high, right });
+            face(panel, { r, low, rear }, { r, low, front }, { l, low, rear }, { l, low, front });
         };
-        block(3336, .013f, .123f, .130f, -.039f, .089f, -.039f, .089f);
-        block(3338, .0136f, .129f, .1395f, -.038f, .089f, -.009f, .059f);
-        block(3338, .0127f, .1295f, .141f, .058f, .088f, .058f, .076f);
-        block(3342, .009f, .1408f, .1418f, .060f, .075f, .060f, .075f);
-        block(3518, .009f, .1598f, .1608f, -.004f, .054f, -.004f, .054f);
+        block({ 396, 190, 101, -11 }, .013f, .123f, .130f, -.039f, .089f, -.039f, .089f);
+        block({ 16, 96, 146, -16 }, .0136f, .129f, .1395f, -.038f, .089f, -.009f, .059f);
+        block({ 181, 102, 41, -21 }, .0127f, .1295f, .141f, .058f, .088f, .058f, .076f);
+        block({ 246, 13, 21, -9 }, .009f, .1408f, .1418f, .060f, .075f, .060f, .075f);
+        block({ 223, 25, 74, -4 }, .009f, .1598f, .1608f, -.004f, .054f, -.004f, .054f);
 
         // Recessed round fastener on the rear foot, with a dark centre.
         constexpr unsigned Sides = 12;
@@ -109,6 +127,7 @@ namespace gameplay
                 const auto normal = j ? Normal(1.f, 0.f) : Normal(0.f, y) | std::uint32_t(std::lround(511.f * z)) << 22;
                 std::memcpy(vertex, position, sizeof(position));
                 std::memcpy(vertex + 24, &normal, sizeof(normal));
+                map(vertex, 323.f + 1350.f * Radius[j] * z, 47.f - 1350.f * Radius[j] * y);
                 const unsigned next = head + j * Sides + (i + 1) % Sides;
                 if (j)
                     strip.Quad(strip.Next - Sides, next - Sides, strip.Next, next);
