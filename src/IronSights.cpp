@@ -284,7 +284,7 @@ namespace gameplay
         {
             const auto* line = Find(model, false);
             if (line && line->Kick.Pump)
-                return 1.2f;
+                return ShotgunZoom;
         }
         return original;
     }

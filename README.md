@@ -61,13 +61,19 @@ The player’s feet stay put. The eye and weapon move together by up to 42 cm. A
 
 **Picture Setup → Camera → Weapon Motion** scales the sideways kick, roll, backward travel and vibration of the first-person weapon. The default is 100%. While aiming, each stride adds a slight sideways shift and each footfall lifts the sights a little. The sights settle when you stop. Set it to 0% to disable both the extra kick and the walking motion. Standard zoom reduces the extra movement to 35%. Bullet direction and camera aim stay under the game’s control.
 
-**Iron Sights** hides the HUD dot while aiming with the Glock 19, DC3 Elite, .357 Magnum, MP5, Uzi, MAC-10 Elite, AK-47, G36C, both M16 variants, M249, Remington 870 and SPAS-12. Both shotguns get 1.2× zoom. Use bFoundry 1.1.328 or newer to aim them with an analog trigger. The gun moves off the sights to cycle the pump and comes back up if you keep holding aim. Aim just above the front post. With a suppressor on either pistol, aim just above the top of the suppressor. The dot returns when you release aim. Turn Iron Sights off to use BLACK’s original zoom pose and dot on all weapons.
+## Aim down sights
+
+**Interface → Aim Down Sights → Maximum Zoom** sets the magnification at full aim. **Off** keeps each weapon’s original zoom, including Gameplay+’s 1.2× on the two shotguns. Choose **1.00×** to raise the sights without magnifying the scene, or increase it in **0.01×** steps up to **2.00×**. Magnification is relative to your hip view. The WA2000 reaches the selected value at its second scope stage. Its scope shows I and II when zoom is customized. Off restores X2 and X5.
+
+Each weapon starts on **Global**. Set a weapon to **Off** to keep its original zoom even when Maximum Zoom is active, or pick a separate multiplier. Both finishes and the suppressed version share the same setting. **Defaults** resets only this page.
+
+**Iron Sights** hides the HUD dot while aiming with the Glock 19, DC3 Elite, .357 Magnum, MP5, Uzi, MAC-10 Elite, AK-47, G36C, both M16 variants, M249, Remington 870 and SPAS-12. The gun moves off the sights to cycle the pump and comes back up if you keep holding aim. Aim just above the front post. With a suppressor on either pistol, aim just above the top of the suppressor. The dot returns when you release aim. Turn Iron Sights off to use BLACK’s original zoom pose and dot on all weapons.
 
 The AK-47’s front post sits level with the top of the rear notch. The MP5 lines up the rear drum with the front post. During bursts the next shot adds to the movement left by the previous one. The Uzi and MAC-10 kick sideways, roll and climb more, with the strongest kick on the MAC-10. Weapon Motion scales that extra movement.
 
 With Iron Sights enabled, Gameplay+ rounds and slightly widens the MP5 aperture when the first-person model loads. The AK-47 gets a narrow U-notch and a flat-topped front post. The G36C gets a wider rear aperture and a post inside the front hood. The M16 and M16A2 keep their original aperture size with a round opening. The SPAS-12 stock unfolds behind the receiver to clear the notch. These changes work with either finish. Changes to the zoom pose take effect immediately. The sight geometry updates the next time the model loads.
 
-The P90 keeps BLACK’s zoom and gets an HC-14-62-style ring sight. Aim with the centre dot. The dot follows the barrel as it pitches and turns. When the housing shifts sideways, the rings slide across the glass until the rim cuts them off. Dust and scuffs stay on the pane. The sight samples the scene ahead of the gun. In low light the white rings and dot give way to a red-orange open T. The optic needs the scene observer available since bRunner 1.0.456. Without it, the P90 keeps the HUD dot.
+The P90 gets an HC-14-62-style ring sight. Aim with the centre dot. The dot follows the barrel as it pitches and turns. When the housing shifts sideways, the rings slide across the glass until the rim cuts them off. Dust and scuffs stay on the pane. The sight samples the scene ahead of the gun. In low light the white rings and dot give way to a red-orange open T. The optic needs the scene observer available since bRunner 1.0.456. Without it, the P90 keeps the HUD dot.
 
 The Magnum follows the original recoil and wrist motion. It tips up and left as the thumb draws the hammer, with a slightly different angle on each shot. BLACK still controls the cylinder, hammer and timing of the next shot.
 
@@ -153,11 +159,11 @@ A save without this file loads with INSANE unplayed, and the next save writes it
 
 ## Install
 
-Gameplay+ 0.8.42 requires bFoundry 1.1.329 or later. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Muzzle Blast requires bRunner 1.0.452 or newer and its matching bFoundry. Earlier sample banks consume the console memory needed to reopen the menu video, so Gameplay+ leaves the original gunfire in place on those builds. Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
+Gameplay+ 0.8.43 requires bFoundry 1.1.330 or later. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Muzzle Blast requires bRunner 1.0.452 or newer and its matching bFoundry. Earlier sample banks consume the console memory needed to reopen the menu video, so Gameplay+ leaves the original gunfire in place on those builds. Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
 
 ## Build
 
-Place bRunner with its submodules beside this checkout or set `BRUNNER_SOURCE_DIR`. Use bFoundry headers from 1.1.329 or later. The build compiles and embeds both shader stages with `glslc` from PATH, `VULKAN_SDK` or the Android NDK under `ANDROID_NDK_HOME`.
+Place bRunner with its submodules beside this checkout or set `BRUNNER_SOURCE_DIR`. Use bFoundry headers from 1.1.330 or later. The build compiles and embeds both shader stages with `glslc` from PATH, `VULKAN_SDK` or the Android NDK under `ANDROID_NDK_HOME`.
 
 ```sh
 cmake --preset linux-release

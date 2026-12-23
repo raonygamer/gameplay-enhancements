@@ -54,21 +54,6 @@
 
 namespace gameplay
 {
-    using foundry::ui::options::ModSetting;
-
-    WeaponSettings::WeaponSettings(foundry::ModContext& context) :
-        Page(context, {
-                          ModSetting::Toggle("supersonic_crack", "gameplay-enhancements/supersonic_crack", true),
-                          ModSetting::Range("crack_volume", "gameplay-enhancements/crack_volume", 100, 0, 200, 10, "%"),
-                          ModSetting::Toggle("own_bullet_whiz", "gameplay-enhancements/own_bullet_whiz", false),
-                          ModSetting::Toggle("muzzle_blast", "gameplay-enhancements/muzzle_blast", true),
-                          ModSetting::Range("muzzle_volume", "gameplay-enhancements/muzzle_volume", 100, 0, 200, 10, "%"),
-                          ModSetting::Range("weapon_motion", "gameplay-enhancements/weapon_motion", 100, 0, 150, 10, "%"),
-                          ModSetting::Toggle("pistol_sights", "gameplay-enhancements/iron_sights", true),
-                      })
-    {
-    }
-
     namespace
     {
         /// Where the mod's translations are in its folder.
@@ -194,7 +179,7 @@ namespace gameplay
             /// @param code Search over the loaded title image.
             Gameplay(foundry::ModContext& context, const foundry::game::CodeSearch& code) :
                 texts(foundry::GetRuntime().GetTexts().Attach(context.ID, context.Directory)),
-                controls(context)
+                controls(context, code)
             {
                 if (!texts || !texts->Asset(Translations))
                 {

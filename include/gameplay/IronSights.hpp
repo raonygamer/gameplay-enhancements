@@ -10,6 +10,8 @@ namespace gameplay
     class IronSights
     {
     public:
+        static constexpr float ShotgunZoom = 1.2f; ///< Full aim travel for both pump actions.
+
         /// @param model First-person resource key.
         /// @param original Magnification in the title's shared optics.
         /// @return Target magnification for an unscoped local weapon.
