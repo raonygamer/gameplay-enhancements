@@ -149,6 +149,19 @@ namespace gameplay
         }
     }
 
+    float SniperShot::FlightStep(const black::Vector4& shooter, const black::Vector4& aim, float speed, float delta) noexcept
+    {
+        const black::Vector3 path = { aim[0] - shooter[0], aim[1] - shooter[1] - MuzzleHeight, aim[2] - shooter[2] };
+        const float distance = Length(path);
+        if (!(delta > 0.f && speed > 0.f && std::isfinite(distance)))
+            return delta;
+        // BLACK tests the shot on the update after the timer expires. Count
+        // this step towards flight and let that update do the hit test.
+        constexpr float Deadline = .5f;
+        const float travel = speed * delta;
+        return travel >= distance ? Deadline : Deadline * (travel / distance);
+    }
+
     bool SniperShot::IsLethal(const black::Vector3& shooter, const black::Vector3& target) noexcept
     {
         const black::Vector3 offset = Subtract(shooter, target);

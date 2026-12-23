@@ -29,6 +29,8 @@ The rank stays the game's own. Once every mission of the game is complete, the r
 
 The game launches the player's bullets at its own speed, and delays other shots' distant hits as if every weapon fired at 144 m/s. Gameplay+ gives each weapon listed in `assets/projectiles.json` its own speed: its bullets travel at it, and its delayed hits wait their distance over it. Weapons the file leaves out keep the game's timing.
 
+AI snipers use a separate timer between the WA2000 flash and the hit test. Gameplay+ advances it by the fraction of the shot’s distance covered each simulation step. At 940 m/s a 94 m shot takes about 100 ms, rounded to a simulation tick. This applies on every difficulty and leaves the time spent aiming before the flash alone.
+
 The file maps each weapon's name in the game to its speed in metres per second, optionally its bullet's `diameter` and `length` in millimetres, both or neither. The optional `round` identifies the ammunition for muzzle audio. The optional `name` is for people reading the file.
 
 ```json

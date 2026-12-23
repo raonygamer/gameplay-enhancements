@@ -228,7 +228,7 @@ namespace gameplay
                 return;
             }
             const black::Vector3 feet = ToVector3(player->Position);
-            const black::Vector3 muzzle = { shooter->Position[0], shooter->Position[1] + MuzzleHeight, shooter->Position[2] };
+            const black::Vector3 muzzle = { shooter->Position[0], shooter->Position[1] + SniperShot::MuzzleHeight, shooter->Position[2] };
             const black::Vector3 mark = SniperShot::FindMiss(muzzle, feet, GetView(feet, muzzle), GetStray(*shooter));
             sniping->Common.Aim = { mark[0], mark[1], mark[2], player->Position[3] };
             cpu.ContinueAt(Sites[SniperAimed].Address);

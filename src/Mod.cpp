@@ -237,7 +237,7 @@ namespace gameplay
                 }
                 if (table && foundry::game::Present(code, "projectile speeds", ProjectileSpeed::Sites))
                 {
-                    projectiles.emplace(context.Hooks, *table);
+                    projectiles.emplace(context.Hooks, *table, foundry::game::Present(code, "sniper flight", std::span(&ProjectileSpeed::SniperClock, 1)));
                 }
                 if (IsSoundTravelSupported())
                 {

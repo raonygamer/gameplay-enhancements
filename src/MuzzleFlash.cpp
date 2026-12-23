@@ -42,6 +42,14 @@ namespace gameplay
         constexpr std::byte BeginFlashes = std::byte{ 1 }; ///< Start of the world particle list.
         constexpr std::byte Glass = std::byte{ 2 };        ///< Pane without a player billboard.
 
+        /// Layers of the sight on the scene and foreground targets.
+        enum class OpticLayer : std::uint32_t
+        {
+            Complete, ///< Ordinary depth-tested lens.
+            Window,   ///< Coating and wear move with the weapon.
+            Reticle,  ///< Markings are independent of scenery seen through the glass.
+        };
+
         /// @param definition Weapon selected for the first-person flash.
         /// @return Whether it supplies a particle effect in place of a textured quad.
         bool ParticleOnly(const black::WeaponDefinition& definition)
@@ -424,6 +432,49 @@ namespace gameplay
         renderer.DestroyShader(vertex);
     }
 
+    void MuzzleFlash::BeforeInterface(runner::render::Backend&, const runner::render::SceneInfo& scene)
+    {
+        if (markings)
+            markings->Ready = scene.Frame == markings->Frame && scene.Source == markings->Source;
+    }
+
+    void MuzzleFlash::PassBegin(runner::render::Backend& backend, const runner::render::PassInfo& pass)
+    {
+        using namespace runner::render;
+        if (!markings || !pass.BackBuffer)
+            return;
+        if (markings->Frame != pass.Frame)
+        {
+            markings.reset();
+            return;
+        }
+        if (!markings->Ready || !pass.Color || pass.Sample.Resolve)
+            return;
+
+        // The reticle is collimated. A foreground draw keeps it out of the
+        // history of the objects behind the sight, even on generated frames.
+        const PassInfo target = { .Frame = pass.Frame, .Index = pass.Index, .Color = pass.Color, .Size = pass.Size, .BackBuffer = true };
+        constexpr auto Layer = OpticLayer::Reticle;
+        DrawCall draw = {};
+        draw.Count = 6;
+        draw.Pipeline.VertexShader = ringVertex;
+        draw.Pipeline.FragmentShader = ringFragment;
+        draw.Pipeline.ColorFormat = backend.GetCapabilities().TitleColor;
+        draw.Pipeline.Blend.Enable = true;
+        draw.Pipeline.Blend.DestinationColor = BlendFactor::InverseSourceAlpha;
+        draw.Pipeline.Blend.WriteMask = 7;
+        draw.State.Viewport = { 0, 0, pass.Size.Width, pass.Size.Height };
+        draw.State.Scissor = draw.State.Viewport;
+        draw.VertexUniforms.Bytes = std::as_bytes(std::span(&markings->Lens, 1));
+        draw.FragmentUniforms.Bytes = std::as_bytes(std::span(&Layer, 1));
+        draw.Textures[0].Texture = noise;
+        draw.Textures[1].Target = collector;
+        backend.BeginPass(target);
+        backend.Draw(target, draw);
+        backend.EndPass(target);
+        markings.reset();
+    }
+
     void MuzzleFlash::PassEnd(runner::render::Backend&, const runner::render::PassInfo& pass)
     {
         surface.Observe(pass);
@@ -500,6 +551,16 @@ namespace gameplay
         {
             draw.Pipeline.VertexShader = ringVertex;
             draw.Pipeline.FragmentShader = ringFragment;
+            auto layer = OpticLayer::Complete;
+            if (target->Sample.Resolve)
+            {
+                auto& next = markings.emplace();
+                std::memcpy(&next.Lens, pane.data(), sizeof(next.Lens));
+                next.Frame = pass.Frame;
+                next.Source = pass.Color;
+                layer = OpticLayer::Window;
+            }
+            draw.FragmentUniforms.Bytes = std::as_bytes(std::span(&layer, 1));
             draw.VertexUniforms.Bytes = pane;
             draw.Textures[1].Target = collector;
             backend.Draw(*target, draw);

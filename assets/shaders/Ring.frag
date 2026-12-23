@@ -2,6 +2,9 @@
 
 layout(set = 0, binding = 2) uniform sampler2D grain;
 layout(set = 0, binding = 3) uniform sampler2D collector;
+layout(set = 1, binding = 1, std140) uniform Composition { uint layer; };
+const uint Window = 1u;
+const uint Reticle = 2u;
 layout(location = 0) in vec2 plane;
 layout(location = 1) flat in vec4 view;
 layout(location = 2) flat in vec4 lens;
@@ -32,33 +35,47 @@ void main()
     vec4 field = textureLod(collector, vec2(.5), 0.);
     float day = field.a > .5 ? smoothstep(.065, .22, field.r) : smoothstep(.09, .31, view.w);
 
-    // The wipe pattern, dust and scratches stay on the rear glass. Fade
-    // the fine detail below a pixel instead of letting it sparkle at the hip.
-    vec2 p = plane / lens.xy;
-    vec4 film = textureLod(grain, p * vec2(.045, .028) + .35, 0.);
-    vec2 uv = mat2(.86, .51, -.51, .86) * (p * vec2(.48, .35));
-    vec4 specks = textureLod(grain, uv + .5, 0.);
-    float rim = 1. - smoothstep(0., .0024, rear);
-    float dirt = smoothstep(.75, .98, specks.x) * (.18 + .82 * rim) * (.36 + film.w);
-    float width = max(.006, pixel / lens.y);
-    float scratches = scuff(p - vec2(.52, .48), vec2(.89, .456), .27, width)
-                    + scuff(p - vec2(.67, .49), vec2(.918, .397), .13, width)
-                    + scuff(p + vec2(.66, .29), vec2(.54, -.842), .21, width);
-    float wear = min(1., .000046 / pixel) * (dirt + .23 * scratches);
+    float through = smoothstep(0., pixel * (1. + lens.z / view.z), front);
+    float edge = smoothstep(0., pixel, rear);
+    float shade = 0.;
+    vec3 glass = vec3(0.);
+    if (layer != Reticle)
+    {
+        // The wipe pattern, dust and scratches stay on the rear glass. Fade
+        // the fine detail below a pixel instead of letting it sparkle at the hip.
+        vec2 p = plane / lens.xy;
+        vec4 film = textureLod(grain, p * vec2(.045, .028) + .35, 0.);
+        vec2 uv = mat2(.86, .51, -.51, .86) * (p * vec2(.48, .35));
+        vec4 specks = textureLod(grain, uv + .5, 0.);
+        float rim = 1. - smoothstep(0., .0024, rear);
+        float dirt = smoothstep(.75, .98, specks.x) * (.18 + .82 * rim) * (.36 + film.w);
+        float width = max(.006, pixel / lens.y);
+        float scratches = scuff(p - vec2(.52, .48), vec2(.89, .456), .27, width)
+                        + scuff(p - vec2(.67, .49), vec2(.918, .397), .13, width)
+                        + scuff(p + vec2(.66, .29), vec2(.54, -.842), .21, width);
+        float wear = min(1., .000046 / pixel) * (dirt + .23 * scratches);
 
-    // A coated window picks up a broad sky reflection that shifts with
-    // the eye. The seal shades its edges and catches a thin green glint.
-    float oblique = smoothstep(.05, .42, length(view.xy) / view.z);
-    float band = dot(p, vec2(-.43, .84)) + dot(ray, vec2(-3., 6.)) + .08 * (film.y - .5);
-    float sky = smoothstep(.03, .72, band);
-    float sheen = exp2(-48. * (band - .56) * (band - .56));
-    float seal = 1. - smoothstep(.00004, .00012 + pixel, abs(rear - .00029));
-    seal *= .38 + .62 * smoothstep(-.58, .62, band + .3 * (film.x - .5));
-    float light = .15 + .85 * day;
-    float shade = .28 + .12 * rim + .11 * oblique + .07 * (film.x - .5) + .19 * wear;
-    vec3 glass = vec3(.009, .023, .023) + vec3(.035, .065, .083) * (.47 * sky + .44 * sheen + .53 * oblique);
-    glass += vec3(.032, .062, .055) * seal + vec3(.14, .13, .105) * wear;
-    glass *= light * (.92 + .16 * film.z);
+        // A coated window picks up a broad sky reflection that shifts with
+        // the eye. The seal shades its edges and catches a thin green glint.
+        float oblique = smoothstep(.05, .42, length(view.xy) / view.z);
+        float band = dot(p, vec2(-.43, .84)) + dot(ray, vec2(-3., 6.)) + .08 * (film.y - .5);
+        float sky = smoothstep(.03, .72, band);
+        float sheen = exp2(-48. * (band - .56) * (band - .56));
+        float seal = 1. - smoothstep(.00004, .00012 + pixel, abs(rear - .00029));
+        seal *= .38 + .62 * smoothstep(-.58, .62, band + .3 * (film.x - .5));
+        float light = .15 + .85 * day;
+        shade = .28 + .12 * rim + .11 * oblique + .07 * (film.x - .5) + .19 * wear;
+        glass = vec3(.009, .023, .023) + vec3(.035, .065, .083) * (.47 * sky + .44 * sheen + .53 * oblique);
+        glass += vec3(.032, .062, .055) * seal + vec3(.14, .13, .105) * wear;
+        glass *= light * (.92 + .16 * film.z);
+
+        shade = mix(.96, shade, through);
+        if (layer == Window)
+        {
+            color = vec4(glass, shade) * edge;
+            return;
+        }
+    }
 
     // Resolve the two rings and the open T as slightly diffused marks.
     float radius = length(ray);
@@ -73,12 +90,8 @@ void main()
     float blur = max(.00047, .77 * px);
     float rings = (1. - smoothstep(-blur, blur, daylight)) * smoothstep(.04, .58, day);
     float tritium = (1. - smoothstep(-blur, blur, night)) * (1. - smoothstep(.42, .96, day));
-    float through = smoothstep(0., pixel * (1. + lens.z / view.z), front);
-    // The aperture stops the field inside the rectangular rear window.
-    // Keep the surface reflections and wear over the dark inner wall.
-    shade = mix(.96, shade, through);
     float scatter = 1. - smoothstep(0., 4. * blur, daylight);
     shade += (1. - shade) * .53 * day * through * scatter;
     vec4 pane = mix(vec4(glass, shade), vec4(.63, .63, .63, 1.), rings * through * .9);
-    color = mix(pane, vec4(.50, .19, .065, 1.), tritium * through * .9) * smoothstep(0., pixel, rear);
+    color = mix(pane, vec4(.50, .19, .065, 1.), tritium * through * .9) * edge;
 }

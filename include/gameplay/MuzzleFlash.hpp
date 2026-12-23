@@ -80,6 +80,13 @@ namespace gameplay
         /// @return Only draws require a playback pass.
         std::span<const std::byte> RecordMarker(std::span<const std::byte> data) noexcept override;
 
+        /// @param backend Renderer playing this frame.
+        /// @param scene Scene about to be reconstructed.
+        void BeforeInterface(runner::render::Backend& backend, const runner::render::SceneInfo& scene) override;
+        /// @param backend Renderer playing this frame.
+        /// @param pass First foreground pass receives the collimated markings.
+        void PassBegin(runner::render::Backend& backend, const runner::render::PassInfo& pass) override;
+
         /// Remembers the depth used to draw the weapon before BLACK composites its effects.
         /// @param backend Renderer playing this frame.
         /// @param pass Just completed attachments.
@@ -113,6 +120,16 @@ namespace gameplay
             RingSight Projection;  ///< Recorded bone projection, copied with the flash.
         };
 
+        /// Playback copy of markings that must stay out of scene motion and history.
+        struct Markings
+        {
+            RingSight Lens;                      ///< Unjittered projection of the physical window.
+            std::uint64_t Frame;                 ///< Frame in which the glass was drawn.
+            runner::render::TargetHandle Source; ///< Scene containing the glass.
+            bool Ready = false;                  ///< Interface transition observed for this source.
+        };
+
+        std::optional<Markings> markings;               ///< One-frame playback state, independent of the recording thread.
         SightShot sight;                                ///< Projection from the housing draw on the recording thread.
         std::optional<std::uint64_t> sightFrame;        ///< Frame awaiting the end of the viewmodel list.
         std::optional<std::uint64_t> replacing;         ///< Recording thread only. Frame currently drawing replacement effects.
