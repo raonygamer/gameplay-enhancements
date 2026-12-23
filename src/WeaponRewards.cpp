@@ -40,15 +40,14 @@ namespace gameplay
     } };
 
     WeaponRewards::WeaponRewards(foundry::HookGroup& hooks, WeaponSettings& settings, const InsaneRun* run) :
-        options(settings),
-        insane(run)
+        options(settings)
     {
         using bjit::guest::Register;
         using namespace foundry::ui::options;
         const auto& shared = pages::Gameplay;
         const auto page = foundry::GetRuntime().GetOptions().Page(shared.ID, std::string(shared.Title), shared.Order);
         page->Add(settings.Page.MakeRow(WeaponSettings::Silver), 100);
-        const auto end = insane ? WeaponSettings::Sights : WeaponSettings::AmmoInsane;
+        const auto end = run ? WeaponSettings::Sights : WeaponSettings::AmmoInsane;
         auto link = settings.Page.MakeLink("gameplay-enhancements/infinite_ammo", WeaponSettings::AmmoEasy, end);
         link.GetLinked()->Actions[static_cast<std::size_t>(OptionCommand::Defaults)] = { "foundry-display/defaults", {}, [&settings, end]
         {
@@ -57,13 +56,17 @@ namespace gameplay
         } };
         page->Add(std::move(link), 110);
 
-        hooks.HookInstruction(Sites[Load].Address, [this](bjit::hook::InstructionContext& cpu)
+        hooks.HookInstruction(Sites[Load].Address, [this, run](bjit::hook::InstructionContext& cpu)
         {
             const foundry::GPointer<black::World> world(cpu.GetRegister(Register::EBP));
-            original.store(world->SilverWeapons != 0, std::memory_order_relaxed);
-            // 0x1EE185 skips weapon rewards on non-campaign levels.
-            if (world->Level < 50)
-                world->SilverWeapons = options.Page.IsEnabled(WeaponSettings::Silver);
+            const bool awarded = world->SilverWeapons != 0;
+            original.store(awarded, std::memory_order_relaxed);
+            // Cache the entitlement at mission load. Live switches never write back to the campaign.
+            const auto* game = black::Game::Get();
+            const auto row = awarded && game ? AmmoRow(game->Difficulty, run && run->IsActive()) : std::nullopt;
+            const bool unlocked = row && IsUnlocked(black::CampaignProgress::Get(), *row);
+            ammo.store(unlocked ? static_cast<std::size_t>(*row) : Locked, std::memory_order_relaxed);
+            world->SilverWeapons = unlocked && options.Page.IsEnabled(WeaponSettings::Silver);
         });
 
         const auto decision = [this, &hooks](Site site, Register reg)
@@ -110,10 +113,7 @@ namespace gameplay
 
     bool WeaponRewards::HasInfiniteAmmo() const noexcept
     {
-        const auto* game = black::Game::Get();
-        if (!game)
-            return false;
-        const auto row = AmmoRow(game->Difficulty, insane && insane->IsActive());
-        return row && options.Page.IsEnabled(*row);
+        const auto row = ammo.load(std::memory_order_relaxed);
+        return row != Locked && options.Page.IsEnabled(row);
     }
 }

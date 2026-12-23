@@ -227,7 +227,7 @@ namespace gameplay
                         insane->slot.emplace(context.Hooks, insane->run);
                     }
                 }
-                if (black::World::Current && black::Game::Current && foundry::game::Present(code, "weapon rewards", WeaponRewards::Sites))
+                if (black::World::Current && black::Game::Current && black::CampaignProgress::Live && foundry::game::Present(code, "weapon rewards", WeaponRewards::Sites))
                     rewards.emplace(context.Hooks, controls, insane ? &insane->run : nullptr);
                 if (table && foundry::game::Present(code, "projectile speeds", ProjectileSpeed::Sites))
                 {

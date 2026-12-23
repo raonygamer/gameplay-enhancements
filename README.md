@@ -59,11 +59,11 @@ The player’s feet stay put. The eye and weapon move together by up to 42 cm. A
 
 ## Weapon finishes and ammunition
 
-**Gameplay → Silver Textures** selects the silver finish for weapons that have one. The change takes effect the next time a mission loads.
+**Gameplay → Silver Textures** selects the silver finish for weapons that have one on difficulties where the profile has earned it. The change takes effect the next time a mission loads.
 
 **Gameplay → Infinite Ammo** has separate switches for Easy, Normal, Hard, Black Ops and Insane. Changes apply immediately. BLACK replenishes your reserve as you fire and shows 999 on the HUD. You still need to reload.
 
-All six switches default to Off. They override the campaign rewards during play. Your saved unlocks and bonus starting weapon stay unchanged.
+All six switches default to On. Locked rewards appear grayed out and Off. Meeting the final mission's objective target unlocks the rewards for that difficulty and all easier ones. Black Ops and Insane include them as soon as you unlock a mission on that difficulty. The switches leave profile progress and the bonus starting weapon unchanged.
 
 ## Weapon motion
 
@@ -167,7 +167,7 @@ A save without this file loads with INSANE unplayed, and the next save writes it
 
 ## Install
 
-Gameplay+ 0.8.45 requires bFoundry 1.1.332 or later. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Muzzle Blast requires bRunner 1.0.452 or newer and its matching bFoundry. Earlier sample banks consume the console memory needed to reopen the menu video, so Gameplay+ leaves the original gunfire in place on those builds. Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
+Gameplay+ 0.8.46 requires bFoundry 1.1.332 or later. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Muzzle Blast requires bRunner 1.0.452 or newer and its matching bFoundry. Earlier sample banks consume the console memory needed to reopen the menu video, so Gameplay+ leaves the original gunfire in place on those builds. Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
 
 ## Build
 

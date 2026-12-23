@@ -34,5 +34,37 @@ int main()
     static_assert(!Refill(0, 0));
     static_assert(!Refill(0, 65536));
     static_assert(!Refill(0, 12, 10));
+
+    black::CampaignProgress progress{};
+    const auto open = [&progress](WeaponSettings::Row row)
+    {
+        return WeaponRewards::IsUnlocked(&progress, row);
+    };
+    for (auto& missions : progress.Missions)
+    {
+        for (auto& mission : missions)
+            mission.Result = black::MissionResult::Unplayed;
+    }
+    for (const auto difficulty : { Easy, Normal, Hard })
+        progress.Missions[static_cast<std::size_t>(difficulty)].front().Unlocked = 1;
+    if (WeaponRewards::IsUnlocked(nullptr, WeaponSettings::AmmoEasy) || open(WeaponSettings::Silver) ||
+        open(WeaponSettings::AmmoEasy) || open(WeaponSettings::AmmoNormal) || open(WeaponSettings::AmmoHard) ||
+        open(WeaponSettings::AmmoBlackOps) || open(WeaponSettings::AmmoInsane))
+        return 1;
+
+    auto& normal = progress.Missions[static_cast<std::size_t>(Normal)];
+    normal.back().Result = black::MissionResult::Completed;
+    if (open(WeaponSettings::AmmoNormal))
+        return 2;
+    normal.back().Result = black::MissionResult::TargetMet;
+    if (!open(WeaponSettings::Silver) || !open(WeaponSettings::AmmoEasy) || !open(WeaponSettings::AmmoNormal) || open(WeaponSettings::AmmoHard))
+        return 3;
+    progress.Missions[static_cast<std::size_t>(Hard)][1].Result = black::MissionResult::TargetMet;
+    if (!open(WeaponSettings::AmmoInsane) || open(WeaponSettings::AmmoBlackOps) || open(WeaponSettings::AmmoHard))
+        return 4;
+    progress.Missions[static_cast<std::size_t>(Hard)].back().Result = black::MissionResult::TargetMet;
+    progress.Missions[static_cast<std::size_t>(BlackOps)].front().Unlocked = 1;
+    if (!open(WeaponSettings::AmmoHard) || !open(WeaponSettings::AmmoBlackOps))
+        return 5;
     return 0;
 }

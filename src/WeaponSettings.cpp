@@ -2,6 +2,7 @@
 
 #include <gameplay/InsaneMenu.hpp>
 #include <gameplay/IronSights.hpp>
+#include <gameplay/WeaponRewards.hpp>
 
 #include <foundry/Runtime.hpp>
 #include <foundry/display/FieldOfView.hpp>
@@ -55,7 +56,7 @@ namespace gameplay
         constexpr int Global = -2; ///< Inherit the shared setting.
         constexpr int Off = -1;    ///< Leave the original projection alone.
 
-        /// @return Sound, camera and sight definitions in WeaponSettings::Row order.
+        /// @return Weapon controls in WeaponSettings::Row order.
         std::vector<foundry::ui::options::ModSetting> Definitions()
         {
             using foundry::ui::options::ModSetting;
@@ -66,12 +67,12 @@ namespace gameplay
                 ModSetting::Toggle("muzzle_blast", "gameplay-enhancements/muzzle_blast", true),
                 ModSetting::Range("muzzle_volume", "gameplay-enhancements/muzzle_volume", 100, 0, 200, 10, "%"),
                 ModSetting::Range("weapon_motion", "gameplay-enhancements/weapon_motion", 100, 0, 150, 10, "%"),
-                ModSetting::Toggle("silver_textures", "gameplay-enhancements/silver_textures"),
-                ModSetting::Toggle("infinite_ammo_easy", "$FE_EASY"),
-                ModSetting::Toggle("infinite_ammo_normal", "$FE_NORMAL"),
-                ModSetting::Toggle("infinite_ammo_hard", "$FE_HARD"),
-                ModSetting::Toggle("infinite_ammo_black_ops", "$FE_BLACKOPS"),
-                ModSetting::Toggle("infinite_ammo_insane", std::string(InsaneMenu::CaptionKey)),
+                ModSetting::Toggle("silver_textures", "gameplay-enhancements/silver_textures", true),
+                ModSetting::Toggle("infinite_ammo_easy", "$FE_EASY", true),
+                ModSetting::Toggle("infinite_ammo_normal", "$FE_NORMAL", true),
+                ModSetting::Toggle("infinite_ammo_hard", "$FE_HARD", true),
+                ModSetting::Toggle("infinite_ammo_black_ops", "$FE_BLACKOPS", true),
+                ModSetting::Toggle("infinite_ammo_insane", std::string(InsaneMenu::CaptionKey), true),
                 ModSetting::Toggle("pistol_sights", "gameplay-enhancements/iron_sights", true),
                 ModSetting::Range("maximum_zoom", "gameplay-enhancements/maximum_zoom", Off, Off, 100),
             };
@@ -79,6 +80,14 @@ namespace gameplay
             for (const auto& sight : Weapons)
                 rows.push_back(ModSetting::Range(std::string(sight.Key), std::string(sight.Name), Global, Global, 100));
             return rows;
+        }
+
+        /// @param index Position of the setting in the shared page.
+        /// @return Whether the current profile can edit this setting.
+        bool IsAvailable(std::size_t index) noexcept
+        {
+            return index < WeaponSettings::Silver || index > WeaponSettings::AmmoInsane ||
+                   WeaponRewards::IsUnlocked(black::CampaignProgress::Get(), static_cast<WeaponSettings::Row>(index));
         }
 
         /// @param value Extra magnification in percent or a special choice.
@@ -100,8 +109,11 @@ namespace gameplay
             ApplyZoom();
     }, { .Describe = [this](std::size_t index)
     {
+        if (!IsAvailable(index))
+            return std::string("foundry-i18n/off");
         return index >= MaximumZoom ? ZoomText(Page.Value(index)) : std::string();
-    } })
+    },
+         .Available = IsAvailable })
     {
         using namespace foundry::ui::options;
         auto link = Page.MakeLink("gameplay-enhancements/aim_down_sights", Sights, End);

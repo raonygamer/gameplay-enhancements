@@ -1,5 +1,6 @@
 #pragma once
 
+#include <gameplay/Completion.hpp>
 #include <gameplay/WeaponSettings.hpp>
 
 #include <foundry/HookGroup.hpp>
@@ -41,6 +42,37 @@ namespace gameplay
             return static_cast<WeaponSettings::Row>(WeaponSettings::AmmoEasy + difficulty);
         }
 
+        /// @param progress Active profile, or null before the game resolves it.
+        /// @param row Silver finish or a difficulty's ammunition switch.
+        /// @return Whether this profile has earned the corresponding reward.
+        /// @note At 0x1EE1B0 BLACK checks the final objective on this difficulty and every higher one.
+        ///       At 0x1EE1D3 Black Ops receives the reward on entry. INSANE uses the same mission rules.
+        static bool IsUnlocked(const black::CampaignProgress* progress, WeaponSettings::Row row) noexcept
+        {
+            if (!progress)
+                return false;
+            if (row == WeaponSettings::AmmoInsane || row == WeaponSettings::AmmoBlackOps)
+            {
+                const auto& ops = progress->Missions[static_cast<std::size_t>(black::Difficulty::BlackOps)];
+                for (std::size_t mission = 0; mission < black::Mission::Count; ++mission)
+                {
+                    if (row == WeaponSettings::AmmoInsane ? IsInsaneOpen(*progress, mission) : ops[mission].Unlocked != 0)
+                        return true;
+                }
+                return false;
+            }
+            if (row == WeaponSettings::Silver)
+                return IsUnlocked(progress, WeaponSettings::AmmoEasy) || IsUnlocked(progress, WeaponSettings::AmmoBlackOps) || IsUnlocked(progress, WeaponSettings::AmmoInsane);
+            if (row < WeaponSettings::AmmoEasy || row > WeaponSettings::AmmoHard)
+                return false;
+            for (std::size_t difficulty = row - WeaponSettings::AmmoEasy; difficulty < black::DifficultyCount; ++difficulty)
+            {
+                if (progress->Missions[difficulty].back().Result == black::MissionResult::TargetMet)
+                    return true;
+            }
+            return false;
+        }
+
         /// @param inventory The player's carried ammunition.
         /// @param settings Magazine and ammo kind for the current fire mode.
         /// @return Whether a refill to one magazine would increase the player's reserve.
@@ -54,8 +86,9 @@ namespace gameplay
         /// @return Whether BLACK should supply unlimited reserves for this mission's player.
         bool HasInfiniteAmmo() const noexcept;
 
-        const WeaponSettings& options;      ///< The live difficulty toggles.
-        const InsaneRun* insane;            ///< Distinguishes INSANE from a regular Black Ops run.
-        std::atomic<bool> original = false; ///< Original mission rule for other characters.
+        const WeaponSettings& options;                                                 ///< The live difficulty toggles.
+        static constexpr std::size_t Locked = std::numeric_limits<std::size_t>::max(); ///< No reserve reward this mission.
+        std::atomic<std::size_t> ammo = Locked;                                        ///< Eligible row for the loaded mission, independent of the user's switch.
+        std::atomic<bool> original = false;                                            ///< Original mission rule for other characters.
     };
 }
