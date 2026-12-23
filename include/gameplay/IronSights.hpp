@@ -10,6 +10,11 @@ namespace gameplay
     class IronSights
     {
     public:
+        /// @param model First-person resource key.
+        /// @param original Magnification in the title's shared optics.
+        /// @return Target magnification for an unscoped local weapon.
+        static float Zoom(std::uint64_t model, float original) noexcept;
+
         /// @param time Time of an accepted shot in simulation seconds.
         /// @param weapon Instance that fired.
         /// @param seed Per-shot variation shared with the flash.

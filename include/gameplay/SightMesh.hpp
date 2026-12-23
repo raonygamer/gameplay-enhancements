@@ -32,7 +32,7 @@ namespace gameplay
 
     private:
         /// Original lengths of the triangle strips, in indices.
-        static constexpr unsigned MP5Count = 7042, AKCount = 5878, G36CCount = 6856;
+        static constexpr unsigned MP5Count = 7042, AKCount = 5878, G36CCount = 6856, SPASCount = 5156;
         /// Size of a skinned vertex in the first-person models.
         static constexpr unsigned Stride = 36;
         /// First index in the weapon batch. Earlier slots are available for the new geometry.
@@ -54,6 +54,13 @@ namespace gameplay
         /// @param indices Copy of the original strip with space for the additional geometry.
         /// @return Length of the strip including the new post and notch.
         static std::uint16_t ShapeAK47(std::byte* vertices, std::span<std::uint16_t> indices) noexcept;
+
+        /// @param vertices SPAS-12 weapon batch.
+        /// @param indices Original strip with space for the hinge.
+        /// @param first First free vertex for the hinge.
+        /// @param silver Whether the model uses the alternate vertex order.
+        /// @return Strip length after adding the pivot.
+        static std::uint16_t UnfoldSPAS(std::byte* vertices, std::span<std::uint16_t> indices, unsigned first, bool silver) noexcept;
 
         /// @param vertices G36C vertex batch, independent of the arms.
         /// @param indices Copy of the original strip with space for the post.

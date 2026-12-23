@@ -53,6 +53,7 @@ namespace gameplay
             float Climb = 0.f;             ///< Extra pitch per metre of rearward travel.
             float Burst = 0.f;             ///< Peak pitch added per automatic shot, in radians.
             float ExtraRise = 0.f;         ///< Extra rise for a short firing clip, in radians.
+            bool Pump = false;             ///< Follow the shotgun through the full pump stroke.
             bool Recock = false;           ///< Follow the wrist through the hammer stroke.
 
             /// @param elapsed Seconds since the last shot.
@@ -174,6 +175,19 @@ namespace gameplay
                 static const SightLine MAC10({ .0003895f, .103681f, -.018704f }, { .000359f, .113274f, .081007f }, { -.00000484f, .04346782f, .13701971f }, Automatic(.37f, 1.45f, .003f, .42f), .23f);
                 return &MAC10;
             }
+            case *black::ResourceKey::Encode("BG1_SHG"):
+            case *black::ResourceKey::Encode("BG1_SH5"): {
+                constexpr Recoil Kick{ .Scale = .45f, .Travel = .14f, .GripToMuzzle = .65f, .ReturnStart = 1.02f, .ReturnEnd = 1.34f, .MinimumAlignment = .55f, .ExtraRise = .04f, .Pump = true };
+                static const SightLine SPAS({ .0000855f, .087f, .270088f }, { .0000735f, .08802f, .54023f }, { 0.f, .03351004f, .61072678f }, Kick, .39f);
+                return &SPAS;
+            }
+            case *black::ResourceKey::Encode("BG1_RM1"):
+            case *black::ResourceKey::Encode("BG1_RM5"): {
+                // The pump stroke rolls the receiver past vertical.
+                constexpr Recoil Kick{ .Scale = .45f, .Travel = .14f, .GripToMuzzle = .65f, .ReturnStart = 1.38f, .ReturnEnd = 1.7f, .MinimumAlignment = -.5f, .ExtraRise = .04f, .Pump = true };
+                static const SightLine Remington({ -.0000525f, .085018f, .227769f }, { -.0001855f, .08861f, .694146f }, { 0.f, .05869277f, .78988646f }, Kick, .29f);
+                return &Remington;
+            }
             case *black::ResourceKey::Encode("BG1_ASR"):
             case *black::ResourceKey::Encode("BG1_AS5"): {
                 // The tilted rear drum has a small aperture on its upper edge.
@@ -256,6 +270,17 @@ namespace gameplay
         }
     }
 
+    float IronSights::Zoom(std::uint64_t model, float original) noexcept
+    {
+        if (original == 1.f)
+        {
+            const auto* line = Find(model, false);
+            if (line && line->Kick.Pump)
+                return 1.2f;
+        }
+        return original;
+    }
+
     void IronSights::Fire(float time, std::uint32_t weapon, std::uint32_t seed, float strength) noexcept
     {
         if (!owner || owner != weapon)
@@ -310,7 +335,7 @@ namespace gameplay
         // Follow the hammer even during aim-out. Otherwise releasing aim snaps
         // back to the pose before the shot. Freeze the last aligned frame for
         // ordinary aim-out so that reloading can move the gun independently.
-        if (aiming || (active && kick.Recock))
+        if (aiming || (active && (kick.Recock || kick.Pump)))
             reference = muzzle;
         // Discard the lowered or uninitialised rig. Leave room for the longer
         // DC3 animation, where the muzzle comes back to about .29 m before sway.
@@ -379,6 +404,8 @@ namespace gameplay
         }
         else
         {
+            if (kick.Pump)
+                roll += .3f * std::clamp(reference.Right[1] - bank, -.8f, .8f) * recovery;
             pitch = std::clamp(pitch + lift * rise * (rise < 0.f ? .11f : 1.f), -.4f, .4f);
         }
         auto target = Orientation(std::clamp(pitch, -.8f, .8f), line->Yaw + yaw, roll);

@@ -36,6 +36,65 @@ namespace
         std::uint64_t key;
         std::memcpy(&key, bytes.data() + 16, sizeof(key));
 
+        if (key == *black::ResourceKey::Encode("BG1_SHG") || key == *black::ResourceKey::Encode("BG1_SH5"))
+        {
+            // Check that only the stock moves and both hinges retain their dimensions.
+            const bool silver = key == *black::ResourceKey::Encode("BG1_SH5");
+            constexpr unsigned Start = 0x117D0, Vertex = 36;
+            const unsigned plate = silver ? 2683 : 1247, arm = silver ? 3749 : 987;
+            const auto original = bytes;
+            for (unsigned i : { plate, arm })
+            {
+                bytes[Start + i * Vertex] ^= std::byte{ 1 };
+                if (!Untouched(bytes))
+                    return false;
+                bytes = original;
+            }
+            if (SightMesh::Open(bytes).empty() || !Untouched(bytes))
+                return false;
+            const unsigned gap = silver ? 84 : 3423;
+            std::uint16_t count;
+            std::uint32_t strip;
+            std::memcpy(&count, bytes.data() + 0x11770 + 36, 2);
+            std::memcpy(&strip, bytes.data() + 0x11770 + 40, 4);
+            if (count != 7388 || strip + 0x11770 != Start + gap * Vertex)
+                return false;
+            for (unsigned i = 0; i < count; ++i)
+            {
+                std::uint16_t index;
+                std::memcpy(&index, bytes.data() + Start + gap * Vertex + i * 2, 2);
+                if (i < 5156)
+                {
+                    if (std::memcmp(&index, original.data() + (silver ? 0x3D330 : 0x3D300) + i * 2, 2))
+                        return false;
+                }
+                else if (i > 5156 && (index < gap + 1024 || index >= gap + 1436))
+                    return false;
+            }
+            for (unsigned i = 0; i < (silver ? 4973u : 4972u); ++i)
+            {
+                if (i >= gap && i < gap + 1465)
+                    continue;
+                const auto offset = Start + i * Vertex;
+                const bool butt = i >= plate && i < plate + 247;
+                const bool stock = silver ? i >= arm : i >= arm && i < 2458;
+                if (!(butt || stock))
+                {
+                    if (std::memcmp(original.data() + offset, bytes.data() + offset, Vertex))
+                        return false;
+                    continue;
+                }
+                std::array<float, 3> before, after;
+                std::memcpy(before.data(), original.data() + offset, sizeof(before));
+                std::memcpy(after.data(), bytes.data() + offset, sizeof(after));
+                if (after[1] > .05f || after[2] > -.04f || (!butt && after[0] != before[0]) || (butt && after[2] > -.23f))
+                    return false;
+                if (!butt && std::abs(std::hypot(before[1] - .0333f, before[2] + .0613f) - std::hypot(after[1] - .0333f, after[2] + .0613f)) > .000001f)
+                    return false;
+            }
+            return true;
+        }
+
         /// Draw locations and valid index range for each retail mesh.
         struct Draw
         {

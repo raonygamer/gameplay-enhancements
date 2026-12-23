@@ -426,5 +426,34 @@ int main()
     for (const auto name : { "BG1_HVY", "BG1_HV5" })
         if (!checkRifle(name, { .0000795f, .0360764f, -.65274305f }, { .0001245f, .0398624f, -.21634205f }))
             return 43;
+    for (const auto name : { "BG1_SHG", "BG1_SH5", "BG1_RM1", "BG1_RM5" })
+    {
+        const auto model = *black::ResourceKey::Encode(name);
+        if (sights.Zoom(model, 1.f) != 1.2f || sights.Zoom(model, 1.7f) != 1.7f || sights.Zoom(AK, 1.f) != 1.f)
+            return 44;
+        const bool spas = name[4] == 'S';
+        const black::Vector4 rear = spas ? black::Vector4{ .0000855f, .05348996f, -.34063878f } : black::Vector4{ -.0000525f, .02632523f, -.56211746f };
+        const black::Vector4 front = spas ? black::Vector4{ .0000735f, .05450996f, -.07049678f } : black::Vector4{ -.0001855f, .02991723f, -.09574046f };
+        pose = Identity;
+        sights.Apply(21.f, 8, model, true, 1.f, rifle, pose);
+        if (!Centred(pose, rifle, rear) || !Centred(pose, rifle, front))
+            return 45;
+        sights.Fire(21.f, 8, 721, 1.f);
+        auto pump = rifle;
+        if (!spas)
+        {
+            // Keep tracking the wrist through the Remington's 105 degree roll.
+            pump.Right = { -.259f, .966f, 0.f };
+            pump.Up = { -.966f, -.259f, 0.f };
+        }
+        pose = Identity;
+        sights.Apply(21.7f, 8, model, true, 1.f, pump, pose);
+        if (!sights.IsAiming())
+            return 46;
+        pose = Identity;
+        sights.Apply(22.8f, 8, model, true, 1.f, rifle, pose);
+        if (!Centred(pose, rifle, rear) || !Centred(pose, rifle, front))
+            return 47;
+    }
     return 0;
 }

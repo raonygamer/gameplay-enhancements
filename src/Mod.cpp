@@ -30,6 +30,7 @@
 #include <foundry/black/Profile.hpp>
 #include <foundry/black/Sound.hpp>
 #include <foundry/black/Weapon.hpp>
+#include <foundry/fixes/FrameClock.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
 #include <foundry/mods/ModVersion.hpp>
@@ -40,6 +41,8 @@
 
 #include <runner/render/Renderer.hpp>
 
+#include <algorithm>
+#include <cmath>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -284,6 +287,7 @@ namespace gameplay
                 page->Add(controls.Page.MakeRow(WeaponSettings::Motion), 800);
                 page->Add(controls.Page.MakeRow(WeaponSettings::Sights), 810);
                 ObserveSightMeshes(context, code);
+                ObserveShotgunAim(context, code);
                 // The reticle update blends two layers. XMM0 holds each layer's
                 // final opacity just before the store at 0x139F2E. BLACK already
                 // writes zero on the other path and rebuilds both on every update.
@@ -309,13 +313,70 @@ namespace gameplay
                     if (motion.Active())
                         motion.Apply(world->Timer.Time, weapon.GetAddress(), *root);
                     if (!(local.Carried.Zoom > 1.f) || !controls.Page.IsEnabled(WeaponSettings::Sights) ||
-                        !weapon->Definition || !weapon->Optics || !(weapon->Optics->Zoom > 1.f) || !local.Rig || !local.Rig->Muzzle)
+                        !weapon->Definition || !weapon->Optics || !local.Rig || !local.Rig->Muzzle)
                     {
                         sights.Reset();
                         return;
                     }
-                    const float zoom = (local.Carried.Zoom - 1.f) / (weapon->Optics->Zoom - 1.f);
+                    const float target = IronSights::Zoom(weapon->Definition->Name, weapon->Optics->Zoom);
+                    if (!(target > 1.f))
+                    {
+                        sights.Reset();
+                        return;
+                    }
+                    const float zoom = (local.Carried.Zoom - 1.f) / (target - 1.f);
                     sights.Apply(world->Timer.Time, weapon.GetAddress(), weapon->Definition->Name, weapon->Aiming, zoom, local.Rig->Muzzle->Local, *root, weapon->Suppressed);
+                });
+            }
+
+            /// @param context Hooks for the lifetime of the mod.
+            /// @param code Search for both unscoped zoom decisions.
+            void ObserveShotgunAim(foundry::ModContext& context, const foundry::game::CodeSearch& code)
+            {
+                // BLACK drops aim when the requested zoom is unity. Override the
+                // local registers only, leaving the shared definition intact.
+                constexpr foundry::game::CodeSite Sites[] = {
+                    { { 0x001BB143 }, "0F 2E D1 9F F6 C4 44 0F 8B 12 01 00 00 8A 99 07 01 00 00 84 DB" },
+                    { { 0x001BB258 }, "F3 0F 10 92 B4 00 00 00 EB DC 0F 2F C1 C6 81 05 01 00 00 00" }
+                };
+                if (!foundry::game::Present(code, "shotgun aim", Sites))
+                    return;
+                const auto zoom = [this](bjit::hook::InstructionContext& cpu, bool advance)
+                {
+                    const auto* world = black::World::Get();
+                    if (!world)
+                        return;
+                    const auto weapon = world->Local.Carried.Weapon;
+                    if (!weapon || weapon.GetAddress() != cpu.GetRegister(bjit::guest::Register::ECX) ||
+                        !weapon->Optics || weapon->Optics->Scoped || weapon->Optics->Zoom != 1.f ||
+                        !weapon->Definition || !controls.Page.IsEnabled(WeaponSettings::Sights))
+                        return;
+                    const float target = IronSights::Zoom(weapon->Definition->Name, 1.f);
+                    if (target == 1.f)
+                        return;
+                    if (!advance)
+                    {
+                        cpu.GetXMM(2).F32[0] = target;
+                        return;
+                    }
+                    // The original reload of 1x now takes the "already at zoom"
+                    // branch. Supply one capped step before bFoundry scales it
+                    // by frame time, including frames longer than a retail tick.
+                    auto& current = cpu.GetXMM(0).F32[0];
+                    if (current >= 1.f && current < target)
+                    {
+                        const float share = foundry::fixes::FrameClock::GetShare();
+                        const float limit = share > 1.f ? current * std::pow(target / current, 1.f / share) : target;
+                        current = std::min(limit, current * (1.f + weapon->Optics->Rate));
+                    }
+                };
+                context.Hooks.HookInstruction(Sites[0].Address, [zoom](auto& cpu)
+                {
+                    zoom(cpu, false);
+                });
+                context.Hooks.HookInstruction(Sites[1].Address, [zoom](auto& cpu)
+                {
+                    zoom(cpu, true);
                 });
             }
 
