@@ -42,7 +42,12 @@ namespace gameplay
             { 0xD0EA0, *black::ResourceKey::Encode("BG1_ASR"), 0x23D30, 0x23D70, 0x23DD0, 0x54DFA6492FB68495ULL, 0x35730, 0xD7C65EAFE21A3D5FULL, { 3957, 4040, 0x272CB5E137E1E864ULL }, { 4513, 4567, 0x3970D72655EA8168ULL } },
             { 0xBF5AF, *black::ResourceKey::Encode("BG1_AS5"), 0x13D4C, 0x13DA0, 0x4ABD0, 0x1F624A71F2A0165BULL, 0x35730, 0xD7C65EAFE21A3D5FULL, { 3957, 4040, 0x272CB5E137E1E864ULL }, { 4513, 4567, 0x3970D72655EA8168ULL } },
             { 0xA48BF, *black::ResourceKey::Encode("BG1_SHG"), 0x11730, 0x11770, 0x117D0, 0xB34E6469D3D3DCB1ULL, 0x2BB30, 0x61B006D5BD31B837ULL, { 987, 2458, 0xAF2879156C70B70CULL }, {} },
-            { 0xA48BF, *black::ResourceKey::Encode("BG1_SH5"), 0x11730, 0x11770, 0x117D0, 0x68A6CFC0939DF896ULL, 0x2BB60, 0x82CE591529491F89ULL, { 2683, 2930, 0x00373F856B7E7ED3ULL }, { 3749, 4973, 0xDE9109D900312827ULL } }
+            { 0xA48BF, *black::ResourceKey::Encode("BG1_SH5"), 0x11730, 0x11770, 0x117D0, 0x68A6CFC0939DF896ULL, 0x2BB60, 0x82CE591529491F89ULL, { 2683, 2930, 0x00373F856B7E7ED3ULL }, { 3749, 4973, 0xDE9109D900312827ULL } },
+            { 0xA539B, *black::ResourceKey::Encode("BG1_P90"), 0x226CC, 0x22720, 0x4AE30, 0x9C9DBD8ABD94CD70ULL, 0x27000, 0xA0160976128E26F0ULL, { 3336, 3838, 0x5C9FEF444DD954B9ULL }, {} },
+            { 0x9539B, *black::ResourceKey::Encode("BG1_P95"), 0x126B0, 0x126F0, 0x12750, 0x9BD4619D0302B644ULL, 0x27000, 0xA0160976128E26F0ULL, { 3336, 3838, 0x5C9FEF444DD954B9ULL }, {} },
+            { 0xC8099, *black::ResourceKey::Encode("BG1_M16"), 0x23E30, 0x23E70, 0x23ED0, 0x3C4915D0D4ABF5E7ULL, 0x2F230, 0xCD32F36F904103DCULL, { 2920, 2970, 0x62ACF2CB231026F2ULL }, {} },
+            { 0xB8099, *black::ResourceKey::Encode("BG1_M45"), 0x13E30, 0x13E70, 0x13ED0, 0x3C4915D0D4ABF5E7ULL, 0x2F230, 0xCD32F36F904103DCULL, { 2920, 2970, 0x62ACF2CB231026F2ULL }, {} },
+            { 0xD7013, *black::ResourceKey::Encode("BG1_BNS"), 0x27F4C, 0x27FA0, 0x604C0, 0xD55DB10F0255DC2EULL, 0x36E10, 0x9CC48B64617D4F43ULL, { 2457, 2507, 0x227016630CD04BC0ULL }, {} }
         };
 
         /// @param bytes Part of the unrelocated model file.
@@ -103,13 +108,17 @@ namespace gameplay
             return {};
 
         auto* vertices = package.data() + start;
-        if (count != MP5Count && count != AKCount && count != G36CCount && count != SPASCount)
+        if (count != MP5Count && count != AKCount && count != G36CCount && count != SPASCount && count != P90Count && count != M16Count && count != BonusCount)
             return {};
         // The weapon and arms have separate copies of the combined vertices.
         // Keep the longer strip and new vertices in this draw's unused arm
-        // slots. The SPAS puts the arms partway through the vertex buffer.
+        // slots. The SPAS and bonus rifle put the arms partway through the vertex buffer.
         const bool silver = key == *black::ResourceKey::Encode("BG1_SH5");
-        const unsigned free = count == SPASCount ? (silver ? 84 : 3423) : 0;
+        unsigned free = 0;
+        if (count == SPASCount)
+            free = silver ? 84 : 3423;
+        else if (count == BonusCount)
+            free = 4648;
         const unsigned skip = free ? 0 : Skip;
         auto* indices = reinterpret_cast<std::uint16_t*>(vertices + free * Stride);
         std::memcpy(indices, original.data(), original.size());
@@ -122,6 +131,13 @@ namespace gameplay
             break;
         case AKCount:
             length = ShapeAK47(vertices, strip);
+            break;
+        case M16Count:
+        case BonusCount:
+            length = RoundM16(vertices, strip, free + Skip, count == BonusCount);
+            break;
+        case P90Count:
+            length = MountP90(vertices, strip);
             break;
         case SPASCount:
             length = UnfoldSPAS(vertices, strip, free + Skip, silver);

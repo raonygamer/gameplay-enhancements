@@ -114,10 +114,18 @@ int main()
         return 31;
     sights.Apply(1.8f, 2, DC3, false, .7f, muzzle, pose);
     sights.Apply(1.9f, 2, 0, true, 1.f, muzzle, pose);
-    sights.Apply(1.91f, 2, *black::ResourceKey::Encode("BG1_P90"), true, 1.f, muzzle, pose);
+    sights.Apply(1.91f, 2, *black::ResourceKey::Encode("BG1_RPG"), true, 1.f, muzzle, pose);
     if (sights.IsAiming())
         return 32;
-    sights.Apply(1.92f, 2, *black::ResourceKey::Encode("BG1_P95"), true, 1.f, muzzle, pose);
+    for (const auto name : { "BG1_P90", "BG1_P95" })
+    {
+        pose = Identity;
+        sights.Apply(1.92f, 2, *black::ResourceKey::Encode(name), true, 1.f, muzzle, pose);
+        if (!sights.IsAiming() || !Centred(pose, muzzle, { -.00035f, .11874055f, -.30160465f }, .15f, 0.f) ||
+            !Centred(pose, muzzle, { -.00035f, .11874055f, -.23360465f }, .21f, 0.f))
+            return 51;
+    }
+    pose = Identity;
     sights.Apply(2.f, 2, DC3, true, 1.f, {}, pose);
     if (pose.Position != Identity.Position || pose.Forward != Identity.Forward)
         return 8;

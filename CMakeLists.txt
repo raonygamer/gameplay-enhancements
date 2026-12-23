@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.8.36 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.8.37 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
@@ -20,12 +20,15 @@ add_library(gameplay STATIC
     src/IronSights.cpp
     src/LeadIn.cpp
     src/MachCone.cpp
+    src/M16Sight.cpp
     src/MP5Sight.cpp
+    src/P90Sight.cpp
     src/MuzzleBlast.cpp
     src/NWave.cpp
     src/ProgressFile.cpp
     src/ProjectileTable.cpp
     src/PumpGrip.cpp
+    src/RingSight.cpp
     src/SightMesh.cpp
     src/SPAS12Sight.cpp
     src/SlotOrder.cpp
@@ -54,12 +57,12 @@ add_library(GameplayEnhancements SHARED
     src/MuzzlePlayback.cpp
     src/MuzzleFlash.cpp
     src/ThirdSlot.cpp)
-# Use the host compiler from the same toolchains as bGraphics or Android. The two small
+# Use the host compiler from the same toolchains as bGraphics or Android. The small
 # programs ship with the library so the draw hook never has to open files or compile GLSL.
 find_program(GAMEPLAY_GLSLC glslc HINTS "$ENV{VULKAN_SDK}/Bin"
     "$ENV{ANDROID_NDK_HOME}/shader-tools/linux-x86_64" "$ENV{ANDROID_NDK_HOME}/shader-tools/windows-x86_64"
     NO_CMAKE_FIND_ROOT_PATH REQUIRED)
-foreach(stage Muzzle.vert Muzzle.frag Vent.vert Vent.frag)
+foreach(stage Muzzle.vert Muzzle.frag Vent.vert Vent.frag Ring.vert Ring.frag)
     set(source "${CMAKE_CURRENT_SOURCE_DIR}/assets/shaders/${stage}")
     set(output "${CMAKE_CURRENT_BINARY_DIR}/shaders/${stage}.inc")
     add_custom_command(OUTPUT "${output}"
@@ -99,6 +102,9 @@ if(GAMEPLAY_BUILD_TESTS)
     add_executable(GameplaySightMeshTests tests/SightMeshTest.cpp)
     target_link_libraries(GameplaySightMeshTests PRIVATE gameplay)
     add_test(NAME gameplay-sight-mesh COMMAND GameplaySightMeshTests)
+    add_executable(GameplayRingSightTests tests/RingSightTest.cpp)
+    target_link_libraries(GameplayRingSightTests PRIVATE gameplay)
+    add_test(NAME gameplay-ring-sight COMMAND GameplayRingSightTests)
     add_executable(GameplayPumpGripTests tests/PumpGripTest.cpp)
     target_link_libraries(GameplayPumpGripTests PRIVATE gameplay)
     add_test(NAME gameplay-pump-grip COMMAND GameplayPumpGripTests)

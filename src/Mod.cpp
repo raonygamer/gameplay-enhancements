@@ -28,6 +28,7 @@
 #include <foundry/black/Game.hpp>
 #include <foundry/black/Inventory.hpp>
 #include <foundry/black/Profile.hpp>
+#include <foundry/black/ResourceKey.hpp>
 #include <foundry/black/Sound.hpp>
 #include <foundry/black/Weapon.hpp>
 #include <foundry/fixes/FrameClock.hpp>
@@ -42,7 +43,9 @@
 #include <runner/render/Renderer.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <cstring>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -319,7 +322,7 @@ namespace gameplay
                         return;
                     }
                     const float target = IronSights::Zoom(weapon->Definition->Name, weapon->Optics->Zoom);
-                    if (!(target > 1.f))
+                    if (!(target > 1.f) || (IsP90(weapon->Definition->Name) && !mounted.load(std::memory_order_relaxed)))
                     {
                         sights.Reset();
                         return;
@@ -398,6 +401,14 @@ namespace gameplay
                 });
             }
 
+            /// @param model Stream key or weapon definition.
+            /// @return Whether the shared P90 sight is required. The silver stream
+            /// uses BG1_P95 while the equipped definition still reports BG1_P90.
+            static bool IsP90(std::uint64_t model) noexcept
+            {
+                return model == *black::ResourceKey::Encode("BG1_P90") || model == *black::ResourceKey::Encode("BG1_P95");
+            }
+
             /// Refines the sights once as BLACK loads a supported first-person weapon.
             /// @param context Mod hooks for the duration of title execution.
             /// @param code Search bound to the running title.
@@ -412,12 +423,19 @@ namespace gameplay
                 {
                     using bjit::guest::Register;
                     const auto size = cpu.GetRegister(Register::ESI);
-                    if (!SightMesh::MatchesSize(size) || !controls.Page.IsEnabled(WeaponSettings::Sights))
+                    if (!SightMesh::MatchesSize(size))
                         return;
                     const foundry::GPointer<const black::StreamJob> job(cpu.GetRegister(Register::EBP));
                     if (!job || !job->Buffer)
                         return;
-                    const auto changed = SightMesh::Open({ job->Buffer.Get(), size });
+                    std::uint64_t key;
+                    std::memcpy(&key, job->Buffer.Get() + 16, sizeof(key));
+                    const bool ring = IsP90(key);
+                    std::span<std::byte> changed;
+                    if (controls.Page.IsEnabled(WeaponSettings::Sights) && (!ring || flash->HasRingSight()))
+                        changed = SightMesh::Open({ job->Buffer.Get(), size });
+                    if (ring)
+                        mounted.store(!changed.empty(), std::memory_order_relaxed);
                     if (!changed.empty())
                         bjit::guest::WriteMarks::Note(bjit::guest::ToAddress(changed.data()), static_cast<std::uint32_t>(changed.size()));
                 });
@@ -425,6 +443,7 @@ namespace gameplay
 
             std::unique_ptr<foundry::I18n::Source> texts; ///< The mod's translations.
             WeaponSettings controls;                      ///< Shared by sound and camera controls.
+            std::atomic<bool> mounted = false;            ///< Verified P90 models from the streaming thread.
             IronSights sights;                            ///< Local attachment reference while aiming.
             WeaponMotion motion;                          ///< First-person animation only.
             std::optional<ProjectileTable> table;         ///< The weapons' speeds and calibres, where the table reads.

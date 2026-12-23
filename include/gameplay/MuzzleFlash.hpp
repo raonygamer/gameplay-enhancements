@@ -31,6 +31,13 @@ namespace gameplay
         /// @param context Borrowed runner and lifetime hooks for the active mod.
         /// @param actors Whether the host and both attachment sites support world flashes.
         MuzzleFlash(foundry::ModContext& context, bool actors);
+
+        /// @return Whether the observer can draw the P90 lens with the housing.
+        bool HasRingSight() const noexcept
+        {
+            return observing && ringVertex && ringFragment;
+        }
+
         /// Begins the next player burst.
         /// @return Independent noise seed shared with the model animation.
         std::uint32_t Fire() noexcept;
@@ -59,6 +66,10 @@ namespace gameplay
         void Capture(bjit::hook::InstructionContext& cpu);
         /// @param camera Projection before the first-person pass changes it.
         void Project(const black::RenderCamera& camera);
+
+        /// @param registers Camera and sight transform at the P90 draw.
+        /// @param call Skinned first-person housing that will occlude the glass.
+        void DrawSight(const runner::nv2a::Kelvin& registers, const runner::render::DrawCall& call) noexcept;
 
         /// @param registers NV2A state at the sprite batch.
         /// @param fragment Fragment combiner description.
@@ -92,6 +103,8 @@ namespace gameplay
         runner::render::ShaderHandle fragment;       ///< Evaluates emission and cooling smoke.
         runner::render::ShaderHandle gapVertex;      ///< Projects the local opening and any rim strips.
         runner::render::ShaderHandle gapFragment;    ///< Venting gas and reflected light.
+        runner::render::ShaderHandle ringVertex;     ///< Projects the lens with the P90.
+        runner::render::ShaderHandle ringFragment;   ///< Collimated reticle and glass.
         float fired = 0;                             ///< First-person shot time on the simulation clock.
         runner::render::TextureHandle noise;         ///< Immutable four-channel noise tile shared by every shot.
         FlashTarget surface;                         ///< Matches the weapon and flash on the playback thread.

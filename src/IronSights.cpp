@@ -188,6 +188,13 @@ namespace gameplay
                 static const SightLine Remington({ -.0000525f, .085018f, .227769f }, { -.0001855f, .08861f, .694146f }, { 0.f, .05869277f, .78988646f }, Kick, .29f);
                 return &Remington;
             }
+            case *black::ResourceKey::Encode("BG1_P90"):
+            case *black::ResourceKey::Encode("BG1_P95"): {
+                constexpr auto rear = SightMesh::Window;
+                constexpr Point front{ rear[0], rear[1], rear[2] + SightMesh::Tunnel };
+                static const SightLine P90(rear, front, { 0.f, .03025945f, .29260465f }, Automatic(.48f, .52f, .002f), .172f, 0.f);
+                return &P90;
+            }
             case *black::ResourceKey::Encode("BG1_ASR"):
             case *black::ResourceKey::Encode("BG1_AS5"): {
                 // The tilted rear drum has a small aperture on its upper edge.
@@ -196,12 +203,12 @@ namespace gameplay
             }
             case *black::ResourceKey::Encode("BG1_M16"):
             case *black::ResourceKey::Encode("BG1_M45"): {
-                static const SightLine M16({ -.000287f, .14905f, -.043261f }, { -.000017f, .145866f, .382997f }, { 0.f, .07173747f, .62949086f }, Automatic(.77f, .48f, .006f), .105f);
+                static const SightLine M16(SightMesh::M16Rear, { -.000017f, .145866f, .382997f }, { 0.f, .07173747f, .62949086f }, Automatic(.77f, .48f, .006f), .105f);
                 return &M16;
             }
             case *black::ResourceKey::Encode("BG1_BNS"): {
                 // The bonus rifle shares the muzzle but its receiver is offset.
-                static const SightLine M16A2({ -.000153f, .149069f, -.04321f }, { .000118f, .145885f, .383048f }, { 0.f, .07173747f, .62949086f }, Automatic(.77f, .46f, .0055f), .105f);
+                static const SightLine M16A2(SightMesh::BonusRear, { .000118f, .145885f, .383048f }, { 0.f, .07173747f, .62949086f }, Automatic(.77f, .46f, .0055f), .105f);
                 return &M16A2;
             }
             case *black::ResourceKey::Encode("BG1_HVY"):

@@ -1,6 +1,8 @@
 #include <gameplay/MuzzleFlash.hpp>
 
 #include <gameplay/FlashProjection.hpp>
+#include <gameplay/RingSight.hpp>
+#include <gameplay/SightMesh.hpp>
 
 #include <foundry/black/Display.hpp>
 #include <foundry/black/Game.hpp>
@@ -73,6 +75,13 @@ namespace gameplay
 #include "Vent.frag.inc"
             ;
 
+        constexpr std::uint32_t RingVertex[] =
+#include "Ring.vert.inc"
+            ;
+        constexpr std::uint32_t RingFragment[] =
+#include "Ring.frag.inc"
+            ;
+
         /// Identified by its size, distinct from any number of regular flash records.
         struct VentedFlash
         {
@@ -128,7 +137,11 @@ namespace gameplay
         renderer.UpdateTexture(noise, 0, 0, std::as_bytes(std::span(tile)), Side * sizeof(std::uint32_t));
         renderer.AddObserver(*this);
         if (actors && vertex && fragment && noise)
+        {
+            ringVertex = renderer.CreateShader(ShaderStage::Vertex, RingVertex);
+            ringFragment = renderer.CreateShader(ShaderStage::Fragment, RingFragment);
             ObserveActors(context);
+        }
 
         // Both shotguns set up the same flash and sizes but request a separate particle instead.
         // Keep the native transform, including its sight and suppressor adjustments. The texture
@@ -296,9 +309,45 @@ namespace gameplay
         return data;
     }
 
+    void MuzzleFlash::DrawSight(const runner::nv2a::Kelvin& registers, const runner::render::DrawCall& call) noexcept
+    {
+        using namespace runner::render;
+        if (!HasRingSight() || call.Pipeline.Bindings[0].Stride != 36 || call.WideIndices ||
+            call.Indices.size() != SightMesh::Equipped * 2 || !call.Pipeline.Blend.WriteMask)
+            return;
+        // The first two new faces start at the rebased vertex zero.
+        constexpr std::uint16_t rim[] = { 0, 0, 1, 2, 3, 3, 4, 4, 5, 6, 7 };
+        if (std::memcmp(call.Indices.data() + 4987 * 2, rim, sizeof(rim)))
+            return;
+        RingSight lens;
+        if (!lens.Project(registers.GetConstants()))
+            return;
+        // Record in the current pass immediately before the housing. Its
+        // depth-tested surfaces cover the reticle without a mask pass.
+        DrawCall draw{};
+        draw.Count = 6;
+        draw.Pipeline.VertexShader = ringVertex;
+        draw.Pipeline.FragmentShader = ringFragment;
+        draw.Pipeline.ColorFormat = call.Pipeline.ColorFormat;
+        draw.Pipeline.DepthFormat = call.Pipeline.DepthFormat;
+        draw.Pipeline.MaterialFormat = call.Pipeline.MaterialFormat;
+        draw.Pipeline.Samples = call.Pipeline.Samples;
+        draw.Pipeline.Blend.Enable = true;
+        draw.Pipeline.Blend.DestinationColor = BlendFactor::InverseSourceAlpha;
+        draw.Pipeline.Blend.WriteMask = 7;
+        draw.State = call.State;
+        draw.State.Cull = CullMode::None;
+        draw.State.DepthWrite = false;
+        draw.State.Stencil = {};
+        draw.VertexUniforms.Bytes = std::as_bytes(std::span(&lens, 1));
+        host.Renderer->Draw(draw);
+    }
+
     void MuzzleFlash::SceneDraw(const runner::nv2a::Kelvin& registers, const runner::shader::nv2a::FragmentShaderKey& fragmentKey, runner::render::DrawCall& call) noexcept
     {
         using runner::render::BlendFactor;
+        if (call.Count == SightMesh::Equipped)
+            DrawSight(registers, call);
         if (call.Count == PumpGrip::Count)
             grip.Fit(call);
         const auto& blend = call.Pipeline.Blend;
@@ -325,6 +374,10 @@ namespace gameplay
             host.GPU->DetachScene(*this);
         renderer.RemoveObserver(*this);
         renderer.DestroyTexture(noise);
+        if (ringVertex)
+            renderer.DestroyShader(ringVertex);
+        if (ringFragment)
+            renderer.DestroyShader(ringFragment);
         renderer.DestroyShader(gapFragment);
         renderer.DestroyShader(gapVertex);
         renderer.DestroyShader(fragment);

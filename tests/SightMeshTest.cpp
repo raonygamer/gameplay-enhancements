@@ -118,6 +118,11 @@ namespace
             { *black::ResourceKey::Encode("BG1_AK5"), 0x13B2C, 0x13B80, 0x45090, 0x2FE00, 5878, 6008, 1385, 5447, 3644, 3043 },
             { *black::ResourceKey::Encode("BG1_ASR"), 0x23D30, 0x23D70, 0x23DD0, 0x35730, 6856, 6886, 1445, 6081, 3970, 4564 },
             { *black::ResourceKey::Encode("BG1_AS5"), 0x13D4C, 0x13DA0, 0x4ABD0, 0x35730, 6856, 6886, 1445, 6081, 3970, 4564 },
+            { *black::ResourceKey::Encode("BG1_M16"), 0x23E30, 0x23E70, 0x23ED0, 0x2F230, 5679, 5932, 1024, 5363, 2963, 0 },
+            { *black::ResourceKey::Encode("BG1_M45"), 0x13E30, 0x13E70, 0x13ED0, 0x2F230, 5679, 5932, 1024, 5363, 2963, 0 },
+            { *black::ResourceKey::Encode("BG1_BNS"), 0x27F4C, 0x27FA0, 0x604C0, 0x36E10, 6966, 7218, 0, 6244, 2500, 0 },
+            { *black::ResourceKey::Encode("BG1_P90"), 0x226CC, 0x22720, 0x4AE30, 0x27000, 4985, SightMesh::Equipped, 1024, 4437, 3338, 0 },
+            { *black::ResourceKey::Encode("BG1_P95"), 0x126B0, 0x126F0, 0x12750, 0x27000, 4985, SightMesh::Equipped, 1024, 4437, 3338, 0 },
         };
         const auto* model = std::ranges::find(Draws, key, &Draw::Key);
         if (model == std::end(Draws))
@@ -147,18 +152,25 @@ namespace
         read(batch + 4, vertices);
         read(draw + 40, indices);
         read(draw + 36, count);
-        if (count != model->Length || draw + indices != start || start + count * 2 > batch + vertices)
+        const bool bonus = model->Original == 6966;
+        const auto strip = start + (bonus ? 4648 * Stride : 0);
+        if (count != model->Length || draw + indices != strip || batch + vertices != start + (bonus ? 0 : 1024 * Stride) ||
+            strip + count * 2 > strip + 1024 * Stride)
             return false;
         for (unsigned i = 0; i < count; ++i)
         {
             std::uint16_t index;
-            read(start + i * 2, index);
+            read(strip + i * 2, index);
             const auto offset = batch + vertices + index * Stride;
             if (offset < start + model->First * Stride || offset >= start + model->End * Stride)
                 return false;
             const bool replaced = rifle ? (i >= 3136 && i < 3148) || (i >= 3160 && i < 3169) || (i >= 3248 && i < 3254) ||
                                               (i >= 4145 && i < 4162) || (i >= 4173 && i < 4178)
-                                        : model->Original == 7042 && (i >= 3780 && i <= 3806);
+                                        : (model->Original == 7042 && i >= 3780 && i <= 3806) ||
+                                              (model->Original == 5679 && i >= 3935 && i < 3965) ||
+                                              (bonus && i >= 3893 && i < 3923);
+            if (bonus && index >= 4648 && index < 5672)
+                return false;
             if (i < model->Original && !replaced)
             {
                 std::uint16_t original;
@@ -173,6 +185,29 @@ namespace
             read(start + index * Stride, point);
             return point;
         };
+        if (model->Original == 5679 || bonus)
+        {
+            const auto& center = bonus ? SightMesh::BonusRear : SightMesh::M16Rear;
+            for (unsigned j = 0; j < 42; ++j)
+            {
+                const auto p = position((bonus ? 5672 : 1024) + j);
+                if (p[2] != center[2] || std::abs(std::hypot(p[0] - center[0], p[1] - center[1]) - .001f) > .000001f)
+                    return false;
+            }
+            return true;
+        }
+        if (model->Original == 4985)
+        {
+            // Both openings share the optical axis and leave the centre clear.
+            for (const unsigned i : { 1024u, 1216u })
+            {
+                const auto p = position(i);
+                if (std::abs(p[0] - SightMesh::Window[0] + SightMesh::Width) > .000001f ||
+                    std::abs(p[2] - SightMesh::Window[2] - (i == 1024 ? 0.f : SightMesh::Tunnel)) > .000001f)
+                    return false;
+            }
+            return true;
+        }
         if (model->Original == 6856)
         {
             for (unsigned i : { 3957u, 3972u, 4024u, 4039u })
