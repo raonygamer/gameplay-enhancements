@@ -2,6 +2,7 @@
 
 #include <foundry/black/ResourceKey.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -20,7 +21,7 @@ namespace
         return SightMesh::Open(bytes).empty() && original == bytes;
     }
 
-    /// @param file Local first-person MP5 or AK-47 file from a USA or EU disc.
+    /// @param file Local first-person weapon file from a USA or EU disc.
     /// @return Whether the draw still addresses its own vertices and the sights line up.
     bool CheckModel(const char* file)
     {
@@ -32,18 +33,38 @@ namespace
         input.seekg(0);
         if (!input.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(size)))
             return false;
-        const bool rifle = size == 0xC17F7 || size == 0xB17F7;
-        const bool silver = size == 0xC301C || size == 0xB17F7;
-        const std::size_t shift = silver ? 0x10000 : 0;
-        std::size_t batch = silver ? 0x1312C : 0x23110;
-        std::size_t draw = silver ? 0x13180 : 0x23150;
-        std::size_t start = silver ? 0x4B0B0 : 0x231B0;
-        if (rifle)
+        std::uint64_t key;
+        std::memcpy(&key, bytes.data() + 16, sizeof(key));
+
+        /// Draw locations and valid index range for each retail mesh.
+        struct Draw
         {
-            batch = 0x23B2C - shift;
-            draw = 0x23B80 - shift;
-            start = 0x55090 - shift;
-        }
+            std::uint64_t Key;   ///< First-person resource.
+            unsigned Batch;      ///< Vertex stream header.
+            unsigned DrawOffset; ///< Strip header.
+            unsigned Start;      ///< Original vertex base.
+            unsigned Strip;      ///< Original index offset from the vertex base.
+            unsigned Original;   ///< Number of original indices.
+            unsigned Length;     ///< Number of patched indices.
+            unsigned First;      ///< First usable vertex.
+            unsigned End;        ///< Vertex limit.
+            unsigned Rear;       ///< Vertex to corrupt for the replacement test.
+            unsigned Front;      ///< Optional second vertex to corrupt.
+        };
+
+        constexpr Draw Draws[] = {
+            { *black::ResourceKey::Encode("BG1_MP1"), 0x23110, 0x23150, 0x231B0, 0x36810, 7042, 7294, 1305, 6201, 4472, 0 },
+            { *black::ResourceKey::Encode("BG1_MP5"), 0x1312C, 0x13180, 0x4B0B0, 0x36810, 7042, 7294, 1305, 6201, 4472, 0 },
+            { *black::ResourceKey::Encode("BG1_AK1"), 0x23B2C, 0x23B80, 0x55090, 0x2FE00, 5878, 6008, 1385, 5447, 3644, 3043 },
+            { *black::ResourceKey::Encode("BG1_AK5"), 0x13B2C, 0x13B80, 0x45090, 0x2FE00, 5878, 6008, 1385, 5447, 3644, 3043 },
+            { *black::ResourceKey::Encode("BG1_ASR"), 0x23D30, 0x23D70, 0x23DD0, 0x35730, 6856, 6886, 1445, 6081, 3970, 4564 },
+            { *black::ResourceKey::Encode("BG1_AS5"), 0x13D4C, 0x13DA0, 0x4ABD0, 0x35730, 6856, 6886, 1445, 6081, 3970, 4564 },
+        };
+        const auto* model = std::ranges::find(Draws, key, &Draw::Key);
+        if (model == std::end(Draws))
+            return false;
+        const auto batch = model->Batch, draw = model->DrawOffset, start = model->Start;
+        const bool rifle = model->Original == 5878;
         constexpr std::size_t Stride = 36;
         const auto read = [&]<typename T>(std::size_t offset, T& value)
         {
@@ -57,7 +78,7 @@ namespace
             bytes[start + index * Stride] ^= std::byte{ 1 };
             return kept;
         };
-        if (rifle ? (!altered(3043) || !altered(3644)) : !altered(4472))
+        if (!altered(model->Rear) || (model->Front && !altered(model->Front)))
             return false;
         if (SightMesh::Open(bytes).empty() || !Untouched(bytes))
             return false;
@@ -67,25 +88,43 @@ namespace
         read(batch + 4, vertices);
         read(draw + 40, indices);
         read(draw + 36, count);
-        if (count != (rifle ? 6008 : 7294) || draw + indices != start || start + count * 2 > batch + vertices)
+        if (count != model->Length || draw + indices != start || start + count * 2 > batch + vertices)
             return false;
         for (unsigned i = 0; i < count; ++i)
         {
             std::uint16_t index;
             read(start + i * 2, index);
             const auto offset = batch + vertices + index * Stride;
-            if (offset < start + (rifle ? 1385 : 1305) * Stride || offset >= start + (rifle ? 5447 : 6201) * Stride)
+            if (offset < start + model->First * Stride || offset >= start + model->End * Stride)
                 return false;
             const bool replaced = rifle ? (i >= 3136 && i < 3148) || (i >= 3160 && i < 3169) || (i >= 3248 && i < 3254) ||
                                               (i >= 4145 && i < 4162) || (i >= 4173 && i < 4178)
-                                        : (i >= 3780 && i <= 3806);
-            if (i < (rifle ? 5878 : 7042) && !replaced)
+                                        : model->Original == 7042 && (i >= 3780 && i <= 3806);
+            if (i < model->Original && !replaced)
             {
                 std::uint16_t original;
-                read(start + (rifle ? 0x2FE00 : 0x36810) + i * 2, original);
+                read(start + model->Strip + i * 2, original);
                 if (offset != start + original * Stride)
                     return false;
             }
+        }
+        const auto position = [&](unsigned index)
+        {
+            std::array<float, 3> point;
+            read(start + index * Stride, point);
+            return point;
+        };
+        if (model->Original == 6856)
+        {
+            for (unsigned i : { 3957u, 3972u, 4024u, 4039u })
+            {
+                const auto p = position(i);
+                if (std::abs(std::hypot(p[0], p[1] - SightMesh::G36CRear[1]) - .00112f) > .000001f)
+                    return false;
+            }
+            const auto left = position(1446), right = position(1448);
+            return left[1] == SightMesh::G36CFront[1] && right[1] == left[1] && left[2] == SightMesh::G36CFront[2] &&
+                   std::abs(.5f * (left[0] + right[0]) - SightMesh::G36CFront[0]) < .000001f;
         }
         if (rifle)
         {
@@ -93,12 +132,6 @@ namespace
             // blade need a flat top centred on the original aim point.
             for (unsigned side = 0; side < 2; ++side)
             {
-                const auto position = [&](unsigned index)
-                {
-                    std::array<float, 3> point;
-                    read(start + index * Stride, point);
-                    return point;
-                };
                 const auto left = position(1446 + side * 4);
                 const auto right = position(1448 + side * 4);
                 if (left[1] != SightMesh::AKFront[1] || left[1] != right[1] || right[0] - left[0] < .0015f ||
@@ -131,7 +164,7 @@ namespace
 }
 
 /// @param count Argument count including the executable.
-/// @param arguments Optional paths to the local MP5 and AK-47 first-person models.
+/// @param arguments Optional paths to local first-person models.
 /// @return Zero if unknown files are preserved and all supplied models pass.
 int main(int count, char** arguments)
 {

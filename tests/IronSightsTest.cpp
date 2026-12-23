@@ -395,5 +395,36 @@ int main()
     sights.Apply(17.07f, 7, DC3, true, 1.f, muzzle, pose, false);
     if (!Centred(pose, muzzle, { .0000005f, .01693919f, -.02618183f }))
         return 39;
+    rifle.Right = Identity.Right;
+    // Check both ends of each rifle's sight line before and after a shot.
+    const auto checkRifle = [&](const char* name, black::Vector4 rear, black::Vector4 front)
+    {
+        const auto model = *black::ResourceKey::Encode(name);
+        sights.Reset();
+        for (float time : { 20.f, 20.5f })
+        {
+            pose = Identity;
+            sights.Apply(time, 7, model, true, 1.f, rifle, pose);
+            if (!sights.IsAiming() || !Centred(pose, rifle, rear, .07f) || !Centred(pose, rifle, front))
+                return false;
+            sights.Fire(time, 7, 123, 1.f);
+            pose = Identity;
+            sights.Apply(time + .04f, 7, model, true, 1.f, rifle, pose);
+            if (Centred(pose, rifle, front))
+                return false;
+        }
+        return true;
+    };
+    for (const auto name : { "BG1_ASR", "BG1_AS5" })
+        if (!checkRifle(name, { 0.f, .04642572f, -.51848741f }, { -.000026f, .04411872f, -.21034741f }))
+            return 40;
+    for (const auto name : { "BG1_M16", "BG1_M45" })
+        if (!checkRifle(name, { -.000287f, .07731253f, -.67275186f }, { -.000017f, .07412853f, -.24649386f }))
+            return 41;
+    if (!checkRifle("BG1_BNS", { -.000153f, .07733153f, -.67270086f }, { .000118f, .07414753f, -.24644286f }))
+        return 42;
+    for (const auto name : { "BG1_HVY", "BG1_HV5" })
+        if (!checkRifle(name, { .0000795f, .0360764f, -.65274305f }, { .0001245f, .0398624f, -.21634205f }))
+            return 43;
     return 0;
 }

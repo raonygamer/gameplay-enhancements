@@ -2,6 +2,7 @@
 
 #include <foundry/black/ResourceKey.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -9,37 +10,38 @@ namespace gameplay
 {
     namespace
     {
+        /// Original vertices used by a sight refinement.
+        struct Region
+        {
+            unsigned First;     ///< Index of the first vertex.
+            unsigned End;       ///< First vertex after the region.
+            std::uint64_t Hash; ///< Signature before the model is relocated.
+        };
+
         /// A retail first-person draw before BLACK relocates the package.
         struct Layout
         {
-            std::size_t Size;     ///< Complete file size in bytes.
-            std::uint64_t Key;    ///< First-person resource ID.
-            unsigned Batch;       ///< Weapon vertex batch header.
-            unsigned Draw;        ///< Indexed triangle strip header.
-            unsigned Start;       ///< Vertex data offset.
-            std::uint64_t Header; ///< Original batch and draw signature.
-            std::uint64_t Front;  ///< Front post signature, zero for an unchanged post.
-            std::uint64_t Rear;   ///< Drum or leaf signature.
+            std::size_t Size;      ///< Complete file size in bytes.
+            std::uint64_t Key;     ///< First-person resource ID.
+            unsigned Batch;        ///< Weapon vertex batch header.
+            unsigned Draw;         ///< Indexed triangle strip header.
+            unsigned Start;        ///< Vertex data offset.
+            std::uint64_t Header;  ///< Original batch and draw signature.
+            unsigned Strip;        ///< Offset of the original strip from the vertices.
+            std::uint64_t Indices; ///< Signature of the original strip.
+            Region Rear;           ///< Drum or leaf.
+            Region Front;          ///< Post or hood, empty for an unchanged post.
         };
 
-        /// USA and EU levels 04 and 08 for MP5, 00, 01, 05 and 06 for AK-47.
-        /// Each finish has its own texture size and batch offsets.
+        /// USA and EU models, including both finishes of each weapon.
         constexpr Layout Models[] = {
-            { 0xD201C, *black::ResourceKey::Encode("BG1_MP1"), 0x23110, 0x23150, 0x231B0, 0x20C28B3115C5B7AFULL, 0, 0x88507257CEEA95E4ULL },
-            { 0xC301C, *black::ResourceKey::Encode("BG1_MP5"), 0x1312C, 0x13180, 0x4B0B0, 0xDDDAD805AEADBD64ULL, 0, 0x88507257CEEA95E4ULL },
-            { 0xC17F7, *black::ResourceKey::Encode("BG1_AK1"), 0x23B2C, 0x23B80, 0x55090, 0xBE54BADCE9369A5CULL, 0xEAE134E7A44BD8FBULL, 0x5E6EC660858B5DD6ULL },
-            { 0xB17F7, *black::ResourceKey::Encode("BG1_AK5"), 0x13B2C, 0x13B80, 0x45090, 0x530F4FC8A4356F5EULL, 0x3EC0B4B246AFD5F5ULL, 0xA8A8B256D64E0130ULL }
+            { 0xD201C, *black::ResourceKey::Encode("BG1_MP1"), 0x23110, 0x23150, 0x231B0, 0x20C28B3115C5B7AFULL, 0x36810, 0x4CEA3C3019898B91ULL, { 4416, 4554, 0x88507257CEEA95E4ULL }, {} },
+            { 0xC301C, *black::ResourceKey::Encode("BG1_MP5"), 0x1312C, 0x13180, 0x4B0B0, 0xDDDAD805AEADBD64ULL, 0x36810, 0x4CEA3C3019898B91ULL, { 4416, 4554, 0x88507257CEEA95E4ULL }, {} },
+            { 0xC17F7, *black::ResourceKey::Encode("BG1_AK1"), 0x23B2C, 0x23B80, 0x55090, 0xBE54BADCE9369A5CULL, 0x2FE00, 0xFE939146628C780CULL, { 3613, 3655, 0x5E6EC660858B5DD6ULL }, { 3035, 3049, 0xEAE134E7A44BD8FBULL } },
+            { 0xB17F7, *black::ResourceKey::Encode("BG1_AK5"), 0x13B2C, 0x13B80, 0x45090, 0x530F4FC8A4356F5EULL, 0x2FE00, 0xFE939146628C780CULL, { 3613, 3655, 0xA8A8B256D64E0130ULL }, { 3035, 3049, 0x3EC0B4B246AFD5F5ULL } },
+            { 0xD0EA0, *black::ResourceKey::Encode("BG1_ASR"), 0x23D30, 0x23D70, 0x23DD0, 0x54DFA6492FB68495ULL, 0x35730, 0xD7C65EAFE21A3D5FULL, { 3957, 4040, 0x272CB5E137E1E864ULL }, { 4513, 4567, 0x3970D72655EA8168ULL } },
+            { 0xBF5AF, *black::ResourceKey::Encode("BG1_AS5"), 0x13D4C, 0x13DA0, 0x4ABD0, 0x1F624A71F2A0165BULL, 0x35730, 0xD7C65EAFE21A3D5FULL, { 3957, 4040, 0x272CB5E137E1E864ULL }, { 4513, 4567, 0x3970D72655EA8168ULL } }
         };
-
-        /// @param size Size of a completed read, unique for each supported finish.
-        /// @return Candidate layout, or null if the size is unknown.
-        const Layout* Find(std::size_t size) noexcept
-        {
-            for (const auto& model : Models)
-                if (model.Size == size)
-                    return &model;
-            return nullptr;
-        }
 
         /// @param bytes Part of the unrelocated model file.
         /// @return FNV-1a signature of the original data.
@@ -63,37 +65,62 @@ namespace gameplay
 
     bool SightMesh::MatchesSize(std::size_t size) noexcept
     {
-        return Find(size) != nullptr;
+        return std::ranges::any_of(Models, [size](const Layout& model)
+        {
+            return model.Size == size;
+        });
     }
 
     std::span<std::byte> SightMesh::Open(std::span<std::byte> package) noexcept
     {
-        const auto* model = Find(package.size());
-        if (!model || reinterpret_cast<std::uintptr_t>(package.data()) % alignof(std::uint16_t))
+        if (package.size() < 24 || reinterpret_cast<std::uintptr_t>(package.data()) % alignof(std::uint16_t))
             return {};
         std::uint64_t key;
         std::memcpy(&key, package.data() + 16, sizeof(key));
+        const auto model = std::ranges::find_if(Models, [&](const Layout& entry)
+        {
+            return entry.Size == package.size() && entry.Key == key;
+        });
+        if (model == std::end(Models))
+            return {};
         const auto batch = model->Batch, draw = model->Draw, start = model->Start;
-        if (key != model->Key || Fingerprint(package.subspan(batch, draw + 48 - batch)) != model->Header)
+        if (Fingerprint(package.subspan(batch, draw + 48 - batch)) != model->Header)
             return {};
 
-        const bool rifle = model->Front != 0;
-        const unsigned count = rifle ? AKCount : MP5Count;
-        const auto original = package.subspan(start + (rifle ? 0x2FE00 : 0x36810), count * 2);
-        const unsigned rear = rifle ? 3613 : 4416, end = rifle ? 3655 : 4554;
-        if (Fingerprint(original) != (rifle ? 0xFE939146628C780CULL : 0x4CEA3C3019898B91ULL) ||
-            Fingerprint(package.subspan(start + rear * Stride, (end - rear) * Stride)) != model->Rear ||
-            (rifle && Fingerprint(package.subspan(start + 3035 * Stride, 14 * Stride)) != model->Front))
+        // The verified draw header fixes the original count for this model.
+        std::uint16_t count;
+        std::memcpy(&count, package.data() + draw + 36, sizeof(count));
+        if (count != MP5Count && count != AKCount && count != G36CCount)
+            return {};
+        const auto original = package.subspan(start + model->Strip, count * 2);
+        const auto matches = [&](const Region& range)
+        {
+            return !range.End || Fingerprint(package.subspan(start + range.First * Stride, (range.End - range.First) * Stride)) == range.Hash;
+        };
+        if (Fingerprint(original) != model->Indices || !matches(model->Rear) || !matches(model->Front))
             return {};
 
         // The weapon and arms have separate copies of the combined vertices.
-        // In both weapon draws the first 1465 slots are unused. Store the longer
-        // strip before the vertex stream and rebase the indices to keep them disjoint.
+        // Store the longer strip in the unused arm slots before the vertex stream.
         auto* vertices = package.data() + start;
         auto* indices = reinterpret_cast<std::uint16_t*>(vertices);
         std::memcpy(indices, original.data(), original.size());
         const std::span strip(indices, Skip * Stride / sizeof(std::uint16_t));
-        const auto length = rifle ? ShapeAK47(vertices, strip) : RoundMP5(vertices, strip);
+        std::uint16_t length;
+        switch (count)
+        {
+        case MP5Count:
+            length = RoundMP5(vertices, strip);
+            break;
+        case AKCount:
+            length = ShapeAK47(vertices, strip);
+            break;
+        case G36CCount:
+            length = ShapeG36C(vertices, strip);
+            break;
+        default:
+            return {};
+        }
         for (unsigned i = 0; i < length; ++i)
             indices[i] -= Skip;
         const std::uint32_t vertexOffset = start + Skip * Stride - batch;
@@ -101,6 +128,6 @@ namespace gameplay
         std::memcpy(package.data() + batch + 4, &vertexOffset, sizeof(vertexOffset));
         std::memcpy(package.data() + draw + 36, &length, sizeof(length));
         std::memcpy(package.data() + draw + 40, &indexOffset, sizeof(indexOffset));
-        return package.subspan(batch, start + end * Stride - batch);
+        return package.subspan(batch, start + std::max(model->Front.End, model->Rear.End) * Stride - batch);
     }
 }

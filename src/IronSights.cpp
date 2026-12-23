@@ -174,6 +174,28 @@ namespace gameplay
                 static const SightLine MAC10({ .0003895f, .103681f, -.018704f }, { .000359f, .113274f, .081007f }, { -.00000484f, .04346782f, .13701971f }, Automatic(.37f, 1.45f, .003f, .42f), .23f);
                 return &MAC10;
             }
+            case *black::ResourceKey::Encode("BG1_ASR"):
+            case *black::ResourceKey::Encode("BG1_AS5"): {
+                // The tilted rear drum has a small aperture on its upper edge.
+                static const SightLine G36C(SightMesh::G36CRear, SightMesh::G36CFront, { 0.f, .07619428f, .45934741f }, Automatic(.58f, .48f, .004f), .075f);
+                return &G36C;
+            }
+            case *black::ResourceKey::Encode("BG1_M16"):
+            case *black::ResourceKey::Encode("BG1_M45"): {
+                static const SightLine M16({ -.000287f, .14905f, -.043261f }, { -.000017f, .145866f, .382997f }, { 0.f, .07173747f, .62949086f }, Automatic(.77f, .48f, .006f), .105f);
+                return &M16;
+            }
+            case *black::ResourceKey::Encode("BG1_BNS"): {
+                // The bonus rifle shares the muzzle but its receiver is offset.
+                static const SightLine M16A2({ -.000153f, .149069f, -.04321f }, { .000118f, .145885f, .383048f }, { 0.f, .07173747f, .62949086f }, Automatic(.77f, .46f, .0055f), .105f);
+                return &M16A2;
+            }
+            case *black::ResourceKey::Encode("BG1_HVY"):
+            case *black::ResourceKey::Encode("BG1_HV5"): {
+                // The front blade sits between the two plates on the feed cover.
+                static const SightLine M249({ .0000795f, .128f, .044313f }, { .0001245f, .131786f, .480714f }, { 0.f, .0919236f, .69705605f }, Automatic(.84f, .60f, .0065f, .055f), .21f);
+                return &M249;
+            }
             case *black::ResourceKey::Encode("BG1_AK1"):
             case *black::ResourceKey::Encode("BG1_AK5"): {
                 // The sight mesh retains the original sight line on both finishes.

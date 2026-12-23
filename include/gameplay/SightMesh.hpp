@@ -17,6 +17,10 @@ namespace gameplay
         static constexpr std::array<float, 3> AKRear = { .000026f, .102200f, .150736f };
         /// Centre of the AK blade's top in bind space, in metres.
         static constexpr std::array<float, 3> AKFront = { -.000262f, .102638f, .558510f };
+        /// Centre of the G36C's upper aperture, in metres.
+        static constexpr std::array<float, 3> G36CRear = { 0.f, .12262f, -.05914f };
+        /// Tip of the G36C post inside the front hood, in metres.
+        static constexpr std::array<float, 3> G36CFront = { -.000026f, .120313f, .249f };
 
         /// @param size Bytes returned by a single disc read.
         /// @return Whether the file could be a supported first-person weapon.
@@ -27,9 +31,9 @@ namespace gameplay
         static std::span<std::byte> Open(std::span<std::byte> package) noexcept;
 
     private:
-        /// Original lengths of the two triangle strips, in indices.
-        static constexpr unsigned MP5Count = 7042, AKCount = 5878;
-        /// Size of a skinned vertex in both first-person models.
+        /// Original lengths of the triangle strips, in indices.
+        static constexpr unsigned MP5Count = 7042, AKCount = 5878, G36CCount = 6856;
+        /// Size of a skinned vertex in the first-person models.
         static constexpr unsigned Stride = 36;
         /// First index in the weapon batch. Earlier slots are available for the new geometry.
         static constexpr unsigned First = 1465;
@@ -50,5 +54,10 @@ namespace gameplay
         /// @param indices Copy of the original strip with space for the additional geometry.
         /// @return Length of the strip including the new post and notch.
         static std::uint16_t ShapeAK47(std::byte* vertices, std::span<std::uint16_t> indices) noexcept;
+
+        /// @param vertices G36C vertex batch, independent of the arms.
+        /// @param indices Copy of the original strip with space for the post.
+        /// @return Length of the strip including the new post.
+        static std::uint16_t ShapeG36C(std::byte* vertices, std::span<std::uint16_t> indices) noexcept;
     };
 }

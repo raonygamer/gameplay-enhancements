@@ -51,11 +51,11 @@ The baker estimates `barrel.length` along the first-person mesh’s Z axis. It m
 
 **Picture Setup → Camera → Weapon Motion** scales the sideways kick, roll, backward travel and vibration of the first-person weapon. The default is 100%. Set it to 0% to disable the extra kick. Standard zoom reduces the extra movement to 35%. Bullet direction and camera aim stay under the game’s control.
 
-**Iron Sights** hides the HUD dot while aiming with the Glock 19, DC3 Elite, .357 Magnum, MP5, Uzi, MAC-10 Elite and AK-47. Aim just above the front post. With a suppressor on either pistol, aim just above the top of the suppressor. The dot returns when you release aim. The P90 keeps its original zoom and dot. Turn Iron Sights off to use BLACK’s original zoom pose and dot on all weapons.
+**Iron Sights** hides the HUD dot while aiming with the Glock 19, DC3 Elite, .357 Magnum, MP5, Uzi, MAC-10 Elite, AK-47, G36C, both M16 variants and M249. Aim just above the front post. With a suppressor on either pistol, aim just above the top of the suppressor. The dot returns when you release aim. The P90 keeps its original zoom and dot. Turn Iron Sights off to use BLACK’s original zoom pose and dot on all weapons.
 
 The AK-47’s front post sits level with the top of the rear notch. The MP5 lines up the rear drum with the front post. During bursts the next shot adds to the movement left by the previous one. The Uzi and MAC-10 kick sideways, roll and climb more, with the strongest kick on the MAC-10. Weapon Motion scales that extra movement.
 
-With Iron Sights enabled, Gameplay+ rounds and slightly widens the MP5 aperture when the first-person model loads. The AK-47 gets a narrow U-notch and a flat-topped front post. Both keep the original sight line and work with either finish. Changes to the zoom pose take effect immediately. The sight geometry updates the next time the model loads.
+With Iron Sights enabled, Gameplay+ rounds and slightly widens the MP5 aperture when the first-person model loads. The AK-47 gets a narrow U-notch and a flat-topped front post. The G36C gets a wider rear aperture and a post inside the front hood. These changes work with either finish. Changes to the zoom pose take effect immediately. The sight geometry updates the next time the model loads.
 
 The Magnum follows the original recoil and wrist motion. It tips up and left as the thumb draws the hammer, with a slightly different angle on each shot. BLACK still controls the cylinder, hammer and timing of the next shot.
 
