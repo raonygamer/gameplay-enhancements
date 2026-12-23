@@ -53,6 +53,7 @@ namespace gameplay
             float Climb = 0.f;             ///< Extra pitch per metre of rearward travel.
             float Burst = 0.f;             ///< Peak pitch added per automatic shot, in radians.
             float ExtraRise = 0.f;         ///< Extra rise for a short firing clip, in radians.
+            float PumpTurn = 0.f;          ///< Share of the Remington receiver turn to keep.
             bool Pump = false;             ///< Follow the shotgun through the full pump stroke.
             bool Recock = false;           ///< Follow the wrist through the hammer stroke.
 
@@ -184,7 +185,7 @@ namespace gameplay
             case *black::ResourceKey::Encode("BG1_RM1"):
             case *black::ResourceKey::Encode("BG1_RM5"): {
                 // The pump stroke rolls the receiver past vertical.
-                constexpr Recoil Kick{ .Scale = .45f, .Travel = .14f, .GripToMuzzle = .65f, .ReturnStart = 1.38f, .ReturnEnd = 1.7f, .MinimumAlignment = -.5f, .ExtraRise = .04f, .Pump = true };
+                constexpr Recoil Kick{ .Scale = .45f, .Travel = .14f, .GripToMuzzle = .65f, .ReturnStart = 1.38f, .ReturnEnd = 1.7f, .MinimumAlignment = -.5f, .ExtraRise = .04f, .PumpTurn = .55f, .Pump = true };
                 static const SightLine Remington({ -.0000525f, .085018f, .227769f }, { -.0001855f, .08861f, .694146f }, { 0.f, .05869277f, .78988646f }, Kick, .29f);
                 return &Remington;
             }
@@ -404,8 +405,16 @@ namespace gameplay
         }
         else
         {
-            if (kick.Pump)
-                roll += .3f * std::clamp(reference.Right[1] - bank, -.8f, .8f) * recovery;
+            if (kick.PumpTurn > 0.f)
+            {
+                // The Remington rolls past vertical on the pump stroke. Carry
+                // the forearm with it instead of sweeping it across the eye.
+                const float weight = kick.PumpTurn * recovery;
+                yaw += .76f * weight * std::atan2(reference.Forward[0], reference.Forward[2]);
+                roll += weight * (std::atan2(reference.Right[1], reference.Up[1]) - bank);
+            }
+            else if (kick.Pump)
+                roll += .3f * (reference.Right[1] - bank) * recovery;
             pitch = std::clamp(pitch + lift * rise * (rise < 0.f ? .11f : 1.f), -.4f, .4f);
         }
         auto target = Orientation(std::clamp(pitch, -.8f, .8f), line->Yaw + yaw, roll);

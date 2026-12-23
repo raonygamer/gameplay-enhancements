@@ -443,13 +443,25 @@ int main()
         if (!spas)
         {
             // Keep tracking the wrist through the Remington's 105 degree roll.
-            pump.Right = { -.259f, .966f, 0.f };
-            pump.Up = { -.966f, -.259f, 0.f };
+            pump = {
+                { .44141f, -.77487f, .45233f },
+                { .50041f, -.20566f, -.84089f },
+                { .74468f, .59755f, .29698f },
+                { .53929f, .357f, .41538f }
+            };
         }
         pose = Identity;
         sights.Apply(21.7f, 8, model, true, 1.f, pump, pose);
         if (!sights.IsAiming())
             return 46;
+        if (!spas)
+        {
+            const auto at = View(pose, pump, {});
+            const auto right = View(pose, pump, { 1.f, 0.f, 0.f });
+            const auto barrel = View(pose, pump, { 0.f, 0.f, 1.f });
+            if (right[1] - at[1] > -.65f || barrel[0] - at[0] < .32f || barrel[2] - at[2] < .7f)
+                return 48;
+        }
         pose = Identity;
         sights.Apply(22.8f, 8, model, true, 1.f, rifle, pose);
         if (!Centred(pose, rifle, rear) || !Centred(pose, rifle, front))

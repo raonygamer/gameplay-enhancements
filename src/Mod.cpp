@@ -330,17 +330,35 @@ namespace gameplay
             }
 
             /// @param context Hooks for the lifetime of the mod.
-            /// @param code Search for both unscoped zoom decisions.
+            /// @param code Search for the two zoom decisions and the idle animation selector.
             void ObserveShotgunAim(foundry::ModContext& context, const foundry::game::CodeSearch& code)
             {
                 // BLACK drops aim when the requested zoom is unity. Override the
                 // local registers only, leaving the shared definition intact.
                 constexpr foundry::game::CodeSite Sites[] = {
                     { { 0x001BB143 }, "0F 2E D1 9F F6 C4 44 0F 8B 12 01 00 00 8A 99 07 01 00 00 84 DB" },
-                    { { 0x001BB258 }, "F3 0F 10 92 B4 00 00 00 EB DC 0F 2F C1 C6 81 05 01 00 00 00" }
+                    { { 0x001BB258 }, "F3 0F 10 92 B4 00 00 00 EB DC 0F 2F C1 C6 81 05 01 00 00 00" },
+                    { { 0x0017B8F5 }, "84 DB 5B 74 34 8B 92 F4 00 00 00 66 83 7A 18 00 68 ? ? ? ?" }
                 };
                 if (!foundry::game::Present(code, "shotgun aim", Sites))
                     return;
+                // The shotgun banks have no aimed idle (S_190/S_191).
+                // A failed lookup leaves the last firing clip looping. Select
+                // S_001/S_171 here instead. The following pop restores EBX.
+                context.Hooks.HookInstruction(Sites[2].Address, [this](bjit::hook::InstructionContext& cpu)
+                {
+                    using bjit::guest::Register;
+                    auto& saved = cpu.GetRegister(Register::EBX);
+                    if (!(saved & 255u))
+                        return;
+                    const auto* world = black::World::Get();
+                    if (!world)
+                        return;
+                    const auto weapon = world->Local.Carried.Weapon;
+                    if (weapon && weapon.GetAddress() == cpu.GetRegister(Register::EDX) && weapon->Definition &&
+                        IronSights::Zoom(weapon->Definition->Name, 1.f) > 1.f && controls.Page.IsEnabled(WeaponSettings::Sights))
+                        saved &= ~255u;
+                });
                 const auto zoom = [this](bjit::hook::InstructionContext& cpu, bool advance)
                 {
                     const auto* world = black::World::Get();
