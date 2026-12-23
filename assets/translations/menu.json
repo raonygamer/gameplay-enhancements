@@ -9,7 +9,9 @@
     "gameplay-enhancements/muzzle_blast": "MUZZLE BLAST",
     "gameplay-enhancements/muzzle_volume": "MUZZLE VOLUME",
     "gameplay-enhancements/weapon_motion": "WEAPON MOTION",
-    "gameplay-enhancements/iron_sights": "IRON SIGHTS"
+    "gameplay-enhancements/iron_sights": "IRON SIGHTS",
+    "gameplay-enhancements/lean_left": "LEAN LEFT (AIM)",
+    "gameplay-enhancements/lean_right": "LEAN RIGHT (AIM)"
   },
   "translations": {
     "fr": {
@@ -22,7 +24,9 @@
       "gameplay-enhancements/muzzle_blast": "DÉTONATION",
       "gameplay-enhancements/muzzle_volume": "VOLUME DE LA DÉTONATION",
       "gameplay-enhancements/weapon_motion": "MOUVEMENT DE L’ARME",
-      "gameplay-enhancements/iron_sights": "VISÉE MÉCANIQUE"
+      "gameplay-enhancements/iron_sights": "VISÉE MÉCANIQUE",
+      "gameplay-enhancements/lean_left": "PENCHER À GAUCHE (VISÉE)",
+      "gameplay-enhancements/lean_right": "PENCHER À DROITE (VISÉE)"
     },
     "de": {
       "gameplay-enhancements/insane": "WAHNSINNIG",
@@ -34,7 +38,9 @@
       "gameplay-enhancements/muzzle_blast": "MÜNDUNGSKNALL",
       "gameplay-enhancements/muzzle_volume": "LAUTSTÄRKE MÜNDUNGSKNALL",
       "gameplay-enhancements/weapon_motion": "WAFFENBEWEGUNG",
-      "gameplay-enhancements/iron_sights": "KIMME UND KORN"
+      "gameplay-enhancements/iron_sights": "KIMME UND KORN",
+      "gameplay-enhancements/lean_left": "LINKS LEHNEN (ZIELEN)",
+      "gameplay-enhancements/lean_right": "RECHTS LEHNEN (ZIELEN)"
     },
     "it": {
       "gameplay-enhancements/insane": "FOLLE",
@@ -46,7 +52,9 @@
       "gameplay-enhancements/muzzle_blast": "SPARO",
       "gameplay-enhancements/muzzle_volume": "VOLUME SPARO",
       "gameplay-enhancements/weapon_motion": "MOVIMENTO ARMA",
-      "gameplay-enhancements/iron_sights": "MIRE METALLICHE"
+      "gameplay-enhancements/iron_sights": "MIRE METALLICHE",
+      "gameplay-enhancements/lean_left": "SPORGI A SINISTRA (MIRA)",
+      "gameplay-enhancements/lean_right": "SPORGI A DESTRA (MIRA)"
     },
     "es": {
       "gameplay-enhancements/insane": "DEMENCIAL",
@@ -58,7 +66,9 @@
       "gameplay-enhancements/muzzle_blast": "DETONACIÓN",
       "gameplay-enhancements/muzzle_volume": "VOLUMEN DE DETONACIÓN",
       "gameplay-enhancements/weapon_motion": "MOVIMIENTO DEL ARMA",
-      "gameplay-enhancements/iron_sights": "MIRAS DE HIERRO"
+      "gameplay-enhancements/iron_sights": "MIRAS DE HIERRO",
+      "gameplay-enhancements/lean_left": "INCLINAR IZQ. (APUNTAR)",
+      "gameplay-enhancements/lean_right": "INCLINAR DER. (APUNTAR)"
     }
   }
 }

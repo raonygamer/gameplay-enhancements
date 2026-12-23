@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.8.41 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.8.42 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
@@ -18,6 +18,7 @@ add_library(gameplay STATIC
     src/FlashProjection.cpp
     src/G36CSight.cpp
     src/IronSights.cpp
+    src/LeanPose.cpp
     src/LeadIn.cpp
     src/MachCone.cpp
     src/M16Sight.cpp
@@ -44,6 +45,7 @@ endif()
 
 add_library(GameplayEnhancements SHARED
     src/Mod.cpp
+    src/Lean.cpp
     src/InsaneProgress.cpp
     src/ProgressSave.cpp
     src/InsaneRun.cpp
@@ -99,6 +101,9 @@ if(GAMEPLAY_BUILD_TESTS)
     add_executable(GameplayIronSightsTests tests/IronSightsTest.cpp)
     target_link_libraries(GameplayIronSightsTests PRIVATE gameplay)
     add_test(NAME gameplay-iron-sights COMMAND GameplayIronSightsTests)
+    add_executable(GameplayLeanTests tests/LeanTest.cpp)
+    target_link_libraries(GameplayLeanTests PRIVATE gameplay)
+    add_test(NAME gameplay-lean COMMAND GameplayLeanTests)
     add_executable(GameplaySightMeshTests tests/SightMeshTest.cpp)
     target_link_libraries(GameplaySightMeshTests PRIVATE gameplay)
     add_test(NAME gameplay-sight-mesh COMMAND GameplaySightMeshTests)

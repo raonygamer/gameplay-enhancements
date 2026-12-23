@@ -4,6 +4,7 @@
 #include <gameplay/InsaneProgress.hpp>
 #include <gameplay/InsaneRun.hpp>
 #include <gameplay/IronSights.hpp>
+#include <gameplay/Lean.hpp>
 #include <gameplay/MuzzleFlash.hpp>
 #include <gameplay/ProgressSave.hpp>
 #include <gameplay/ProjectileSpeed.hpp>
@@ -223,6 +224,11 @@ namespace gameplay
                     flash.emplace(context, actors);
                     ObserveWeapon(context, code);
                 }
+                if (black::Camera::Current && black::Display::Current && black::World::Current && black::WorldHit::Trace &&
+                    foundry::GetRuntime().GetFeatures().GetControls() && foundry::game::Present(code, "lean", Lean::Sites))
+                {
+                    lean.emplace(context);
+                }
                 if (IsInsaneSupported(code))
                 {
                     insane.emplace(context);
@@ -256,7 +262,7 @@ namespace gameplay
             /// @return Whether any feature is installed.
             bool IsActive() const noexcept
             {
-                return insane.has_value() || projectiles.has_value() || sound.has_value() || air.has_value() || crack.has_value() || flash.has_value();
+                return lean.has_value() || insane.has_value() || projectiles.has_value() || sound.has_value() || air.has_value() || crack.has_value() || flash.has_value();
             }
 
         private:
@@ -435,6 +441,7 @@ namespace gameplay
             }
 
             std::unique_ptr<foundry::I18n::Source> texts; ///< The mod's translations.
+            std::optional<Lean> lean;                     ///< Manual peeking using the shared first-person view.
             WeaponSettings controls;                      ///< Shared by sound and camera controls.
             std::atomic<bool> mounted = false;            ///< Verified P90 models from the streaming thread.
             IronSights sights;                            ///< Local attachment reference while aiming.

@@ -49,6 +49,14 @@ A weapon's name is up to 12 of `A`–`Z`, `0`–`9`, `_`, `-` and `/`, in either
 
 The baker estimates `barrel.length` along the first-person mesh’s Z axis. It measures the Glock’s barrel directly. Other models use the distance from a cartridge, shell or magazine feed landmark to the front. The P90’s horizontal magazine makes its midpoint a rough estimate. Each record gives its `source`. These lengths are in model units. Live shots use the origin and direction in the shot trace.
 
+## Leaning around cover
+
+While aiming, hold **Q** or **E** to lean left or right. On a controller, hold **D-pad left** or **D-pad right**. Release to return to centre. Holding both directions centres the view. At the hip those controls still change weapons.
+
+Change the bindings under **Input → Mouse and Keyboard → Keyboard** or **Input → Controller → Button Bindings**. Look for **Lean Left (Aim)** and **Lean Right (Aim)**.
+
+The player’s feet stay put. The eye and weapon move together by up to 42 cm. At a wall the lean follows its face so you can turn around the exposed side without swinging the view back behind cover. Scenery and props limit the movement. BLACK still handles enemy sight lines and hits.
+
 ## Weapon motion
 
 **Picture Setup → Camera → Weapon Motion** scales the sideways kick, roll, backward travel and vibration of the first-person weapon. The default is 100%. While aiming, each stride adds a slight sideways shift and each footfall lifts the sights a little. The sights settle when you stop. Set it to 0% to disable both the extra kick and the walking motion. Standard zoom reduces the extra movement to 35%. Bullet direction and camera aim stay under the game’s control.
@@ -145,11 +153,11 @@ A save without this file loads with INSANE unplayed, and the next save writes it
 
 ## Install
 
-The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Muzzle Blast requires bRunner 1.0.452 or newer and its matching bFoundry. Earlier sample banks consume the console memory needed to reopen the menu video, so Gameplay+ leaves the original gunfire in place on those builds. Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
+Gameplay+ 0.8.42 requires bFoundry 1.1.329 or later. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Muzzle Blast requires bRunner 1.0.452 or newer and its matching bFoundry. Earlier sample banks consume the console memory needed to reopen the menu video, so Gameplay+ leaves the original gunfire in place on those builds. Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
 
 ## Build
 
-Place bRunner with its submodules beside this checkout or set `BRUNNER_SOURCE_DIR`. Use bFoundry headers from 1.1.323 or later. The build compiles and embeds both shader stages with `glslc` from PATH, `VULKAN_SDK` or the Android NDK under `ANDROID_NDK_HOME`.
+Place bRunner with its submodules beside this checkout or set `BRUNNER_SOURCE_DIR`. Use bFoundry headers from 1.1.329 or later. The build compiles and embeds both shader stages with `glslc` from PATH, `VULKAN_SDK` or the Android NDK under `ANDROID_NDK_HOME`.
 
 ```sh
 cmake --preset linux-release
