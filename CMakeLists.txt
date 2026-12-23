@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.8.44 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.8.45 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
@@ -46,6 +46,7 @@ endif()
 add_library(GameplayEnhancements SHARED
     src/Mod.cpp
     src/WeaponSettings.cpp
+    src/WeaponRewards.cpp
     src/Lean.cpp
     src/InsaneProgress.cpp
     src/ProgressSave.cpp
@@ -102,6 +103,9 @@ if(GAMEPLAY_BUILD_TESTS)
     add_executable(GameplayIronSightsTests tests/IronSightsTest.cpp)
     target_link_libraries(GameplayIronSightsTests PRIVATE gameplay)
     add_test(NAME gameplay-iron-sights COMMAND GameplayIronSightsTests)
+    add_executable(GameplayWeaponRewardsTests tests/WeaponRewardsTest.cpp)
+    target_link_libraries(GameplayWeaponRewardsTests PRIVATE gameplay)
+    add_test(NAME gameplay-weapon-rewards COMMAND GameplayWeaponRewardsTests)
     add_executable(GameplayLeanTests tests/LeanTest.cpp)
     target_link_libraries(GameplayLeanTests PRIVATE gameplay)
     add_test(NAME gameplay-lean COMMAND GameplayLeanTests)

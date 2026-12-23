@@ -1,5 +1,6 @@
 #include <gameplay/WeaponSettings.hpp>
 
+#include <gameplay/InsaneMenu.hpp>
 #include <gameplay/IronSights.hpp>
 
 #include <foundry/Runtime.hpp>
@@ -65,6 +66,12 @@ namespace gameplay
                 ModSetting::Toggle("muzzle_blast", "gameplay-enhancements/muzzle_blast", true),
                 ModSetting::Range("muzzle_volume", "gameplay-enhancements/muzzle_volume", 100, 0, 200, 10, "%"),
                 ModSetting::Range("weapon_motion", "gameplay-enhancements/weapon_motion", 100, 0, 150, 10, "%"),
+                ModSetting::Toggle("silver_textures", "gameplay-enhancements/silver_textures"),
+                ModSetting::Toggle("infinite_ammo_easy", "$FE_EASY"),
+                ModSetting::Toggle("infinite_ammo_normal", "$FE_NORMAL"),
+                ModSetting::Toggle("infinite_ammo_hard", "$FE_HARD"),
+                ModSetting::Toggle("infinite_ammo_black_ops", "$FE_BLACKOPS"),
+                ModSetting::Toggle("infinite_ammo_insane", std::string(InsaneMenu::CaptionKey)),
                 ModSetting::Toggle("pistol_sights", "gameplay-enhancements/iron_sights", true),
                 ModSetting::Range("maximum_zoom", "gameplay-enhancements/maximum_zoom", Off, Off, 100),
             };

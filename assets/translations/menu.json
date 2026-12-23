@@ -14,7 +14,9 @@
     "gameplay-enhancements/lean_right": "LEAN RIGHT (AIM)",
     "gameplay-enhancements/aim_down_sights": "AIM DOWN SIGHTS",
     "gameplay-enhancements/maximum_zoom": "MAXIMUM ZOOM",
-    "gameplay-enhancements/global": "GLOBAL"
+    "gameplay-enhancements/global": "GLOBAL",
+    "gameplay-enhancements/silver_textures": "SILVER TEXTURES",
+    "gameplay-enhancements/infinite_ammo": "INFINITE AMMO"
   },
   "translations": {
     "fr": {
@@ -32,7 +34,9 @@
       "gameplay-enhancements/lean_right": "PENCHER À DROITE (VISÉE)",
       "gameplay-enhancements/aim_down_sights": "VISÉE",
       "gameplay-enhancements/maximum_zoom": "ZOOM MAXIMAL",
-      "gameplay-enhancements/global": "GLOBAL"
+      "gameplay-enhancements/global": "GLOBAL",
+      "gameplay-enhancements/silver_textures": "TEXTURES ARGENTÉES",
+      "gameplay-enhancements/infinite_ammo": "MUNITIONS INFINIES"
     },
     "de": {
       "gameplay-enhancements/insane": "WAHNSINNIG",
@@ -49,7 +53,9 @@
       "gameplay-enhancements/lean_right": "RECHTS LEHNEN (ZIELEN)",
       "gameplay-enhancements/aim_down_sights": "ZIELANSICHT",
       "gameplay-enhancements/maximum_zoom": "MAXIMALER ZOOM",
-      "gameplay-enhancements/global": "GLOBAL"
+      "gameplay-enhancements/global": "GLOBAL",
+      "gameplay-enhancements/silver_textures": "SILBERTEXTUREN",
+      "gameplay-enhancements/infinite_ammo": "UNENDLICHE MUNITION"
     },
     "it": {
       "gameplay-enhancements/insane": "FOLLE",
@@ -66,7 +72,9 @@
       "gameplay-enhancements/lean_right": "SPORGI A DESTRA (MIRA)",
       "gameplay-enhancements/aim_down_sights": "MIRA",
       "gameplay-enhancements/maximum_zoom": "ZOOM MASSIMO",
-      "gameplay-enhancements/global": "GLOBALE"
+      "gameplay-enhancements/global": "GLOBALE",
+      "gameplay-enhancements/silver_textures": "TEXTURE ARGENTATE",
+      "gameplay-enhancements/infinite_ammo": "MUNIZIONI INFINITE"
     },
     "es": {
       "gameplay-enhancements/insane": "DEMENCIAL",
@@ -83,7 +91,9 @@
       "gameplay-enhancements/lean_right": "INCLINAR DER. (APUNTAR)",
       "gameplay-enhancements/aim_down_sights": "APUNTAR CON LA MIRA",
       "gameplay-enhancements/maximum_zoom": "ZOOM MÁXIMO",
-      "gameplay-enhancements/global": "GLOBAL"
+      "gameplay-enhancements/global": "GLOBAL",
+      "gameplay-enhancements/silver_textures": "TEXTURAS PLATEADAS",
+      "gameplay-enhancements/infinite_ammo": "MUNICIÓN INFINITA"
     }
   }
 }

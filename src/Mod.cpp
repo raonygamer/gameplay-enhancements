@@ -14,6 +14,7 @@
 #include <gameplay/SupersonicCrack.hpp>
 #include <gameplay/ThirdSlot.hpp>
 #include <gameplay/WeaponMotion.hpp>
+#include <gameplay/WeaponRewards.hpp>
 #include <gameplay/WeaponSettings.hpp>
 
 #include <foundry/I18n.hpp>
@@ -226,6 +227,8 @@ namespace gameplay
                         insane->slot.emplace(context.Hooks, insane->run);
                     }
                 }
+                if (black::World::Current && black::Game::Current && foundry::game::Present(code, "weapon rewards", WeaponRewards::Sites))
+                    rewards.emplace(context.Hooks, controls, insane ? &insane->run : nullptr);
                 if (table && foundry::game::Present(code, "projectile speeds", ProjectileSpeed::Sites))
                 {
                     projectiles.emplace(context.Hooks, *table, foundry::game::Present(code, "sniper flight", std::span(&ProjectileSpeed::SniperClock, 1)));
@@ -247,7 +250,7 @@ namespace gameplay
             /// @return Whether any feature is installed.
             bool IsActive() const noexcept
             {
-                return lean.has_value() || insane.has_value() || projectiles.has_value() || sound.has_value() || air.has_value() || crack.has_value() || flash.has_value();
+                return rewards.has_value() || lean.has_value() || insane.has_value() || projectiles.has_value() || sound.has_value() || air.has_value() || crack.has_value() || flash.has_value();
             }
 
         private:
@@ -427,13 +430,14 @@ namespace gameplay
 
             std::unique_ptr<foundry::I18n::Source> texts; ///< The mod's translations.
             std::optional<Lean> lean;                     ///< Manual peeking using the shared first-person view.
-            WeaponSettings controls;                      ///< Shared by sound and camera controls.
+            WeaponSettings controls;                      ///< Shared by all weapon options.
             std::atomic<bool> mounted = false;            ///< Verified P90 models from the streaming thread.
             IronSights sights;                            ///< Local attachment reference while aiming.
             WeaponMotion motion;                          ///< First-person animation only.
             std::optional<ProjectileTable> table;         ///< The weapons' speeds and calibres, where the table reads.
             std::optional<MuzzleFlash> flash;             ///< Weapon flashes where the renderer and draw sites are available.
             std::optional<Insane> insane;                 ///< INSANE, where its code matches.
+            std::optional<WeaponRewards> rewards;         ///< Independent weapon finish and reserve choices.
             std::optional<ProjectileSpeed> projectiles;   ///< Projectile speeds, where their code matches and the table reads.
             std::optional<SoundTravel> sound;             ///< Sounds heard once they travelled, where their code matches.
             std::optional<AirAbsorption> air;             ///< The air's absorption of placed voices, where their code matches.

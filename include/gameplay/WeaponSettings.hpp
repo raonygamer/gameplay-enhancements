@@ -5,7 +5,7 @@
 
 namespace gameplay
 {
-    /// Shared settings file for weapon controls on the sound, camera and interface pages.
+    /// Shared settings file for weapon controls across the options pages.
     struct WeaponSettings
     {
         /// Row indices in Page.
@@ -17,6 +17,12 @@ namespace gameplay
             Reports,      ///< Generated weapon reports.
             ReportVolume, ///< Report gain.
             Motion,       ///< Visual recoil scale.
+            Silver,       ///< Use the silver models and textures on the next mission load.
+            AmmoEasy,     ///< Unlimited reserves on Easy.
+            AmmoNormal,   ///< Unlimited reserves on Normal.
+            AmmoHard,     ///< Unlimited reserves on Hard.
+            AmmoBlackOps, ///< Unlimited reserves on Black Ops.
+            AmmoInsane,   ///< Unlimited reserves on INSANE.
             Sights,       ///< Align supported iron sights while aiming.
             MaximumZoom,  ///< Magnification for all weapons without a custom value.
             FirstWeapon   ///< Start of the individual zoom settings.
