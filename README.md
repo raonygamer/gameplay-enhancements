@@ -51,7 +51,7 @@ The baker estimates `barrel.length` along the first-person mesh’s Z axis. It m
 
 ## Weapon motion
 
-**Picture Setup → Camera → Weapon Motion** scales the sideways kick, roll, backward travel and vibration of the first-person weapon. The default is 100%. Set it to 0% to disable the extra kick. Standard zoom reduces the extra movement to 35%. Bullet direction and camera aim stay under the game’s control.
+**Picture Setup → Camera → Weapon Motion** scales the sideways kick, roll, backward travel and vibration of the first-person weapon. The default is 100%. While aiming, each stride adds a slight sideways shift and each footfall lifts the sights a little. The sights settle when you stop. Set it to 0% to disable both the extra kick and the walking motion. Standard zoom reduces the extra movement to 35%. Bullet direction and camera aim stay under the game’s control.
 
 **Iron Sights** hides the HUD dot while aiming with the Glock 19, DC3 Elite, .357 Magnum, MP5, Uzi, MAC-10 Elite, AK-47, G36C, both M16 variants, M249, Remington 870 and SPAS-12. Both shotguns get 1.2× zoom. Use bFoundry 1.1.328 or newer to aim them with an analog trigger. The gun moves off the sights to cycle the pump and comes back up if you keep holding aim. Aim just above the front post. With a suppressor on either pistol, aim just above the top of the suppressor. The dot returns when you release aim. Turn Iron Sights off to use BLACK’s original zoom pose and dot on all weapons.
 

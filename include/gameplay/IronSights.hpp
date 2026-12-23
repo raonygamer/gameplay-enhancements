@@ -29,9 +29,11 @@ namespace gameplay
         /// @param muzzle Local animated attachment before the player's pose is applied.
         /// @param pose Model transform including hip motion, shared with the flash and mesh.
         /// @param suppressed Whether the current weapon has a suppressor fitted.
+        /// @param feet Local character position in metres, independent of the camera and weapon animations.
+        /// @param strength Weapon Motion setting, one at 100%.
         /// @note At 0x1E6757 the local muzzle follows the weapon root. Aligning that
         /// frame preserves independent slide, hammer and cylinder animations.
-        void Apply(float time, std::uint32_t weapon, std::uint64_t model, bool aiming, float zoom, const black::MuzzleTransform& muzzle, black::MuzzleTransform& pose, bool suppressed = false) noexcept;
+        void Apply(float time, std::uint32_t weapon, std::uint64_t model, bool aiming, float zoom, const black::MuzzleTransform& muzzle, black::MuzzleTransform& pose, bool suppressed = false, const black::Vector4& feet = {}, float strength = 1.f) noexcept;
 
         /// @return Whether a valid sight picture is replacing the HUD dot.
         bool IsAiming() const noexcept
@@ -70,6 +72,18 @@ namespace gameplay
             }
         };
 
+        /// @param feet Current player position.
+        /// @param delta Seconds since the previous pose, zero for repeated draws of this tick.
+        void Walk(const black::Vector4& feet, float delta) noexcept;
+
+        /// @param target Desired attachment in eye space, including recoil.
+        /// @param strength Weapon Motion multiplier.
+        void Sway(black::MuzzleTransform& target, float strength) const noexcept;
+
+        float footX = 0.f;                     ///< Last horizontal position, in metres.
+        float footZ = 0.f;                     ///< Last forward position, in metres.
+        float stride = 0.f;                    ///< Phase of one left-right stride in radians.
+        float pace = 0.f;                      ///< Smoothed fraction of a full walking pace.
         bool aimed = false;                    ///< Aim input, independent of the zoom easing back to the hip.
         bool hasSuppressor = false;            ///< Attachment used to calibrate this reference pose.
         std::uint32_t owner = 0;               ///< Instance that supplied the resting transform.

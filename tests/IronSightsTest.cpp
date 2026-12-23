@@ -485,5 +485,42 @@ int main()
         if (!Centred(pose, rifle, rear) || !Centred(pose, rifle, front))
             return 50;
     }
+    // Compare the sight picture at equal distances, independent of frame rate.
+    constexpr black::Vector4 GlockNotch = { .00002f, .01207817f, -.19937717f };
+    constexpr black::Vector4 GlockPost = { .00002f, .01131817f, -.02917217f };
+    const auto walk = [&](int frequency, float strength)
+    {
+        gameplay::IronSights walking;
+        black::Vector4 feet = {};
+        for (int tick = 0; tick <= frequency; ++tick)
+        {
+            const float time = float(tick) / float(frequency);
+            feet[2] = 2.f * time;
+            pose = Identity;
+            walking.Apply(time, 1, Glock, true, 1.f, muzzle, pose, false, feet, strength);
+        }
+        const auto rear = View(pose, muzzle, GlockNotch);
+        const auto front = View(pose, muzzle, GlockPost);
+        const float angle = front[0] / front[2];
+        if (std::abs(angle - rear[0] / rear[2]) > .0001f)
+            return -1.f;
+        const auto last = pose;
+        pose = Identity;
+        walking.Apply(1.f, 1, Glock, true, 1.f, muzzle, pose, false, feet, strength);
+        if (last.Position != pose.Position || last.Forward != pose.Forward)
+            return -1.f;
+        for (int i = 1; i <= frequency; ++i)
+        {
+            feet[1] += .01f;
+            pose = Identity;
+            walking.Apply(1.f + float(i) / float(frequency), 1, Glock, true, 1.f, muzzle, pose, false, feet, strength);
+        }
+        if (!Centred(pose, muzzle, GlockNotch) || !Centred(pose, muzzle, GlockPost))
+            return -1.f;
+        return angle;
+    };
+    const float walking = walk(30, 1.f);
+    if (!(walking > .00045f && walking < .0007f) || std::abs(walk(144, 1.f) - walking) > .000002f || std::abs(walk(60, 0.f)) > .000001f)
+        return 51;
     return 0;
 }

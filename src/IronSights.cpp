@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <numbers>
 
 namespace gameplay
 {
@@ -313,7 +314,64 @@ namespace gameplay
         turn = (.12f + .025f * sample(seed >> 24)) * weight;
     }
 
-    void IronSights::Apply(float time, std::uint32_t weapon, std::uint64_t model, bool aiming, float zoom, const black::MuzzleTransform& muzzle, black::MuzzleTransform& pose, bool suppressed) noexcept
+    void IronSights::Walk(const black::Vector4& feet, float delta) noexcept
+    {
+        if (!(delta > 0.f))
+            return;
+        const float dx = feet[0] - footX, dz = feet[2] - footZ;
+        footX = feet[0];
+        footZ = feet[2];
+        const float distance = std::sqrt(dx * dx + dz * dz);
+        if (delta > .25f || !(distance <= 10.f * delta))
+        {
+            // A checkpoint or teleport is not a step.
+            stride = pace = 0.f;
+            return;
+        }
+        constexpr float Cycle = 2.f * std::numbers::pi_v<float>;
+        constexpr float StrideLength = 1.65f;
+        constexpr float WalkingSpeed = 1.8f;
+        const float speed = distance / delta;
+        const float weight = speed > .02f ? std::min(speed / WalkingSpeed, 1.f) : 0.f;
+        if (weight > 0.f)
+        {
+            stride += Cycle * std::min(distance / StrideLength, 1.55f * delta);
+            if (stride >= Cycle)
+                stride -= Cycle;
+        }
+        if (pace != weight)
+            pace += (weight - pace) * (1.f - std::exp(-delta / .065f));
+        if (!weight && pace < .002f)
+            pace = 0.f;
+    }
+
+    void IronSights::Sway(black::MuzzleTransform& target, float strength) const noexcept
+    {
+        if (!(pace > 0.f && strength > 0.f))
+            return;
+        // One lateral shift per stride and a smaller rise on each step.
+        // Turn the whole assembly together, pivoting just ahead of the eye
+        // so even a close rear aperture stays over the front post.
+        const float amount = pace * strength;
+        const float side = .00068f * amount * std::sin(stride);
+        const float rise = .00036f * amount * std::sin(2.f * stride);
+        const auto rotation = Orientation(rise, side, 0.f);
+        const auto rotate = [&](black::Vector4& v)
+        {
+            const auto original = v;
+            for (unsigned i = 0; i < 3; ++i)
+                v[i] = rotation.Right[i] * original[0] + rotation.Up[i] * original[1] + rotation.Forward[i] * original[2];
+        };
+        rotate(target.Right);
+        rotate(target.Up);
+        rotate(target.Forward);
+        constexpr float Pivot = .035f;
+        target.Position[2] -= Pivot;
+        rotate(target.Position);
+        target.Position[2] += Pivot;
+    }
+
+    void IronSights::Apply(float time, std::uint32_t weapon, std::uint64_t model, bool aiming, float zoom, const black::MuzzleTransform& muzzle, black::MuzzleTransform& pose, bool suppressed, const black::Vector4& feet, float strength) noexcept
     {
         const auto* line = Find(model, suppressed);
         if (!weapon || !line || (!(zoom > 0.f) && !line->Kick.Pump))
@@ -333,6 +391,13 @@ namespace gameplay
             hasSuppressor = suppressed;
             fired = -1.f;
             reference = muzzle;
+            footX = feet[0];
+            footZ = feet[2];
+            stride = pace = 0.f;
+        }
+        else
+        {
+            Walk(feet, time - last);
         }
         last = time;
         aimed = aiming && zoom > 0.f;
@@ -386,7 +451,9 @@ namespace gameplay
             elevation = reference.Forward[1];
             origin = grip;
             bank = reference.Right[1];
-            if (!Align(reference, line->Target, Smooth(zoom), pose))
+            auto target = line->Target;
+            Sway(target, strength);
+            if (!Align(reference, target, Smooth(zoom), pose))
                 Reset();
             return;
         }
@@ -440,6 +507,7 @@ namespace gameplay
         auto target = Orientation(std::clamp(pitch, -.8f, .8f), line->Yaw + yaw, roll);
         for (unsigned i = 0; i < 3; ++i)
             target.Position[i] = atRest.Position[i] + travel[i] + kick.GripToMuzzle * (target.Forward[i] - atRest.Forward[i]);
+        Sway(target, strength);
         if (!Align(reference, target, Smooth(zoom), pose))
             Reset();
     }

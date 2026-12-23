@@ -328,7 +328,8 @@ namespace gameplay
                         return;
                     }
                     const float zoom = (local.Carried.Zoom - 1.f) / (target - 1.f);
-                    sights.Apply(world->Timer.Time, weapon.GetAddress(), weapon->Definition->Name, weapon->Aiming, zoom, local.Rig->Muzzle->Local, *root, weapon->Suppressed);
+                    const float strength = float(controls.Page.Value(WeaponSettings::Motion)) * .01f;
+                    sights.Apply(world->Timer.Time, weapon.GetAddress(), weapon->Definition->Name, weapon->Aiming, zoom, local.Rig->Muzzle->Local, *root, weapon->Suppressed, local.Position, strength);
                 });
             }
 
