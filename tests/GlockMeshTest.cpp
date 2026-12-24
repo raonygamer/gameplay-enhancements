@@ -37,5 +37,16 @@ int main(int argc, char** argv)
     draw.Vertices[0] = mesh.Vertices().first(2636 * 36);
     if (mesh.Prepare(draw))
         return 5;
+    constexpr std::uint32_t Gray = 0x66505050;
+    const auto plate = [](unsigned x, unsigned y, std::uint32_t pixel)
+    {
+        gameplay::GlockMesh::PlateSlide(pixel, x, y);
+        return pixel;
+    };
+    const auto slide = plate(12, 8, Gray);
+    if (slide == Gray || slide != plate(18, 111, Gray) || slide != plate(6, 29, Gray) || slide != plate(25, 57, Gray))
+        return 6;
+    if (plate(50, 60, Gray) != Gray || plate(30, 112, Gray) != Gray || plate(7, 35, 0x22040404) != 0x22040404)
+        return 7;
     return 0;
 }

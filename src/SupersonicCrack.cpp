@@ -27,7 +27,7 @@ namespace gameplay
     namespace
     {
         using bjit::guest::Register;
-        using Setting = WeaponSettings::Row;
+        using Setting = WeaponSettings::Row; ///< Row in the shared weapon settings page.
 
         /// Sites, by what each is.
         enum Site : std::size_t

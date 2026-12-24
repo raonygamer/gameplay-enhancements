@@ -74,27 +74,34 @@ namespace gameplay
         constexpr std::uint32_t Vertex[] =
 #include "Muzzle.vert.inc"
             ;
+        /// Shades the main muzzle flash.
         constexpr std::uint32_t Fragment[] =
 #include "Muzzle.frag.inc"
             ;
 
+        /// Projects the secondary vent flash.
         constexpr std::uint32_t GapVertex[] =
 #include "Vent.vert.inc"
             ;
+        /// Shades the gas escaping through the vent.
         constexpr std::uint32_t GapFragment[] =
 #include "Vent.frag.inc"
             ;
 
+        /// Projects the P90 sight window.
         constexpr std::uint32_t RingVertex[] =
 #include "Ring.vert.inc"
             ;
+        /// Composites the glass and collimated reticle.
         constexpr std::uint32_t RingFragment[] =
 #include "Ring.frag.inc"
             ;
 
+        /// Covers the P90 light collector target.
         constexpr std::uint32_t CollectorVertex[] =
 #include "Collector.vert.inc"
             ;
+        /// Samples scene luminance for the reticle.
         constexpr std::uint32_t CollectorFragment[] =
 #include "Collector.frag.inc"
             ;
@@ -102,8 +109,8 @@ namespace gameplay
         /// Identified by its size, distinct from any number of regular flash records.
         struct VentedFlash
         {
-            FlashProjection Main;
-            VentProjection Gap;
+            FlashProjection Main; ///< Primary flash at the muzzle.
+            VentProjection Gap;   ///< Gas escaping through the cylinder gap.
         };
 
         static_assert(sizeof(VentedFlash) % sizeof(FlashProjection) && offsetof(VentedFlash, Gap) == sizeof(FlashProjection));
@@ -394,6 +401,9 @@ namespace gameplay
             CaptureSight(registers, call);
         if (call.Count == GlockMesh::OriginalCount && materials && fragmentKey.Textures[2] == runner::shader::nv2a::TextureKind::None)
             materials->Apply(call);
+        // The two BG1_GK1_LOD batches have 89 and 206 indices in the USA and EU world dictionaries.
+        if ((call.Count == 89 || call.Count == 206) && materials && host.GPU && call.Pipeline.Bindings[0].Stride == 24)
+            materials->ApplyWorld(call, registers, host.GPU->GetTextureCache());
         if (call.Count == PumpGrip::Count)
             grip.Fit(call);
         const auto& blend = call.Pipeline.Blend;

@@ -14,6 +14,12 @@ namespace gameplay
     class GlockMesh
     {
     public:
+        /// @param pixel Decoded BGRA8 world atlas texel.
+        /// @param x Column in BG1_GK1_LOD.
+        /// @param y Row in BG1_GK1_LOD.
+        /// @note Preserve the frame, grip, bore and port. The original luminance carries the stamped detail.
+        static void PlateSlide(std::uint32_t& pixel, unsigned x, unsigned y) noexcept;
+
         /// @note Both BG1_GK1 and BG1_GK5 use the same 4118-index strip after rebasing past 1465 arm vertices.
         static constexpr unsigned OriginalCount = 4118;
         /// Number of corners after joining the four refined rows of every face into a continuous strip.

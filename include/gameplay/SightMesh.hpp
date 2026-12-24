@@ -30,8 +30,10 @@ namespace gameplay
         static constexpr std::array<float, 3> Window = { -.00035f, .149f, -.009f };
         /// Distance from the rear to the front window.
         static constexpr float Tunnel = .068f;
-        /// Half-width and half-height of the clear aperture in metres.
-        static constexpr float Width = .0096f, Height = .007f;
+        /// Half-width of the clear aperture in metres.
+        static constexpr float Width = .0096f;
+        /// Half-height of the clear aperture in metres.
+        static constexpr float Height = .007f;
         /// Unique index count of the P90 with its sight fitted.
         static constexpr unsigned Equipped = 4986 + (7 * 8 + 5 * 6 + 4 * 12) * 6;
 
@@ -49,8 +51,13 @@ namespace gameplay
         static std::span<std::byte> Open(std::span<std::byte> package) noexcept;
 
     private:
-        /// Original lengths of the triangle strips, in indices.
-        static constexpr unsigned MP5Count = 7042, AKCount = 5878, G36CCount = 6856, SPASCount = 5156, P90Count = 4985, M16Count = 5679, BonusCount = 6966;
+        static constexpr unsigned MP5Count = 7042;   ///< Original MP5 strip length in indices.
+        static constexpr unsigned AKCount = 5878;    ///< Original AK-47 strip length in indices.
+        static constexpr unsigned G36CCount = 6856;  ///< Original G36C strip length in indices.
+        static constexpr unsigned SPASCount = 5156;  ///< Original SPAS-12 strip length in indices.
+        static constexpr unsigned P90Count = 4985;   ///< Original P90 strip length in indices.
+        static constexpr unsigned M16Count = 5679;   ///< Original M16 strip length in indices.
+        static constexpr unsigned BonusCount = 6966; ///< Original M16A2 strip length in indices.
         /// Size of a skinned vertex in the first-person models.
         static constexpr unsigned Stride = 36;
         /// First index in the weapon batch. Earlier slots are available for the new geometry.

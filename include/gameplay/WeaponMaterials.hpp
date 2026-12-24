@@ -2,6 +2,7 @@
 
 #include <gameplay/GlockMesh.hpp>
 
+#include <runner/nv2a/TextureCache.hpp>
 #include <runner/render/Renderer.hpp>
 
 #include <atomic>
@@ -31,7 +32,12 @@ namespace gameplay
         ~WeaponMaterials();
 
         /// @param finish Choice at mission load. Equal choices reuse the uploaded textures.
-        void Select(WeaponFinish finish) noexcept;
+        /// @param everyone Include the world models of enemies, squad members and pickups on INSANE.
+        void Select(WeaponFinish finish, bool everyone) noexcept;
+        /// @param draw Candidate world weapon strip.
+        /// @param registers Kelvin state for the strip.
+        /// @param cache Source of the already resolved texture fingerprint.
+        void ApplyWorld(runner::render::DrawCall& draw, const runner::nv2a::Kelvin& registers, const runner::nv2a::TextureCache& cache) noexcept;
         /// @param draw Borrowed scene geometry before motion and lighting capture.
         /// @note Only called for candidate strips on the recording thread.
         void Apply(runner::render::DrawCall& draw) noexcept;
@@ -52,6 +58,8 @@ namespace gameplay
 
         runner::render::Renderer& renderer;                         ///< Outlives recorded submissions.
         const bool compressed;                                      ///< Native BC3 uploads when supported.
+        std::atomic<bool> worldGold = false;                        ///< Only INSANE replaces the low-detail world texture.
+        runner::render::TextureHandle world;                        ///< Reused 64 by 128 slide finish. Created once from the title's atlas.
         GlockMesh mesh;                                             ///< Published once with the first valid pair of maps.
         runner::render::BufferHandle vertices;                      ///< Persistent geometry, with a span fallback.
         std::array<runner::render::TextureHandle, 2> textures = {}; ///< Recorded images for the active finish.

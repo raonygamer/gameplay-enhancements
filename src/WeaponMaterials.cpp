@@ -1,5 +1,6 @@
 #include <gameplay/WeaponMaterials.hpp>
 
+#include <foundry/GPointer.hpp>
 #include <foundry/Logger.hpp>
 #include <runner/nv2a/TextureFormat.hpp>
 
@@ -81,17 +82,58 @@ namespace gameplay
 
     WeaponMaterials::~WeaponMaterials()
     {
-        Select(Stop);
+        Select(Stop, false);
         reader.join();
         renderer.DestroyBuffer(vertices);
+        renderer.DestroyTexture(world);
         for (auto texture : textures)
             renderer.DestroyTexture(texture);
     }
 
-    void WeaponMaterials::Select(WeaponFinish finish) noexcept
+    void WeaponMaterials::Select(WeaponFinish finish, bool everyone) noexcept
     {
+        worldGold.store(everyone && finish == WeaponFinish::Gold, std::memory_order_relaxed);
         if (requested.exchange(finish) != finish)
             requested.notify_one();
+    }
+
+    void WeaponMaterials::ApplyWorld(runner::render::DrawCall& draw, const runner::nv2a::Kelvin& registers, const runner::nv2a::TextureCache& cache) noexcept
+    {
+        if (!worldGold.load(std::memory_order_relaxed) || !draw.Textures[0].Texture)
+            return;
+        // The world Glock uses its own 64 by 128 DXT3 atlas, unrelated to the first-person UVs.
+        using namespace runner::nv2a;
+        constexpr std::uint64_t Glock = 0x25DB3BF90CB58879ULL;
+        const auto stage = TextureStageState::Capture(registers, 0);
+        if (cache.FindFingerprint(stage) != Glock)
+            return;
+        if (!world)
+        {
+            try
+            {
+                constexpr TextureFormatInfo Format = { TextureLayout::Compressed, TexelEncoding::DXT3, 16 };
+                constexpr unsigned Width = 64, Height = 128;
+                const foundry::GPointer<const std::byte> source(stage.Address);
+                std::vector<std::uint32_t> pixels;
+                DecodeLevel(Format, { source.Get(), Width * Height }, Width, Height, 1, 0, {}, pixels);
+                for (unsigned y = 0; y < Height; ++y)
+                    for (unsigned x = 0; x < Width; ++x)
+                        GlockMesh::PlateSlide(pixels[y * Width + x], x, y);
+                world = renderer.CreateTexture({ .Size = { Width, Height }, .PixelFormat = runner::render::Format::BGRA8 });
+                if (!world)
+                    return;
+                renderer.UpdateTexture(world, 0, 0, std::as_bytes(std::span(pixels)), Width * 4);
+                foundry::Logger::Info("weapon materials: Glock world finish=gold");
+            }
+            catch (const std::exception& error)
+            {
+                renderer.DestroyTexture(world);
+                world = {};
+                foundry::Logger::Warn("weapon materials: original world Glock, {}", error.what());
+                return;
+            }
+        }
+        draw.Textures[0].Texture = world;
     }
 
     void WeaponMaterials::Load(const std::filesystem::path& directory) noexcept

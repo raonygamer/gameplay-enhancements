@@ -61,13 +61,19 @@ The player’s feet stay put. The eye and weapon move together by up to 42 cm. A
 
 **Gameplay → Silver Textures** selects the silver finish for weapons that have one on difficulties where the profile has earned it. The change takes effect the next time a mission loads.
 
-**Gameplay → Golden Textures** becomes available with the first unlocked Insane mission. Turn it on to use gold on Insane. Complete all eight Insane missions on this profile to use it on every difficulty. Turning on either finish turns the other off. With Gold selected, other weapons and ineligible difficulties use Standard. Both switches apply at mission load.
+**Insane** always gives the player, squad and enemies the Gold bonuses, regardless of the texture switches. The Glock uses its gold slide in first person and in the world. Weapons without a gold finish keep their standard appearance.
+
+**Gameplay → Golden Textures** lets you use Gold on other difficulties after completing all eight Insane missions on this profile. It only upgrades your weapons that have a gold finish. Turning on either finish turns the other off. Both switches apply at mission load.
+
+Gold increases fire rate and magazine capacity by 33%. For magazines, Gameplay+ drops the fractional round and rounds up to a multiple of five. The Glock holds 15 rounds, the MP5 holds 110, the WA2000 holds 10, and the RPG and M203 remain single-shot. Reserve ammunition is unchanged.
+
+**Gameplay → M16A2** controls the bonus starting rifle across all difficulties. It defaults to On and applies on the next mission load. Black Ops and Insane offer the rifle from the start. Meet the final Black Ops mission's objective target to use it on the other difficulties.
 
 The first-person Glock 19 uses the same 40,944-triangle mesh and unmarked sights in all three finishes. Only the slide is plated. Materials use 4K BC3 where supported and 2K uncompressed textures otherwise. bGraphics reads the normal and roughness maps for traced reflections. If the model or material data does not match, BLACK keeps its original draw.
 
 **Gameplay → Infinite Ammo** has separate switches for Easy, Normal, Hard, Black Ops and Insane. Changes apply immediately. BLACK replenishes your reserve as you fire and shows 999 on the HUD. You still need to reload.
 
-Silver and the five ammo switches default to On. Locked rewards appear grayed out and Off. Meeting the final mission's objective target unlocks the rewards for that difficulty and all easier ones. Black Ops and Insane include them as soon as you unlock a mission on that difficulty. The switches leave profile progress and the bonus starting weapon unchanged.
+Silver and the five ammo switches default to On. Locked rewards appear grayed out and Off. Meeting the final mission's objective target unlocks the rewards for that difficulty and all easier ones. Black Ops and Insane include them as soon as you unlock a mission on that difficulty. The switches leave profile progress unchanged.
 
 ## Weapon motion
 
@@ -173,7 +179,7 @@ A save without this file loads with INSANE unplayed, and the next save writes it
 
 ## Install
 
-Gameplay+ 0.8.48 requires bFoundry 1.1.332 or later. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Muzzle Blast requires bRunner 1.0.452 or newer and its matching bFoundry. Earlier sample banks consume the console memory needed to reopen the menu video, so Gameplay+ leaves the original gunfire in place on those builds. Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
+Gameplay+ 0.8.49 requires bFoundry 1.1.332 or later. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Muzzle Blast requires bRunner 1.0.452 or newer and its matching bFoundry. Earlier sample banks consume the console memory needed to reopen the menu video, so Gameplay+ leaves the original gunfire in place on those builds. Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
 
 ## Build
 

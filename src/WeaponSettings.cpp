@@ -69,6 +69,7 @@ namespace gameplay
                 ModSetting::Range("weapon_motion", "gameplay-enhancements/weapon_motion", 100, 0, 150, 10, "%"),
                 ModSetting::Toggle("silver_textures", "gameplay-enhancements/silver_textures", true),
                 ModSetting::Toggle("golden_textures", "gameplay-enhancements/golden_textures", false),
+                ModSetting::Toggle("m16a2", "M16A2", true),
                 ModSetting::Toggle("infinite_ammo_easy", "$FE_EASY", true),
                 ModSetting::Toggle("infinite_ammo_normal", "$FE_NORMAL", true),
                 ModSetting::Toggle("infinite_ammo_hard", "$FE_HARD", true),

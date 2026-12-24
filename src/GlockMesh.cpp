@@ -40,6 +40,21 @@ namespace gameplay
         }
     }
 
+    void GlockMesh::PlateSlide(std::uint32_t& pixel, unsigned x, unsigned y) noexcept
+    {
+        const bool side = y < 17 && x < 61;
+        const bool top = y >= 105 && y <= 123 && !(x >= 26 && x <= 39 && y <= 119);
+        const bool front = x <= 16 && y >= 27 && y < 47;
+        const bool rear = x >= 22 && x <= 32 && y >= 53 && y < 71;
+        if (!side && !top && !front && !rear)
+            return;
+        const auto shade = (pixel >> 8) & 255u;
+        if (shade < 32)
+            return;
+        const auto red = std::min(255u, shade * 3);
+        pixel = 0xDD000000u | (red << 16) | (red * 3 / 4 << 8) | red * 7 / 20;
+    }
+
     bool GlockMesh::Read(const std::filesystem::path& file)
     {
         std::ifstream input(file, std::ios::binary);

@@ -18,6 +18,40 @@ int main()
     static_assert(Row(Hard, true) == WeaponSettings::AmmoHard);
     static_assert(!WeaponRewards::AmmoRow(black::DifficultyCount, true));
 
+    constexpr auto Gold = [](std::uint32_t rounds, float interval)
+    {
+        black::WeaponOptics settings{};
+        settings.MagazineSize = rounds;
+        settings.Player.ShotInterval = interval;
+        settings.Player.Damage = 32.f;
+        settings.AI.ShotInterval = .15f;
+        settings.AmmoKind = 3;
+        WeaponRewards::ApplyGold(settings);
+        return settings;
+    };
+    constexpr auto Glock = Gold(12, .3f);
+    static_assert(Glock.MagazineSize == 15 && Glock.Player.ShotInterval == .3f / 1.33f);
+    static_assert(Glock.AI.ShotInterval == .15f / 1.33f && Glock.Player.Damage == 32.f && Glock.AmmoKind == 3);
+    static_assert(Gold(10, .071f).MagazineSize == 15 && Gold(10, .071f).Player.ShotInterval == .071f / 1.33f);
+    static_assert(Gold(30, .1f).MagazineSize == 40);
+
+    static_assert(Gold(1, 3.599f).MagazineSize == 1 && Gold(1, 3.599f).Player.ShotInterval == 3.599f / 1.33f);
+    static_assert(Gold(5, 1.999f).MagazineSize == 10);
+    static_assert(Gold(6, 1.315f).MagazineSize == 10);
+    static_assert(Gold(95, .068f).MagazineSize == 130);
+    static_assert(Gold(80, .05f).MagazineSize == 110);
+    static_assert(Gold(150, .1f).MagazineSize == 200);
+
+    using Mode = WeaponRewards::Gold;
+    constexpr auto Pistol = *black::ResourceKey::Encode("BG1_GK1");
+    static_assert(!WeaponRewards::HasBonus(Mode::Off, true, Pistol));
+    static_assert(WeaponRewards::HasBonus(Mode::Player, true, Pistol));
+    static_assert(!WeaponRewards::HasBonus(Mode::Player, false, Pistol));
+    static_assert(!WeaponRewards::HasBonus(Mode::Player, true, 0));
+    static_assert(WeaponRewards::HasBonus(Mode::Everyone, true, 0));
+    static_assert(WeaponRewards::HasBonus(Mode::Everyone, false, 0));
+    static_assert(WeaponRewards::HasBonus(Mode::Everyone, false, Pistol));
+
     constexpr auto Refill = [](std::uint16_t reserve, std::uint32_t capacity, std::uint32_t kind = 3)
     {
         black::Inventory inventory{};
@@ -47,7 +81,7 @@ int main()
     }
     for (const auto difficulty : { Easy, Normal, Hard })
         progress.Missions[static_cast<std::size_t>(difficulty)].front().Unlocked = 1;
-    if (WeaponRewards::IsUnlocked(nullptr, WeaponSettings::AmmoEasy) || open(WeaponSettings::Silver) || open(WeaponSettings::Golden) ||
+    if (WeaponRewards::IsUnlocked(nullptr, WeaponSettings::AmmoEasy) || open(WeaponSettings::M16A2) || open(WeaponSettings::Silver) || open(WeaponSettings::Golden) ||
         open(WeaponSettings::AmmoEasy) || open(WeaponSettings::AmmoNormal) || open(WeaponSettings::AmmoHard) ||
         open(WeaponSettings::AmmoBlackOps) || open(WeaponSettings::AmmoInsane))
         return 1;
@@ -57,34 +91,46 @@ int main()
     if (open(WeaponSettings::AmmoNormal))
         return 2;
     normal.back().Result = black::MissionResult::TargetMet;
-    if (!open(WeaponSettings::Silver) || !open(WeaponSettings::AmmoEasy) || !open(WeaponSettings::AmmoNormal) || open(WeaponSettings::AmmoHard))
+    if (open(WeaponSettings::M16A2) || !open(WeaponSettings::Silver) || !open(WeaponSettings::AmmoEasy) || !open(WeaponSettings::AmmoNormal) || open(WeaponSettings::AmmoHard))
         return 3;
     progress.Missions[static_cast<std::size_t>(Hard)][1].Result = black::MissionResult::TargetMet;
-    if (!open(WeaponSettings::AmmoInsane) || open(WeaponSettings::AmmoBlackOps) || open(WeaponSettings::AmmoHard))
+    if (!open(WeaponSettings::M16A2) || !open(WeaponSettings::AmmoInsane) || open(WeaponSettings::AmmoBlackOps) || open(WeaponSettings::AmmoHard))
         return 4;
     progress.Missions[static_cast<std::size_t>(Hard)].back().Result = black::MissionResult::TargetMet;
     progress.Missions[static_cast<std::size_t>(BlackOps)].front().Unlocked = 1;
     if (!open(WeaponSettings::AmmoHard) || !open(WeaponSettings::AmmoBlackOps))
         return 5;
     gameplay::InsaneMissions missions = {};
-    if (!open(WeaponSettings::Golden) || !WeaponRewards::CanUseGold(progress, missions, true) || WeaponRewards::CanUseGold(progress, missions, false))
+    if (!open(WeaponSettings::Golden) || WeaponRewards::ClearedInsane(progress, missions))
         return 6;
     auto& hard = progress.Missions[static_cast<std::size_t>(Hard)];
     for (auto& mission : hard)
         mission.Result = black::MissionResult::TargetMet;
     for (auto& mission : missions)
         mission.Result = black::MissionResult::Completed;
-    if (!WeaponRewards::CanUseGold(progress, missions, false))
+    if (!WeaponRewards::ClearedInsane(progress, missions))
         return 7;
     for (auto& mission : missions)
     {
         mission.Result = black::MissionResult::Attempted;
-        if (WeaponRewards::CanUseGold(progress, missions, false))
+        if (WeaponRewards::ClearedInsane(progress, missions))
             return 8;
         mission.Result = black::MissionResult::TargetMet;
     }
     hard.front().Result = black::MissionResult::Completed;
-    if (WeaponRewards::CanUseGold(progress, missions, false))
+    if (WeaponRewards::ClearedInsane(progress, missions))
         return 9;
+    black::CampaignProgress rifle{};
+    auto& ops = rifle.Missions[static_cast<std::size_t>(BlackOps)];
+    ops.front().Unlocked = 1;
+    if (!WeaponRewards::IsUnlocked(&rifle, WeaponSettings::M16A2))
+        return 10;
+    ops.front().Unlocked = 0;
+    ops.back().Result = black::MissionResult::Completed;
+    if (WeaponRewards::IsUnlocked(&rifle, WeaponSettings::M16A2))
+        return 11;
+    ops.back().Result = black::MissionResult::TargetMet;
+    if (!WeaponRewards::IsUnlocked(&rifle, WeaponSettings::M16A2))
+        return 12;
     return 0;
 }
