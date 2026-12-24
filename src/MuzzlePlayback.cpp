@@ -238,9 +238,10 @@ namespace gameplay
             {
                 return false;
             }
-            // At 0x14AEB4 the distant sample wins even when BL selects the
-            // suppressor. BL survives to Play, including for burst starts.
-            const bool quiet = key == voice->Silenced || (key == voice->Distant && (cpu.GetRegister(Register::EBX) & 0xffu));
+            // BL carries the firing weapon's suppressor through both burst and
+            // single shots. At 0x14AEB4 distance overrides the sample choice,
+            // and at 0x14AEC2 a missing silenced sample falls back to a loud key.
+            const bool quiet = (cpu.GetRegister(Register::EBX) & 0xffu) != 0;
             report = { projectiles.Find(Weapon(voice)), quiet };
             gain = MuzzleBlast::WorldGain(sound->Distance, request->MinDistance, request->MaxDistance, voice->Gain, gain);
             release = voice->HasBursts && key == voice->End;
