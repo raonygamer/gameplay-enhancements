@@ -4,13 +4,13 @@ Gameplay+ adds the **INSANE** difficulty to BLACK's campaign and counts it on th
 
 ## Campaign networking
 
-This local multiplayer branch requires bMultiplayer 0.1.37, including for offline play. Build it from the sibling checkout or set `BMULTIPLAYER_SOURCE_DIR`. Install both .bmod files separately. No socket opens by default. See the [bMultiplayer setup](https://github.com/raonygamer/bMultiplayer/tree/dev#running) to host or join a session.
+This local multiplayer branch requires bMultiplayer 0.1.43, including for offline play. Build it from the sibling checkout or set `BMULTIPLAYER_SOURCE_DIR`. Install both .bmod files separately. No socket opens by default. See the [bMultiplayer setup](https://github.com/raonygamer/bMultiplayer/tree/dev#running) to host or join a session.
 
-When a guest follows the host, the mission loads with the host's difficulty, weapon finish, magazine sizes, fire rates and M16A2 setting. The host's infinite ammo switch also applies while the squad crosses a unit boundary. The guest's saved preferences stay unchanged. Leaving the session or losing the host's updates restores the local reserve rule.
+When a guest follows the host, the mission loads with the host's difficulty, weapon finish, magazine sizes, fire rates and M16A2 setting. The host's infinite ammo switch also applies while the squad crosses a unit boundary. The guest's saved preferences stay unchanged. Short gaps in the host feed keep the last confirmed reserve rule for this mission. Leaving the session or timing out restores the local rule.
 
 An INSANE co-op mission uses the INSANE combat and inventory rules on both copies. Each player who has unlocked that mission on INSANE records the result separately from Black Ops. A guest who has yet to unlock it can join for practice without recording an INSANE or Black Ops clear.
 
-For local tests on Linux, use a staging directory built with `BMULTIPLAYER_BUILD_SCENARIOS=ON`. Run `python3 -B tests/session.py --mods /path/to/staged/mods --case silver` to compare all 17 weapon definitions. Use `retail` for a host without Gameplay+, `gold` for a completed host profile or `insane` for the active mission. Pass `--host-profiles` to load a different save on the host.
+For local tests on Linux, use a staging directory built with `BMULTIPLAYER_BUILD_SCENARIOS=ON`. Run `python3 -B tests/session.py --mods /path/to/staged/mods --case silver` to compare all 17 weapon definitions. Use `reserve-gap` to test finite reserves through missing rule updates and a full interruption. Use `retail` for a host without Gameplay+, `gold` for a completed host profile or `insane` for the active mission. Pass `--host-profiles` to load a different save on the host.
 
 The `campaign` case needs a first-slot profile with all eight INSANE missions open and NORMAL initially selected. It uses separate copies, triggers the terminal objective on the host in each mission, checks the actual saved results and restarts the host with its earned Gold and a fresh guest. It skips combat. Gameplay+ tests use the same private displays and tools as bMultiplayer's live tests.
 

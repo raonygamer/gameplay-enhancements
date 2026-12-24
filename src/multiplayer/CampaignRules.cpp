@@ -77,23 +77,36 @@ namespace gameplay::network
                 published = false;
             }
         }
-        else if (room.Mode == multiplayer::Role::Guest && local)
+        else if (room.Mode == multiplayer::Role::Guest && local && local->Ready && local->InMission && local->Unit)
         {
-            if (const auto* host = network.GetPlayer(0))
+            const auto source = network.GetParticipant(0);
+            const auto* host = network.GetPlayer(0);
+            const auto data = network.GetValue(Channel);
+            if (host)
             {
-                const auto data = network.GetValue(Channel);
-                if (const auto policy = Match(data, *host, *local, insane))
-                {
+                auto policy = Match(data, *host, *local, insane);
+                if (policy)
                     retail = false;
-                    return policy;
-                }
                 // Without Gameplay+ the host's SilverWeapons flag controls both
                 // the textures and the replenishment branches in BLACK.
-                if (retail && data.empty() && !insane && host->Ready && host->InMission && host->Unit && local->Ready && local->InMission && local->Unit &&
-                    host->Level == local->Level && host->Difficulty == local->Difficulty && GetLoadout(local->Level, local->Difficulty))
-                    return host->Variant != 0;
+                else if (retail && data.empty() && !insane && host->Ready && host->InMission && host->Unit && host->Level == local->Level && host->Difficulty == local->Difficulty && GetLoadout(local->Level, local->Difficulty))
+                    policy = host->Variant != 0;
+
+                if (policy)
+                {
+                    reserves = Reserves{ source, host->Load, local->Load, local->Level, local->Difficulty, insane, *policy };
+                    return policy;
+                }
             }
+            // Pose and value samples expire separately. A short gap in either
+            // stream must not let the guest refill from a different local rule.
+            if (source && reserves && source == reserves->Owner && local->Load == reserves->Local && local->Level == reserves->Level &&
+                local->Difficulty == reserves->Difficulty && insane == reserves->Insane &&
+                (!host || (data.empty() && host->Ready && host->InMission && host->Load == reserves->Remote &&
+                           host->Level == local->Level && host->Difficulty == local->Difficulty)))
+                return reserves->Unlimited;
         }
+        reserves.reset();
         return {};
     }
 }

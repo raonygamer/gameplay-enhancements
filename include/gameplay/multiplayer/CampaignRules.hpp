@@ -54,6 +54,19 @@ namespace gameplay::network
         static std::optional<bool> Match(multiplayer::Bytes data, const multiplayer::Player& host, const multiplayer::Player& local, bool insane) noexcept;
 
     private:
+        /// The most recent validated reserve rule. A different host or mission cannot inherit it.
+        struct Reserves
+        {
+            std::uint32_t Owner;     ///< Occupant of the host slot.
+            std::uint8_t Remote;     ///< Host load number.
+            std::uint8_t Local;      ///< Guest load number.
+            std::uint8_t Level;      ///< Mission both confirmed.
+            std::uint8_t Difficulty; ///< Retail difficulty.
+            bool Insane;             ///< Gameplay+ difficulty.
+            bool Unlimited;          ///< Whether to replenish reserves.
+        };
+
+        std::optional<Reserves> reserves;                    ///< Retained while this session recovers a missing sample.
         static constexpr std::uint32_t Channel = 0x2B504D47; ///< Gameplay+ rule channel.
         multiplayer::API& network;                           ///< Owned by the required dependency.
         bool published = false;                              ///< Withdraw only after publishing in a mission.

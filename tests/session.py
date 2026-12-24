@@ -98,6 +98,40 @@ def campaign(party, host):
     run(party, "gold", host.root / "storage")
 
 
+def reserve_gap(party, host):
+    """A temporary network gap cannot turn the host's finite ammunition into unlimited reserves."""
+    from campaign import ready
+    from link import Link
+    with Link(party.port) as link:
+        guest = party.add("Guest", port=link.port, settings=settings(False))
+        guest.join()
+        ready(host, guest)
+        guest.logged("host infinite ammo false", 5)
+        assert preferences(guest)["infinite_ammo_easy"]
+        restores = guest.lines().count("local ammo rules restored")
+        for stream in ("value", "down"):
+            packets = link.filtered
+            link.block = stream
+            time.sleep(2.6)
+            before = sum(guest.probe("rewards")["ammo"])
+            rounds = guest.probe()["rounds"]
+            guest.key("Mouse1", .45)
+            assert guest.probe()["rounds"] < rounds
+            guest.key("r")
+            guest.wait(lambda: sum(guest.probe("rewards")["ammo"]) < before,
+                       "spend finite reserves while packets are missing", 6)
+            assert guest.lines().count("local ammo rules restored") == restores
+            assert link.filtered > packets
+            link.block = None
+            guest.wait(lambda: guest.probe()["animation"] == 0, "complete reload", 6)
+            time.sleep(1)
+            print(f"Host reserves held through {stream} loss", flush=True)
+        guest.probe("stop")
+        guest.wait(lambda: guest.lines().count("local ammo rules restored") > restores,
+                   "restore local ammunition on disconnect", 4)
+        assert preferences(guest)["infinite_ammo_easy"]
+
+
 def run(party, case, host_profiles=None):
     from campaign import ready
     gold = case != "silver"
@@ -116,6 +150,10 @@ def run(party, case, host_profiles=None):
         start_insane(host)
     else:
         host.enter(3)
+
+    if case == "reserve-gap":
+        reserve_gap(party, host)
+        return
 
     guest = party.add("Guest", settings=settings(not gold))
     guest.join()
@@ -158,7 +196,7 @@ def main():
     parser.add_argument("--game", type=Path)
     parser.add_argument("--profiles", type=Path)
     parser.add_argument("--host-profiles", type=Path, help="use different initial storage for the host")
-    parser.add_argument("--case", choices=("gold", "silver", "insane", "retail", "campaign"), required=True)
+    parser.add_argument("--case", choices=("gold", "silver", "insane", "retail", "campaign", "reserve-gap"), required=True)
     args = parser.parse_args()
     if not __debug__:
         parser.error("run with Python assertions enabled")
