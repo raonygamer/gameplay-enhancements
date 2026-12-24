@@ -17,6 +17,11 @@
 
 namespace gameplay
 {
+    namespace network
+    {
+        class CampaignRules;
+    }
+
     class InsaneRun;
     class WeaponMaterials;
 
@@ -31,7 +36,8 @@ namespace gameplay
         /// @param settings Weapon settings shared with the other options pages.
         /// @param run The custom difficulty, absent if its game code did not match.
         /// @param materials First-person material selection, absent without the recording observer.
-        WeaponRewards(foundry::HookGroup& hooks, WeaponSettings& settings, const InsaneRun* run, WeaponMaterials* materials);
+        /// @param rules Loadout prepared for a multiplayer guest.
+        WeaponRewards(foundry::HookGroup& hooks, WeaponSettings& settings, InsaneRun* run, WeaponMaterials* materials, const network::CampaignRules& rules);
 
         /// The finish switch only affects eligible player models. INSANE upgrades the entire weapon set.
         enum class Gold : std::uint8_t
@@ -138,6 +144,12 @@ namespace gameplay
         {
             return settings.AmmoKind < inventory.Ammo.size() && settings.MagazineSize <= std::numeric_limits<std::uint16_t>::max() &&
                    inventory.Ammo[settings.AmmoKind] < settings.MagazineSize;
+        }
+
+        /// @return Whether the host selected gold outside INSANE.
+        bool HasPlayerGold() const noexcept
+        {
+            return gold == Gold::Player;
         }
 
         /// @return This profile's reserve rule before session overrides.

@@ -2,6 +2,7 @@
 
 #include <gameplay/InsaneRun.hpp>
 #include <gameplay/WeaponMaterials.hpp>
+#include <gameplay/multiplayer/CampaignRules.hpp>
 
 #include <foundry/GAllocator.hpp>
 #include <foundry/Runtime.hpp>
@@ -43,7 +44,7 @@ namespace gameplay
         { { 0x001EF4D7 }, "66 83 3C 56 00 76 1A 0F BF 40 18 3B 41 60" },
     } };
 
-    WeaponRewards::WeaponRewards(foundry::HookGroup& hooks, WeaponSettings& settings, const InsaneRun* run, WeaponMaterials* materials) :
+    WeaponRewards::WeaponRewards(foundry::HookGroup& hooks, WeaponSettings& settings, InsaneRun* run, WeaponMaterials* materials, const network::CampaignRules& rules) :
         options(settings)
     {
         using bjit::guest::Register;
@@ -63,7 +64,7 @@ namespace gameplay
         page->Add(std::move(link), 110);
         page->Add(settings.Page.MakeRow(WeaponSettings::M16A2), 120);
 
-        hooks.HookInstruction(Sites[Load].Address, [this, run, materials](bjit::hook::InstructionContext& cpu)
+        hooks.HookInstruction(Sites[Load].Address, [this, run, materials, &rules](bjit::hook::InstructionContext& cpu)
         {
             const foundry::GPointer<black::World> world(cpu.GetRegister(Register::EBP));
             if (!options.Page.IsEnabled(WeaponSettings::M16A2))
@@ -72,6 +73,9 @@ namespace gameplay
             original.store(awarded, std::memory_order_relaxed);
             // Cache the entitlement at mission load. Live switches never write back to the campaign.
             const auto* game = black::Game::Get();
+            const auto host = game ? rules.GetLoadout(game->Level, game->Difficulty) : std::nullopt;
+            if (host && run)
+                run->Join(game->Level, host->Insane);
             const bool insane = run && run->IsActive();
             const auto row = awarded && game ? AmmoRow(game->Difficulty, insane) : std::nullopt;
             const auto* campaign = black::CampaignProgress::Get();
@@ -79,11 +83,15 @@ namespace gameplay
             ammo.store(unlocked ? static_cast<std::size_t>(*row) : Locked, std::memory_order_relaxed);
             // INSANE takes priority over both saved finishes without changing either preference.
             auto mode = insane ? Gold::Everyone : Gold::Off;
-            if (!insane && run && materials && campaign && game && game->Difficulty < black::DifficultyCount &&
-                options.Page.IsEnabled(WeaponSettings::Golden) && ClearedInsane(*campaign, run->ReadMissions()))
+            if (host)
+            {
+                if (host->Gold)
+                    mode = Gold::Player;
+            }
+            else if (!insane && run && materials && campaign && game && game->Difficulty < black::DifficultyCount && options.Page.IsEnabled(WeaponSettings::Golden) && ClearedInsane(*campaign, run->ReadMissions()))
                 mode = Gold::Player;
             SelectWeapons(mode);
-            const bool silver = mode == Gold::Off && unlocked && options.Page.IsEnabled(WeaponSettings::Silver);
+            const bool silver = host ? host->Silver : mode == Gold::Off && unlocked && options.Page.IsEnabled(WeaponSettings::Silver);
             world->SilverWeapons = silver;
             if (materials)
             {

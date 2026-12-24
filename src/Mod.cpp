@@ -18,6 +18,8 @@
 #include <gameplay/WeaponSettings.hpp>
 #include <gameplay/multiplayer/CampaignRules.hpp>
 
+#include <multiplayer/Mission.hpp>
+
 #include <foundry/I18n.hpp>
 #include <foundry/Logger.hpp>
 #include <foundry/Mod.hpp>
@@ -231,7 +233,14 @@ namespace gameplay
                     }
                 }
                 if (black::World::Current && black::Game::Current && black::CampaignProgress::Live && foundry::game::Present(code, "weapon rewards", WeaponRewards::Sites))
-                    rewards.emplace(context.Hooks, controls, insane ? &insane->run : nullptr, flash ? flash->GetMaterials() : nullptr);
+                {
+                    rewards.emplace(context.Hooks, controls, insane ? &insane->run : nullptr, flash ? flash->GetMaterials() : nullptr, rules);
+                    joining = foundry::GetRuntime().GetEvents().Subscribe<multiplayer::MissionJoining>([this](multiplayer::MissionJoining& event)
+                    {
+                        if (!rules.Prepare(event.Host, event.Final))
+                            event.Defer = true;
+                    });
+                }
                 if (table && foundry::game::Present(code, "projectile speeds", ProjectileSpeed::Sites))
                 {
                     projectiles.emplace(context.Hooks, *table, foundry::game::Present(code, "sniper flight", std::span(&ProjectileSpeed::SniperClock, 1)));
@@ -255,7 +264,7 @@ namespace gameplay
             {
                 if (!rewards || (!lastRule && !rules.IsActive()))
                     return;
-                const auto policy = rules.Update(insane && insane->run.IsActive(), rewards->HasLocalInfiniteAmmo());
+                const auto policy = rules.Update(insane && insane->run.IsActive(), rewards->HasLocalInfiniteAmmo(), rewards->HasPlayerGold());
                 if (policy != lastRule)
                 {
                     rewards->SetSessionAmmo(policy);
@@ -476,22 +485,23 @@ namespace gameplay
                 });
             }
 
-            std::unique_ptr<foundry::I18n::Source> texts; ///< The mod's translations.
-            std::optional<Lean> lean;                     ///< Manual peeking using the shared first-person view.
-            WeaponSettings controls;                      ///< Shared by all weapon options.
-            std::atomic<bool> mounted = false;            ///< Verified P90 models from the streaming thread.
-            IronSights sights;                            ///< Local attachment reference while aiming.
-            WeaponMotion motion;                          ///< First-person animation only.
-            std::optional<ProjectileTable> table;         ///< The weapons' speeds and calibres, where the table reads.
-            std::optional<MuzzleFlash> flash;             ///< Weapon flashes where the renderer and draw sites are available.
-            std::optional<Insane> insane;                 ///< INSANE, where its code matches.
-            network::CampaignRules rules;                 ///< Policies scoped to matching host missions.
-            std::optional<bool> lastRule;                 ///< Previously applied host override.
-            std::optional<WeaponRewards> rewards;         ///< Independent weapon finish and reserve choices.
-            std::optional<ProjectileSpeed> projectiles;   ///< Projectile speeds, where their code matches and the table reads.
-            std::optional<SoundTravel> sound;             ///< Sounds heard once they travelled, where their code matches.
-            std::optional<AirAbsorption> air;             ///< The air's absorption of placed voices, where their code matches.
-            std::optional<SupersonicCrack> crack;         ///< Supersonic cracks, where their code matches and the table reads.
+            std::unique_ptr<foundry::I18n::Source> texts;    ///< The mod's translations.
+            std::optional<Lean> lean;                        ///< Manual peeking using the shared first-person view.
+            WeaponSettings controls;                         ///< Shared by all weapon options.
+            std::atomic<bool> mounted = false;               ///< Verified P90 models from the streaming thread.
+            IronSights sights;                               ///< Local attachment reference while aiming.
+            WeaponMotion motion;                             ///< First-person animation only.
+            std::optional<ProjectileTable> table;            ///< The weapons' speeds and calibres, where the table reads.
+            std::optional<MuzzleFlash> flash;                ///< Weapon flashes where the renderer and draw sites are available.
+            std::optional<Insane> insane;                    ///< INSANE, where its code matches.
+            network::CampaignRules rules;                    ///< Policies scoped to matching host missions.
+            foundry::events::EventBus::Subscription joining; ///< Captures the host decisions before the title loads.
+            std::optional<bool> lastRule;                    ///< Previously applied host override.
+            std::optional<WeaponRewards> rewards;            ///< Independent weapon finish and reserve choices.
+            std::optional<ProjectileSpeed> projectiles;      ///< Projectile speeds, where their code matches and the table reads.
+            std::optional<SoundTravel> sound;                ///< Sounds heard once they travelled, where their code matches.
+            std::optional<AirAbsorption> air;                ///< The air's absorption of placed voices, where their code matches.
+            std::optional<SupersonicCrack> crack;            ///< Supersonic cracks, where their code matches and the table reads.
         };
 
         /// Exists between the loader's Start and Stop callbacks.

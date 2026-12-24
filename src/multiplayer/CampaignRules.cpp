@@ -7,23 +7,58 @@ namespace gameplay::network
     {
     }
 
+    std::optional<Loadout> CampaignRules::Decode(multiplayer::Bytes data, const multiplayer::Player& host) noexcept
+    {
+        if (!host.Ready || !host.InMission || !host.Unit || !host.Stage || host.Difficulty > 3 || host.Variant > 1)
+            return {};
+        if ((data.size() != 7 || data[0] != 1) && (data.size() != 8 || data[0] != 2))
+            return {};
+        if (data[1] != host.Load || data[2] != host.Level || data[3] != host.Stage || data[4] != host.Difficulty ||
+            data[5] > 1 || data[6] > 1 || (data[5] && host.Difficulty != 3) || (data.size() == 8 && data[7] > 1))
+            return {};
+        const bool gold = data.size() == 8 && data[7];
+        if ((gold && data[5]) || ((gold || data[5]) && host.Variant))
+            return {};
+        return Loadout{ data[5] != 0, gold, host.Variant != 0 };
+    }
+
     std::optional<bool> CampaignRules::Match(multiplayer::Bytes data, const multiplayer::Player& host, const multiplayer::Player& local, bool insane) noexcept
     {
-        if (data.size() != 7 || data[0] != 1 || data[1] != host.Load || data[2] != host.Level || data[3] != host.Stage ||
-            data[4] != host.Difficulty || data[5] != insane || data[6] > 1)
+        const auto loadout = Decode(data, host);
+        if (!loadout || loadout->Insane != insane || !local.Ready || !local.InMission || host.Level != local.Level ||
+            !local.Unit || host.Difficulty != local.Difficulty)
             return {};
-        if (!host.Ready || !host.InMission || !local.Ready || !local.InMission || host.Level != local.Level ||
-            !host.Unit || host.Unit != local.Unit || host.Difficulty != local.Difficulty)
-            return {};
+        // Reserve rules belong to the mission even while the players straddle a streaming gate.
         return data[6] != 0;
     }
 
     bool CampaignRules::IsActive() const noexcept
     {
-        return network.GetRoom().Mode != multiplayer::Role::Offline;
+        const auto room = network.GetRoom();
+        return room.Mode == multiplayer::Role::Host || room.Mode == multiplayer::Role::Guest;
     }
 
-    std::optional<bool> CampaignRules::Update(bool insane, bool unlimited) noexcept
+    bool CampaignRules::Prepare(const multiplayer::Player& host, bool final) noexcept
+    {
+        const auto loadout = Decode(network.GetValue(Channel), host);
+        if (!loadout && !final)
+            return false;
+        owner = network.GetParticipant(0);
+        level = host.Level;
+        difficulty = host.Difficulty;
+        retail = !loadout;
+        prepared = loadout.value_or(Loadout{ false, false, host.Variant != 0 });
+        return true;
+    }
+
+    std::optional<Loadout> CampaignRules::GetLoadout(std::uint8_t requested, std::uint32_t mode) const noexcept
+    {
+        if (!owner || owner != network.GetParticipant(0) || network.GetRoom().Mode != multiplayer::Role::Guest || requested != level || mode != difficulty)
+            return {};
+        return prepared;
+    }
+
+    std::optional<bool> CampaignRules::Update(bool insane, bool unlimited, bool gold) noexcept
     {
         const auto room = network.GetRoom();
         const auto* local = network.GetPlayer(room.Local);
@@ -31,7 +66,9 @@ namespace gameplay::network
         {
             if (local && local->Ready && local->InMission)
             {
-                const std::array<std::uint8_t, 7> data = { 1, local->Load, local->Level, local->Stage, local->Difficulty, static_cast<std::uint8_t>(insane), static_cast<std::uint8_t>(unlimited) };
+                const std::array<std::uint8_t, 8> data = { 2, local->Load, local->Level, local->Stage, local->Difficulty,
+                                                           static_cast<std::uint8_t>(insane), static_cast<std::uint8_t>(unlimited),
+                                                           static_cast<std::uint8_t>(gold) };
                 published = network.Publish(Channel, data);
             }
             else if (published)
@@ -43,7 +80,19 @@ namespace gameplay::network
         else if (room.Mode == multiplayer::Role::Guest && local)
         {
             if (const auto* host = network.GetPlayer(0))
-                return Match(network.GetValue(Channel), *host, *local, insane);
+            {
+                const auto data = network.GetValue(Channel);
+                if (const auto policy = Match(data, *host, *local, insane))
+                {
+                    retail = false;
+                    return policy;
+                }
+                // Without Gameplay+ the host's SilverWeapons flag controls both
+                // the textures and the replenishment branches in BLACK.
+                if (retail && data.empty() && !insane && host->Ready && host->InMission && host->Unit && local->Ready && local->InMission && local->Unit &&
+                    host->Level == local->Level && host->Difficulty == local->Difficulty && GetLoadout(local->Level, local->Difficulty))
+                    return host->Variant != 0;
+            }
         }
         return {};
     }

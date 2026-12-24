@@ -10,7 +10,7 @@
   "executables": @MOD_EXECUTABLES@,
   "dependencies": [
     { "id": "bfoundry", "version": "^1.1.344" },
-    { "id": "bmultiplayer", "version": "^0.1.14" }
+    { "id": "bmultiplayer", "version": "^0.1.16" }
   ],
   "default_enabled": true,
   "reloadable": false

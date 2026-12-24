@@ -44,7 +44,7 @@ int main()
     guest = host;
     // A guest joining in unit two starts there, even if the host started in unit one.
     host.Unit = 2;
-    if (CampaignRules::Match(data, host, guest, true))
+    if (CampaignRules::Match(data, host, guest, true) != false)
         return 8;
     guest.Unit = guest.Stage = 2;
     if (CampaignRules::Match(data, host, guest, true) != false)
@@ -54,5 +54,39 @@ int main()
         return 10;
     host.Unit = guest.Unit = 2;
     ++host.Load;
-    return CampaignRules::Match(data, host, guest, true).has_value() ? 11 : 0;
+    if (CampaignRules::Match(data, host, guest, true))
+        return 11;
+    std::array<std::uint8_t, 8> policy = { 2, 8, 5, 1, 3, 0, 1, 1 };
+    auto loadout = CampaignRules::Decode(policy, host);
+    if (!loadout || !loadout->Gold || loadout->Insane || loadout->Silver || !CampaignRules::Match(policy, host, guest, false).value_or(false))
+        return 12;
+    for (std::size_t size = 0; size < policy.size(); ++size)
+        if (CampaignRules::Decode(multiplayer::Bytes(policy).first(size), host))
+            return 13;
+    for (auto& field : policy)
+    {
+        const auto saved = field;
+        field = 255;
+        if (CampaignRules::Decode(policy, host))
+            return 14;
+        field = saved;
+    }
+    host.Variant = 1;
+    if (CampaignRules::Decode(policy, host))
+        return 15;
+    policy[7] = 0;
+    loadout = CampaignRules::Decode(policy, host);
+    if (!loadout || !loadout->Silver || loadout->Gold)
+        return 16;
+    host.Variant = 0;
+    policy[5] = 1;
+    loadout = CampaignRules::Decode(policy, host);
+    if (!loadout || !loadout->Insane || loadout->Gold || loadout->Silver)
+        return 17;
+    policy[7] = 1;
+    if (CampaignRules::Decode(policy, host))
+        return 18;
+    policy[7] = 0;
+    host.Difficulty = policy[4] = 1;
+    return CampaignRules::Decode(policy, host) ? 19 : 0;
 }

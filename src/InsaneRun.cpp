@@ -1,5 +1,6 @@
 #include <gameplay/InsaneRun.hpp>
 
+#include <foundry/GAllocator.hpp>
 #include <foundry/Logger.hpp>
 #include <foundry/Runtime.hpp>
 #include <foundry/black/Game.hpp>
@@ -112,7 +113,8 @@ namespace gameplay
         {
             const auto missions = progress.GetLive();
             const auto entry = cpu.GetRegister(Register::EBP);
-            if (missions && entry >= missions.GetAddress() && entry < missions.GetAddress() + sizeof(InsaneMissions))
+            if ((practice && temporary && entry == temporary.GetAddress()) ||
+                (missions && entry >= missions.GetAddress() && entry < missions.GetAddress() + sizeof(InsaneMissions)))
             {
                 // Leave BLACK's unlocks alone. Weapon finishes use the separate Insane progress.
                 cpu.ContinueAt(Sites[RecordTotals].Address);
@@ -151,6 +153,39 @@ namespace gameplay
         return true;
     }
 
+    void InsaneRun::Join(std::uint8_t level, bool insane)
+    {
+        chosen.reset();
+        SetActive(std::nullopt);
+        lastInsane = false;
+        const auto* levels = black::Mission::Levels.Get();
+        if (!insane || !levels || !IsBlackOps())
+            return;
+        for (std::size_t mission = 0; mission < black::Mission::Count; ++mission)
+        {
+            if (levels[mission] != level)
+                continue;
+            const auto* profile = black::CampaignProgress::Get();
+            const bool eligible = profile && IsInsaneOpen(*profile, mission) && progress.GetLive();
+            if (!eligible)
+            {
+                if (!temporary)
+                    temporary = foundry::GAllocator::Allocate<black::MissionProgress>();
+                if (!temporary)
+                {
+                    foundry::Logger::Warn("insane: cannot reserve guest results");
+                    return;
+                }
+                *temporary = UnplayedMissions()[mission];
+            }
+            SetActive(mission);
+            practice = !eligible;
+            lastInsane = true;
+            foundry::Logger::Info("insane: joined mission={} recording={}", mission, eligible);
+            return;
+        }
+    }
+
     bool InsaneRun::IsActive() const noexcept
     {
         return playing.load(std::memory_order_relaxed) && IsBlackOps();
@@ -158,6 +193,7 @@ namespace gameplay
 
     void InsaneRun::SetActive(std::optional<std::size_t> mission) noexcept
     {
+        practice = false;
         active = mission;
         playing.store(mission.has_value(), std::memory_order_relaxed);
     }
@@ -170,6 +206,8 @@ namespace gameplay
 
     bjit::guest::Address InsaneRun::GetInsaneEntry()
     {
+        if (practice)
+            return temporary.GetAddress();
         const auto missions = progress.GetLive();
         return active && missions ? bjit::guest::ToAddress(&(*missions)[*active]) : 0;
     }
