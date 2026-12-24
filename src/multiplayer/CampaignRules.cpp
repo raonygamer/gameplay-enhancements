@@ -13,7 +13,7 @@ namespace gameplay::network
             data[4] != host.Difficulty || data[5] != insane || data[6] > 1)
             return {};
         if (!host.Ready || !host.InMission || !local.Ready || !local.InMission || host.Level != local.Level ||
-            host.Stage != local.Stage || host.Difficulty != local.Difficulty)
+            !host.Unit || host.Unit != local.Unit || host.Difficulty != local.Difficulty)
             return {};
         return data[6] != 0;
     }

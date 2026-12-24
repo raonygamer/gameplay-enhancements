@@ -26,7 +26,7 @@ namespace gameplay::network
         /// @param host Latest host sample.
         /// @param local Latest local sample.
         /// @param insane Local custom difficulty.
-        /// @return The host's reserve rule only for the same campaign stage and difficulty.
+        /// @return The host's reserve rule only for the same active unit and difficulty.
         static std::optional<bool> Match(multiplayer::Bytes data, const multiplayer::Player& host, const multiplayer::Player& local, bool insane) noexcept;
 
     private:

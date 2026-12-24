@@ -4,9 +4,9 @@ Gameplay+ adds the **INSANE** difficulty to BLACK's campaign and counts it on th
 
 ## Campaign networking
 
-This local multiplayer branch requires bMultiplayer 0.1.x, including for offline play. Build it from the sibling checkout or set `BMULTIPLAYER_SOURCE_DIR`. Install both .bmod files separately. No socket opens by default. See the [bMultiplayer setup](https://github.com/raonygamer/bMultiplayer/tree/dev#running) to host or join a session.
+This local multiplayer branch requires bMultiplayer 0.1.4, including for offline play. Build it from the sibling checkout or set `BMULTIPLAYER_SOURCE_DIR`. Install both .bmod files separately. No socket opens by default. See the [bMultiplayer setup](https://github.com/raonygamer/bMultiplayer/tree/dev#running) to host or join a session.
 
-Each player loads a mission independently. A guest playing the same level, starting stage and difficulty follows the host's infinite ammo rule. INSANE and Black Ops are separate. Leaving the session, switching missions or losing updates restores the guest's local rule. Profile settings and progression stay local. This integration covers campaign rules only.
+On the title menu, the guest follows the host into the mission. A guest playing the same level, active unit and difficulty follows the host's infinite ammo rule. INSANE and Black Ops are separate. Leaving the session, switching missions or losing updates restores the guest's local rule. Profile settings and progression stay local. This integration covers campaign rules only.
 
 ## INSANE
 
@@ -185,11 +185,11 @@ A save without this file loads with INSANE unplayed, and the next save writes it
 
 ## Install
 
-Gameplay+ 0.8.49 requires bFoundry 1.1.332 or later. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Muzzle Blast requires bRunner 1.0.452 or newer and its matching bFoundry. Earlier sample banks consume the console memory needed to reopen the menu video, so Gameplay+ leaves the original gunfire in place on those builds. Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
+Gameplay+ 0.8.51 requires bFoundry 1.1.335 or later. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Muzzle Blast requires bRunner 1.0.452 or newer and its matching bFoundry. Earlier sample banks consume the console memory needed to reopen the menu video, so Gameplay+ leaves the original gunfire in place on those builds. Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
 
 ## Build
 
-Place bRunner with its submodules beside this checkout or set `BRUNNER_SOURCE_DIR`. Use bFoundry headers from 1.1.332 or later. The build compiles and embeds both shader stages with `glslc` from PATH, `VULKAN_SDK` or the Android NDK under `ANDROID_NDK_HOME`.
+Place bRunner with its submodules beside this checkout or set `BRUNNER_SOURCE_DIR`. Use bFoundry headers from 1.1.335 or later. The build compiles and embeds both shader stages with `glslc` from PATH, `VULKAN_SDK` or the Android NDK under `ANDROID_NDK_HOME`.
 
 ```sh
 cmake --preset linux-release

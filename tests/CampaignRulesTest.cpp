@@ -9,6 +9,7 @@ int main()
     host.Load = 7;
     host.Level = 5;
     host.Stage = 1;
+    host.Unit = 1;
     host.Difficulty = 3;
     auto guest = host;
     guest.Load = 8;
@@ -41,6 +42,17 @@ int main()
     if (CampaignRules::Match(data, host, guest, true))
         return 7;
     guest = host;
+    // A guest joining in unit two starts there, even if the host started in unit one.
+    host.Unit = 2;
+    if (CampaignRules::Match(data, host, guest, true))
+        return 8;
+    guest.Unit = guest.Stage = 2;
+    if (CampaignRules::Match(data, host, guest, true) != false)
+        return 9;
+    host.Unit = guest.Unit = 0;
+    if (CampaignRules::Match(data, host, guest, true))
+        return 10;
+    host.Unit = guest.Unit = 2;
     ++host.Load;
-    return CampaignRules::Match(data, host, guest, true).has_value() ? 8 : 0;
+    return CampaignRules::Match(data, host, guest, true).has_value() ? 11 : 0;
 }
