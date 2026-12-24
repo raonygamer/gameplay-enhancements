@@ -114,7 +114,7 @@ namespace gameplay
             const auto entry = cpu.GetRegister(Register::EBP);
             if (missions && entry >= missions.GetAddress() && entry < missions.GetAddress() + sizeof(InsaneMissions))
             {
-                // INSANE unlocks nothing and rewards nothing.
+                // Leave BLACK's unlocks alone. Weapon finishes use the separate Insane progress.
                 cpu.ContinueAt(Sites[RecordTotals].Address);
             }
         });

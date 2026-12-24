@@ -50,6 +50,12 @@ namespace gameplay
         /// @note Safe on any of the title's threads.
         bool IsActive() const noexcept;
 
+        /// @return Progress for the active slot, independent of the current mission difficulty.
+        InsaneMissions ReadMissions() const
+        {
+            return progress.ReadLive();
+        }
+
         /// @return Whether the last mission started was started on INSANE.
         bool WasLastInsane() const noexcept
         {

@@ -47,7 +47,7 @@ int main()
     }
     for (const auto difficulty : { Easy, Normal, Hard })
         progress.Missions[static_cast<std::size_t>(difficulty)].front().Unlocked = 1;
-    if (WeaponRewards::IsUnlocked(nullptr, WeaponSettings::AmmoEasy) || open(WeaponSettings::Silver) ||
+    if (WeaponRewards::IsUnlocked(nullptr, WeaponSettings::AmmoEasy) || open(WeaponSettings::Silver) || open(WeaponSettings::Golden) ||
         open(WeaponSettings::AmmoEasy) || open(WeaponSettings::AmmoNormal) || open(WeaponSettings::AmmoHard) ||
         open(WeaponSettings::AmmoBlackOps) || open(WeaponSettings::AmmoInsane))
         return 1;
@@ -66,5 +66,25 @@ int main()
     progress.Missions[static_cast<std::size_t>(BlackOps)].front().Unlocked = 1;
     if (!open(WeaponSettings::AmmoHard) || !open(WeaponSettings::AmmoBlackOps))
         return 5;
+    gameplay::InsaneMissions missions = {};
+    if (!open(WeaponSettings::Golden) || !WeaponRewards::CanUseGold(progress, missions, true) || WeaponRewards::CanUseGold(progress, missions, false))
+        return 6;
+    auto& hard = progress.Missions[static_cast<std::size_t>(Hard)];
+    for (auto& mission : hard)
+        mission.Result = black::MissionResult::TargetMet;
+    for (auto& mission : missions)
+        mission.Result = black::MissionResult::Completed;
+    if (!WeaponRewards::CanUseGold(progress, missions, false))
+        return 7;
+    for (auto& mission : missions)
+    {
+        mission.Result = black::MissionResult::Attempted;
+        if (WeaponRewards::CanUseGold(progress, missions, false))
+            return 8;
+        mission.Result = black::MissionResult::TargetMet;
+    }
+    hard.front().Result = black::MissionResult::Completed;
+    if (WeaponRewards::CanUseGold(progress, missions, false))
+        return 9;
     return 0;
 }

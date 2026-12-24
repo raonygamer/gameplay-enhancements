@@ -68,6 +68,7 @@ namespace gameplay
                 ModSetting::Range("muzzle_volume", "gameplay-enhancements/muzzle_volume", 100, 0, 200, 10, "%"),
                 ModSetting::Range("weapon_motion", "gameplay-enhancements/weapon_motion", 100, 0, 150, 10, "%"),
                 ModSetting::Toggle("silver_textures", "gameplay-enhancements/silver_textures", true),
+                ModSetting::Toggle("golden_textures", "gameplay-enhancements/golden_textures", false),
                 ModSetting::Toggle("infinite_ammo_easy", "$FE_EASY", true),
                 ModSetting::Toggle("infinite_ammo_normal", "$FE_NORMAL", true),
                 ModSetting::Toggle("infinite_ammo_hard", "$FE_HARD", true),
@@ -105,6 +106,12 @@ namespace gameplay
     WeaponSettings::WeaponSettings(foundry::ModContext& context) :
         Page(context, Definitions(), [this](std::size_t index)
     {
+        if ((index == Silver || index == Golden) && Page.IsEnabled(index))
+        {
+            const auto other = index == Silver ? Golden : Silver;
+            if (Page.IsEnabled(other))
+                Page.Set(other, 0);
+        }
         if (index >= MaximumZoom)
             ApplyZoom();
     }, { .Describe = [this](std::size_t index)
@@ -116,6 +123,9 @@ namespace gameplay
          .Available = IsAvailable })
     {
         using namespace foundry::ui::options;
+        // A manually edited file may enable both. The explicit opt-in wins.
+        if (Page.IsEnabled(Golden) && Page.IsEnabled(Silver))
+            Page.Set(Silver, 0);
         auto link = Page.MakeLink("gameplay-enhancements/aim_down_sights", Sights, End);
         link.GetLinked()->Actions[static_cast<std::size_t>(OptionCommand::Defaults)] = { "foundry-display/defaults", {}, [this]
         {

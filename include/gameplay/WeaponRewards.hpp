@@ -17,6 +17,7 @@
 namespace gameplay
 {
     class InsaneRun;
+    class WeaponMaterials;
 
     /// Separates BLACK's silver weapon set from its unlimited reserve ammunition.
     class WeaponRewards
@@ -28,7 +29,22 @@ namespace gameplay
         /// @param hooks Title hooks owned by the mod.
         /// @param settings Weapon settings shared with the other options pages.
         /// @param run The custom difficulty, absent if its game code did not match.
-        WeaponRewards(foundry::HookGroup& hooks, WeaponSettings& settings, const InsaneRun* run);
+        /// @param materials First-person material selection, absent without the recording observer.
+        WeaponRewards(foundry::HookGroup& hooks, WeaponSettings& settings, const InsaneRun* run, WeaponMaterials* materials);
+
+        /// @param campaign Selected profile.
+        /// @param missions This slot's INSANE results.
+        /// @param playingInsane Whether INSANE owns the active Black Ops mission.
+        /// @return Whether a selected golden finish applies here. Every mission must count on other difficulties.
+        static bool CanUseGold(const black::CampaignProgress& campaign, const InsaneMissions& missions, bool playingInsane) noexcept
+        {
+            if (playingInsane)
+                return true;
+            for (std::size_t mission = 0; mission < missions.size(); ++mission)
+                if (!CountsInsane(campaign, missions, mission))
+                    return false;
+            return true;
+        }
 
         /// @param difficulty BLACK's campaign difficulty index.
         /// @param playingInsane Whether the Black Ops slot is serving an INSANE run.
@@ -43,7 +59,7 @@ namespace gameplay
         }
 
         /// @param progress Active profile, or null before the game resolves it.
-        /// @param row Silver finish or a difficulty's ammunition switch.
+        /// @param row Weapon finish or a difficulty's ammunition switch.
         /// @return Whether this profile has earned the corresponding reward.
         /// @note At 0x1EE1B0 BLACK checks the final objective on this difficulty and every higher one.
         ///       At 0x1EE1D3 Black Ops receives the reward on entry. INSANE uses the same mission rules.
@@ -51,6 +67,8 @@ namespace gameplay
         {
             if (!progress)
                 return false;
+            if (row == WeaponSettings::Golden)
+                return IsUnlocked(progress, WeaponSettings::AmmoInsane);
             if (row == WeaponSettings::AmmoInsane || row == WeaponSettings::AmmoBlackOps)
             {
                 const auto& ops = progress->Missions[static_cast<std::size_t>(black::Difficulty::BlackOps)];

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.8.47 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.8.48 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
@@ -17,6 +17,7 @@ add_library(gameplay STATIC
     src/CrackSound.cpp
     src/FlashProjection.cpp
     src/G36CSight.cpp
+    src/GlockMesh.cpp
     src/IronSights.cpp
     src/LeanPose.cpp
     src/LeadIn.cpp
@@ -47,6 +48,7 @@ add_library(GameplayEnhancements SHARED
     src/Mod.cpp
     src/WeaponSettings.cpp
     src/WeaponRewards.cpp
+    src/WeaponMaterials.cpp
     src/Lean.cpp
     src/InsaneProgress.cpp
     src/ProgressSave.cpp
@@ -78,6 +80,10 @@ endforeach()
 target_include_directories(GameplayEnhancements PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/shaders")
 
 configure_file(assets/translations/menu.json "${package}/assets/translations/menu.json" COPYONLY)
+foreach(file glock.uv glock.bin)
+    configure_file("assets/textures/${file}" "${package}/assets/textures/${file}" COPYONLY)
+    set_property(TARGET GameplayEnhancements APPEND PROPERTY LINK_DEPENDS "${package}/assets/textures/${file}")
+endforeach()
 configure_file(assets/guns.json "${package}/assets/guns.json" COPYONLY)
 configure_file(assets/projectiles.json "${package}/assets/projectiles.json" COPYONLY)
 configure_file(LICENSE "${package}/LICENSE" COPYONLY)
@@ -109,6 +115,9 @@ if(GAMEPLAY_BUILD_TESTS)
     add_executable(GameplayLeanTests tests/LeanTest.cpp)
     target_link_libraries(GameplayLeanTests PRIVATE gameplay)
     add_test(NAME gameplay-lean COMMAND GameplayLeanTests)
+    add_executable(GameplayGlockMeshTests tests/GlockMeshTest.cpp)
+    target_link_libraries(GameplayGlockMeshTests PRIVATE gameplay)
+    add_test(NAME gameplay-glock-mesh COMMAND GameplayGlockMeshTests "${CMAKE_CURRENT_SOURCE_DIR}/assets/textures/glock.uv")
     add_executable(GameplaySightMeshTests tests/SightMeshTest.cpp)
     target_link_libraries(GameplaySightMeshTests PRIVATE gameplay)
     add_test(NAME gameplay-sight-mesh COMMAND GameplaySightMeshTests)

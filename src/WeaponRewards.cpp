@@ -1,6 +1,7 @@
 #include <gameplay/WeaponRewards.hpp>
 
 #include <gameplay/InsaneRun.hpp>
+#include <gameplay/WeaponMaterials.hpp>
 
 #include <foundry/Runtime.hpp>
 #include <foundry/black/Game.hpp>
@@ -39,7 +40,7 @@ namespace gameplay
         { { 0x001EF4D7 }, "66 83 3C 56 00 76 1A 0F BF 40 18 3B 41 60" },
     } };
 
-    WeaponRewards::WeaponRewards(foundry::HookGroup& hooks, WeaponSettings& settings, const InsaneRun* run) :
+    WeaponRewards::WeaponRewards(foundry::HookGroup& hooks, WeaponSettings& settings, const InsaneRun* run, WeaponMaterials* materials) :
         options(settings)
     {
         using bjit::guest::Register;
@@ -47,6 +48,8 @@ namespace gameplay
         const auto& shared = pages::Gameplay;
         const auto page = foundry::GetRuntime().GetOptions().Page(shared.ID, std::string(shared.Title), shared.Order);
         page->Add(settings.Page.MakeRow(WeaponSettings::Silver), 100);
+        if (run && materials)
+            page->Add(settings.Page.MakeRow(WeaponSettings::Golden), 105);
         const auto end = run ? WeaponSettings::Sights : WeaponSettings::AmmoInsane;
         auto link = settings.Page.MakeLink("gameplay-enhancements/infinite_ammo", WeaponSettings::AmmoEasy, end);
         link.GetLinked()->Actions[static_cast<std::size_t>(OptionCommand::Defaults)] = { "foundry-display/defaults", {}, [&settings, end]
@@ -56,17 +59,29 @@ namespace gameplay
         } };
         page->Add(std::move(link), 110);
 
-        hooks.HookInstruction(Sites[Load].Address, [this, run](bjit::hook::InstructionContext& cpu)
+        hooks.HookInstruction(Sites[Load].Address, [this, run, materials](bjit::hook::InstructionContext& cpu)
         {
             const foundry::GPointer<black::World> world(cpu.GetRegister(Register::EBP));
             const bool awarded = world->SilverWeapons != 0;
             original.store(awarded, std::memory_order_relaxed);
             // Cache the entitlement at mission load. Live switches never write back to the campaign.
             const auto* game = black::Game::Get();
-            const auto row = awarded && game ? AmmoRow(game->Difficulty, run && run->IsActive()) : std::nullopt;
-            const bool unlocked = row && IsUnlocked(black::CampaignProgress::Get(), *row);
+            const bool insane = run && run->IsActive();
+            const auto row = awarded && game ? AmmoRow(game->Difficulty, insane) : std::nullopt;
+            const auto* campaign = black::CampaignProgress::Get();
+            const bool unlocked = row && IsUnlocked(campaign, *row);
             ammo.store(unlocked ? static_cast<std::size_t>(*row) : Locked, std::memory_order_relaxed);
-            world->SilverWeapons = unlocked && options.Page.IsEnabled(WeaponSettings::Silver);
+            // Gold never requests the title's silver set. Unmodified weapons therefore stay standard.
+            const bool silver = unlocked && options.Page.IsEnabled(WeaponSettings::Silver);
+            world->SilverWeapons = silver;
+            if (materials)
+            {
+                auto finish = silver ? WeaponFinish::Silver : WeaponFinish::Standard;
+                if (run && campaign && game && game->Difficulty < black::DifficultyCount && options.Page.IsEnabled(WeaponSettings::Golden) &&
+                    CanUseGold(*campaign, run->ReadMissions(), insane))
+                    finish = WeaponFinish::Gold;
+                materials->Select(finish);
+            }
         });
 
         const auto decision = [this, &hooks](Site site, Register reg)

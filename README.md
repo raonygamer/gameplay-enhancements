@@ -17,7 +17,7 @@ INSANE plays the Black Ops mission with the same objectives, targets and enemies
 
 The difficulty page sums these up in INSANE's description.
 
-It keeps its own results beside Black Ops'. The game's Black Ops progress, unlocks and rewards stay as they are, and INSANE unlocks and rewards nothing. The mission information, results and briefing name the difficulty INSANE. Career totals such as play time and headshots count INSANE missions, as they count every other mission.
+It keeps its own results beside Black Ops'. Black Ops progress and rewards stay unchanged. Completing all eight INSANE missions unlocks Golden Textures across all difficulties. The mission information, results and briefing name the difficulty INSANE. Career totals such as play time and headshots count INSANE missions, as they count every other mission.
 
 ## Operator Profile
 
@@ -61,9 +61,13 @@ The player’s feet stay put. The eye and weapon move together by up to 42 cm. A
 
 **Gameplay → Silver Textures** selects the silver finish for weapons that have one on difficulties where the profile has earned it. The change takes effect the next time a mission loads.
 
+**Gameplay → Golden Textures** becomes available with the first unlocked Insane mission. Turn it on to use gold on Insane. Complete all eight Insane missions on this profile to use it on every difficulty. Turning on either finish turns the other off. With Gold selected, other weapons and ineligible difficulties use Standard. Both switches apply at mission load.
+
+The first-person Glock 19 uses the same 40,944-triangle mesh and unmarked sights in all three finishes. Only the slide is plated. Materials use 4K BC3 where supported and 2K uncompressed textures otherwise. bGraphics reads the normal and roughness maps for traced reflections. If the model or material data does not match, BLACK keeps its original draw.
+
 **Gameplay → Infinite Ammo** has separate switches for Easy, Normal, Hard, Black Ops and Insane. Changes apply immediately. BLACK replenishes your reserve as you fire and shows 999 on the HUD. You still need to reload.
 
-All six switches default to On. Locked rewards appear grayed out and Off. Meeting the final mission's objective target unlocks the rewards for that difficulty and all easier ones. Black Ops and Insane include them as soon as you unlock a mission on that difficulty. The switches leave profile progress and the bonus starting weapon unchanged.
+Silver and the five ammo switches default to On. Locked rewards appear grayed out and Off. Meeting the final mission's objective target unlocks the rewards for that difficulty and all easier ones. Black Ops and Insane include them as soon as you unlock a mission on that difficulty. The switches leave profile progress and the bonus starting weapon unchanged.
 
 ## Weapon motion
 
@@ -73,7 +77,7 @@ All six switches default to On. Locked rewards appear grayed out and Off. Meetin
 
 **Interface → Aim Down Sights → Maximum Zoom** sets the magnification at full aim. **Off** keeps each weapon’s original zoom, including Gameplay+’s 1.2× on the two shotguns. Choose **1.00×** to raise the sights without magnifying the scene, or increase it in **0.01×** steps up to **2.00×**. Magnification is relative to your hip view. The WA2000 always uses BLACK’s original 2× and 5× scope stages, even with Maximum Zoom set to 1.00×.
 
-The other 16 weapons start on **Global**. Set a weapon to **Off** to keep its original zoom even when Maximum Zoom is active, or pick a separate multiplier. Both finishes and the suppressed version share the same setting. **Defaults** resets only this page.
+The other 16 weapons start on **Global**. Set a weapon to **Off** to keep its original zoom even when Maximum Zoom is active, or pick a separate multiplier. All finishes and the suppressed version share the same setting. **Defaults** resets only this page.
 
 **Iron Sights** hides the HUD dot while aiming with the Glock 19, DC3 Elite, .357 Magnum, MP5, Uzi, MAC-10 Elite, AK-47, G36C, both M16 variants, M249, Remington 870 and SPAS-12. The gun moves off the sights to cycle the pump and comes back up if you keep holding aim. Aim just above the front post. With a suppressor on either pistol, aim just above the top of the suppressor. The dot returns when you release aim. Turn Iron Sights off to use BLACK’s original zoom pose and dot on all weapons.
 
@@ -169,7 +173,7 @@ A save without this file loads with INSANE unplayed, and the next save writes it
 
 ## Install
 
-Gameplay+ 0.8.47 requires bFoundry 1.1.332 or later. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Muzzle Blast requires bRunner 1.0.452 or newer and its matching bFoundry. Earlier sample banks consume the console memory needed to reopen the menu video, so Gameplay+ leaves the original gunfire in place on those builds. Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
+Gameplay+ 0.8.48 requires bFoundry 1.1.332 or later. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Muzzle Blast requires bRunner 1.0.452 or newer and its matching bFoundry. Earlier sample banks consume the console memory needed to reopen the menu video, so Gameplay+ leaves the original gunfire in place on those builds. Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
 
 ## Build
 

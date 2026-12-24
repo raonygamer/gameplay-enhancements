@@ -18,6 +18,7 @@ namespace gameplay
             ReportVolume, ///< Report gain.
             Motion,       ///< Visual recoil scale.
             Silver,       ///< Use the silver models and textures on the next mission load.
+            Golden,       ///< Select the golden finish where the active profile has earned it.
             AmmoEasy,     ///< Unlimited reserves on Easy.
             AmmoNormal,   ///< Unlimited reserves on Normal.
             AmmoHard,     ///< Unlimited reserves on Hard.

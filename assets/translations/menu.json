@@ -1,7 +1,7 @@
 {
   "keys": {
     "gameplay-enhancements/insane": "INSANE",
-    "gameplay-enhancements/insane_description": "Complete all Primary, Secondary and Destruction objectives. No rewards.\n\nCarry three weapons and one healthpack. It heals 75% less.\nAll weapons are twice as accurate.\nEnemies deal 50% more damage and have a third less health.\nDistant snipers above you miss once. The next hit kills you.",
+    "gameplay-enhancements/insane_description": "Complete every objective. Clear all 8 missions to use Gold on any difficulty.\n\nCarry three weapons and one healthpack. It heals 75% less.\nAll weapons are twice as accurate.\nEnemies deal 50% more damage and have a third less health.\nDistant snipers above you miss once. The next hit kills you.",
     "gameplay-enhancements/supersonic": "SUPERSONIC",
     "gameplay-enhancements/supersonic_crack": "BULLET CRACK",
     "gameplay-enhancements/crack_volume": "CRACK VOLUME",
@@ -16,12 +16,13 @@
     "gameplay-enhancements/maximum_zoom": "MAXIMUM ZOOM",
     "gameplay-enhancements/global": "GLOBAL",
     "gameplay-enhancements/silver_textures": "SILVER TEXTURES",
+    "gameplay-enhancements/golden_textures": "GOLDEN TEXTURES",
     "gameplay-enhancements/infinite_ammo": "INFINITE AMMO"
   },
   "translations": {
     "fr": {
       "gameplay-enhancements/insane": "DÉMENT",
-      "gameplay-enhancements/insane_description": "Tous les objectifs primaires, secondaires et destruction. Pas de récompenses.\n\nJusqu'à trois armes.\nUn seul médikit, qui soigne 75% de moins.\nToutes les armes deux fois plus précises.\nLes ennemis infligent 50% de dégâts en plus mais ont un tiers de santé en moins.\nLes snipers éloignés et en hauteur tuent d'un seul tir, mais leur premier tir rate toujours.",
+      "gameplay-enhancements/insane_description": "Tous les objectifs. Terminez les 8 missions pour débloquer l'or partout.\n\nJusqu'à trois armes.\nUn seul médikit, qui soigne 75% de moins.\nToutes les armes deux fois plus précises.\nLes ennemis infligent 50% de dégâts en plus mais ont un tiers de santé en moins.\nLes snipers éloignés et en hauteur tuent d'un seul tir, mais leur premier tir rate toujours.",
       "gameplay-enhancements/supersonic": "SUPERSONIQUE",
       "gameplay-enhancements/supersonic_crack": "CLAQUEMENT DES BALLES",
       "gameplay-enhancements/crack_volume": "VOLUME DU CLAQUEMENT",
@@ -36,11 +37,12 @@
       "gameplay-enhancements/maximum_zoom": "ZOOM MAXIMAL",
       "gameplay-enhancements/global": "GLOBAL",
       "gameplay-enhancements/silver_textures": "TEXTURES ARGENTÉES",
+      "gameplay-enhancements/golden_textures": "TEXTURES DORÉES",
       "gameplay-enhancements/infinite_ammo": "MUNITIONS INFINIES"
     },
     "de": {
       "gameplay-enhancements/insane": "WAHNSINNIG",
-      "gameplay-enhancements/insane_description": "Alle Primär-, Sekundär- und Zerstörungsziele. Keine Belohnungen.\n\nBis zu drei Waffen.\nNur ein Medikit, das 75% weniger heilt.\nAlle Waffen doppelt so präzise.\nGegner richten 50% mehr Schaden an, haben aber ein Drittel weniger Gesundheit.\nWeit entfernte Scharfschützen über dir töten mit einem Schuss, doch ihr erster geht immer daneben.",
+      "gameplay-enhancements/insane_description": "Alle Ziele erfüllen. Nach 8 Missionen ist Gold auf jeder Stufe verfügbar.\n\nBis zu drei Waffen.\nNur ein Medikit, das 75% weniger heilt.\nAlle Waffen doppelt so präzise.\nGegner richten 50% mehr Schaden an, haben aber ein Drittel weniger Gesundheit.\nWeit entfernte Scharfschützen über dir töten mit einem Schuss, doch ihr erster geht immer daneben.",
       "gameplay-enhancements/supersonic": "ÜBERSCHALL",
       "gameplay-enhancements/supersonic_crack": "GESCHOSSKNALL",
       "gameplay-enhancements/crack_volume": "KNALL-LAUTSTÄRKE",
@@ -55,11 +57,12 @@
       "gameplay-enhancements/maximum_zoom": "MAXIMALER ZOOM",
       "gameplay-enhancements/global": "GLOBAL",
       "gameplay-enhancements/silver_textures": "SILBERTEXTUREN",
+      "gameplay-enhancements/golden_textures": "GOLDTEXTUREN",
       "gameplay-enhancements/infinite_ammo": "UNENDLICHE MUNITION"
     },
     "it": {
       "gameplay-enhancements/insane": "FOLLE",
-      "gameplay-enhancements/insane_description": "Tutti gli obiettivi primari, secondari e Distruzione. Nessuna ricompensa.\n\nFino a tre armi.\nUn solo kit medico, che cura il 75% in meno.\nTutte le armi due volte più precise.\nI nemici infliggono il 50% di danni in più, ma hanno un terzo di salute in meno.\nI cecchini lontani e in alto uccidono con un solo colpo, ma il primo manca sempre il bersaglio.",
+      "gameplay-enhancements/insane_description": "Tutti gli obiettivi. Completa le 8 missioni per usare l'oro a ogni difficoltà.\n\nFino a tre armi.\nUn solo kit medico, che cura il 75% in meno.\nTutte le armi due volte più precise.\nI nemici infliggono il 50% di danni in più, ma hanno un terzo di salute in meno.\nI cecchini lontani e in alto uccidono con un solo colpo, ma il primo manca sempre il bersaglio.",
       "gameplay-enhancements/supersonic": "SUPERSONICO",
       "gameplay-enhancements/supersonic_crack": "SCHIOCCO DEI PROIETTILI",
       "gameplay-enhancements/crack_volume": "VOLUME DELLO SCHIOCCO",
@@ -74,11 +77,12 @@
       "gameplay-enhancements/maximum_zoom": "ZOOM MASSIMO",
       "gameplay-enhancements/global": "GLOBALE",
       "gameplay-enhancements/silver_textures": "TEXTURE ARGENTATE",
+      "gameplay-enhancements/golden_textures": "TEXTURE DORATE",
       "gameplay-enhancements/infinite_ammo": "MUNIZIONI INFINITE"
     },
     "es": {
       "gameplay-enhancements/insane": "DEMENCIAL",
-      "gameplay-enhancements/insane_description": "Todos los objetivos principales, secundarios y de destrucción. Sin recompensa.\n\nHasta tres armas.\nUn solo botiquín, que cura un 75% menos.\nTodas las armas el doble de precisas.\nLos enemigos hacen un 50% más de daño, pero tienen un tercio menos de salud.\nLos francotiradores lejanos y elevados matan de un solo disparo, pero el primero siempre falla.",
+      "gameplay-enhancements/insane_description": "Todos los objetivos. Supera las 8 misiones para usar oro en cualquier dificultad.\n\nHasta tres armas.\nUn solo botiquín, que cura un 75% menos.\nTodas las armas el doble de precisas.\nLos enemigos hacen un 50% más de daño, pero tienen un tercio menos de salud.\nLos francotiradores lejanos y elevados matan de un solo disparo, pero el primero siempre falla.",
       "gameplay-enhancements/supersonic": "SUPERSÓNICO",
       "gameplay-enhancements/supersonic_crack": "CHASQUIDO DE BALAS",
       "gameplay-enhancements/crack_volume": "VOLUMEN DEL CHASQUIDO",
@@ -93,6 +97,7 @@
       "gameplay-enhancements/maximum_zoom": "ZOOM MÁXIMO",
       "gameplay-enhancements/global": "GLOBAL",
       "gameplay-enhancements/silver_textures": "TEXTURAS PLATEADAS",
+      "gameplay-enhancements/golden_textures": "TEXTURAS DORADAS",
       "gameplay-enhancements/infinite_ammo": "MUNICIÓN INFINITA"
     }
   }

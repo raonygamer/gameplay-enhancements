@@ -228,7 +228,7 @@ namespace gameplay
                     }
                 }
                 if (black::World::Current && black::Game::Current && black::CampaignProgress::Live && foundry::game::Present(code, "weapon rewards", WeaponRewards::Sites))
-                    rewards.emplace(context.Hooks, controls, insane ? &insane->run : nullptr);
+                    rewards.emplace(context.Hooks, controls, insane ? &insane->run : nullptr, flash ? flash->GetMaterials() : nullptr);
                 if (table && foundry::game::Present(code, "projectile speeds", ProjectileSpeed::Sites))
                 {
                     projectiles.emplace(context.Hooks, *table, foundry::game::Present(code, "sniper flight", std::span(&ProjectileSpeed::SniperClock, 1)));

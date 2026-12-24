@@ -4,6 +4,7 @@
 #include <gameplay/FlashTarget.hpp>
 #include <gameplay/PumpGrip.hpp>
 #include <gameplay/RingSight.hpp>
+#include <gameplay/WeaponMaterials.hpp>
 
 #include <foundry/HookGroup.hpp>
 #include <foundry/Mod.hpp>
@@ -13,6 +14,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <span>
 
 namespace gameplay
@@ -37,6 +39,12 @@ namespace gameplay
         bool HasRingSight() const noexcept
         {
             return observing && ringVertex && ringFragment;
+        }
+
+        /// @return The weapon material controller sharing this mod's scene observer, when available.
+        WeaponMaterials* GetMaterials() noexcept
+        {
+            return observing && materials ? &*materials : nullptr;
         }
 
         /// Begins the next player burst.
@@ -133,6 +141,7 @@ namespace gameplay
         SightShot sight;                                ///< Projection from the housing draw on the recording thread.
         std::optional<std::uint64_t> sightFrame;        ///< Frame awaiting the end of the viewmodel list.
         std::optional<std::uint64_t> replacing;         ///< Recording thread only. Frame currently drawing replacement effects.
+        std::optional<WeaponMaterials> materials;       ///< Applied alongside the hand pose before capture.
         runner::Context& host;                          ///< Services borrowed until mod shutdown.
         runner::render::ShaderHandle vertex;            ///< Projects the local plane.
         runner::render::ShaderHandle fragment;          ///< Evaluates emission and cooling smoke.

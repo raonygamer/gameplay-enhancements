@@ -242,6 +242,7 @@ namespace gameplay
 
     void MuzzleFlash::ObserveActors(foundry::ModContext& context)
     {
+        materials.emplace(*host.Renderer, context.Directory);
         observing = host.GPU->AttachScene(*this);
         if (!observing)
             return;
@@ -391,6 +392,8 @@ namespace gameplay
         using runner::render::BlendFactor;
         if (call.Count == SightMesh::Equipped)
             CaptureSight(registers, call);
+        if (call.Count == GlockMesh::OriginalCount && materials && fragmentKey.Textures[2] == runner::shader::nv2a::TextureKind::None)
+            materials->Apply(call);
         if (call.Count == PumpGrip::Count)
             grip.Fit(call);
         const auto& blend = call.Pipeline.Blend;
