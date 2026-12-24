@@ -26,10 +26,11 @@ def start_insane(host, mission=None):
     from lobby import press
     from progression import page
     if not mission:
-        press(host, "Down", "Return")
-        time.sleep(3.8)
+        # Configured hosts are already in the room after profile selection.
+        assert host.probe()["slot"] == 0
         press(host, "Return")
-        host.wait(lambda: page(host) == "MissionModeSelect", "open the campaign selector")
+        host.wait(lambda: page(host) == "MissionModeSelect", "open the campaign selector", 8)
+        assert host.probe()["slot"] == 0
     time.sleep(2.6)
     if mission is not None:
         press(host, *(["Up"] * 7 + ["Down"] * mission))
@@ -142,7 +143,7 @@ def run(party, case, host_profiles=None):
     party.gameplay = True
     party.profiles = original
     host.boot()
-    time.sleep(2)
+    time.sleep(3.5 if case in ("insane", "campaign") else 2)
     if case == "campaign":
         campaign(party, host)
         return
