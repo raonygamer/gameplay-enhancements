@@ -7,7 +7,7 @@
 
 namespace gameplay
 {
-    /// Refines supported first-person sights as their model files stream in.
+    /// Refines supported weapon meshes as their model files stream in.
     class SightMesh
     {
     public:
@@ -50,7 +50,19 @@ namespace gameplay
         /// @return Modified range, empty for an unknown or already modified mesh.
         static std::span<std::byte> Open(std::span<std::byte> package) noexcept;
 
+        /// @param geometry Unrelocated stage geometry dictionary up to the texture section.
+        /// @return Modified SPAS-12 range covering both world detail levels, or empty for other meshes.
+        static std::span<std::byte> OpenWorld(std::span<std::byte> geometry) noexcept;
+
     private:
+        /// @param bytes Original model or draw data.
+        /// @return FNV-1a signature for known geometry.
+        static std::uint64_t Fingerprint(std::span<const std::byte> bytes) noexcept;
+
+        /// @param normal Address of a packed 11:11:10 normal.
+        /// @param plate Turn the butt plate down instead of swinging an arm back.
+        static void RotateStockNormal(std::byte* normal, bool plate) noexcept;
+
         static constexpr unsigned MP5Count = 7042;   ///< Original MP5 strip length in indices.
         static constexpr unsigned AKCount = 5878;    ///< Original AK-47 strip length in indices.
         static constexpr unsigned G36CCount = 6856;  ///< Original G36C strip length in indices.

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.8.68 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.8.69 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
@@ -37,6 +37,7 @@ add_library(gameplay STATIC
     src/RingSight.cpp
     src/SightMesh.cpp
     src/SPAS12Sight.cpp
+    src/SPAS12World.cpp
     src/SlotOrder.cpp
     src/SniperShot.cpp
     src/WeaponMotion.cpp)
@@ -130,6 +131,9 @@ if(GAMEPLAY_BUILD_TESTS)
     add_executable(GameplaySightMeshTests tests/SightMeshTest.cpp)
     target_link_libraries(GameplaySightMeshTests PRIVATE gameplay)
     add_test(NAME gameplay-sight-mesh COMMAND GameplaySightMeshTests)
+    add_executable(GameplayWorldSightTests tests/WorldSightTest.cpp)
+    target_link_libraries(GameplayWorldSightTests PRIVATE gameplay)
+    add_test(NAME gameplay-world-sight COMMAND GameplayWorldSightTests)
     add_executable(GameplayRingSightTests tests/RingSightTest.cpp)
     target_link_libraries(GameplayRingSightTests PRIVATE gameplay)
     add_test(NAME gameplay-ring-sight COMMAND GameplayRingSightTests)

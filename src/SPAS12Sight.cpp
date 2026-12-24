@@ -9,6 +9,18 @@
 
 namespace gameplay
 {
+    void SightMesh::RotateStockNormal(std::byte* normal, bool plate) noexcept
+    {
+        std::uint32_t packed;
+        std::memcpy(&packed, normal, sizeof(packed));
+        const float ny = float(static_cast<std::int32_t>(packed << 10) >> 21) / 1023.f;
+        const float nz = float(static_cast<std::int32_t>(packed) >> 22) / 511.f;
+        const auto ry = std::lround(1023.f * (plate ? -nz : -ny));
+        const auto rz = std::lround(511.f * (plate ? ny : -nz));
+        packed = (packed & 2047u) | (std::uint32_t(ry) & 2047u) << 11 | std::uint32_t(rz) << 22;
+        std::memcpy(normal, &packed, sizeof(packed));
+    }
+
     std::uint16_t SightMesh::UnfoldSPAS(std::byte* vertices, std::span<std::uint16_t> indices, unsigned first, bool silver) noexcept
     {
         // The two arms and butt plate are rigid parts of the receiver mesh.
@@ -39,14 +51,7 @@ namespace gameplay
                     point[2] = 2.f * PinZ - point[2];
                 }
                 std::memcpy(vertex, point.data(), sizeof(point));
-                std::uint32_t packed;
-                std::memcpy(&packed, vertex + 24, sizeof(packed));
-                const float ny = float(static_cast<std::int32_t>(packed << 10) >> 21) / 1023.f;
-                const float nz = float(static_cast<std::int32_t>(packed) >> 22) / 511.f;
-                const auto ry = std::lround(1023.f * (plate ? -nz : -ny));
-                const auto rz = std::lround(511.f * (plate ? ny : -nz));
-                packed = (packed & 2047u) | (std::uint32_t(ry) & 2047u) << 11 | std::uint32_t(rz) << 22;
-                std::memcpy(vertex + 24, &packed, sizeof(packed));
+                RotateStockNormal(vertex + 24, plate);
             }
         };
         if (silver)

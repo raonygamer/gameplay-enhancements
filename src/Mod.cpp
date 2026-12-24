@@ -191,6 +191,27 @@ namespace gameplay
                 {
                     foundry::Logger::Warn("gameplay: translations unavailable");
                 }
+                if (black::ModelBundle::Relocate)
+                {
+                    context.Hooks.HookFunction(black::ModelBundle::Relocate, [](auto& original, foundry::GPointer<black::ModelBundle> bundle)
+                    {
+                        // In guns.bin the texture section immediately follows
+                        // geometry. The title replaces both offsets in place.
+                        if (bundle)
+                        {
+                            const auto start = bundle->Geometry.GetAddress();
+                            const auto end = bundle->Textures.GetAddress();
+                            if (start >= sizeof(black::ModelBundle) && end > start && end <= 4 * 1024 * 1024)
+                            {
+                                auto* bytes = reinterpret_cast<std::byte*>(bundle.Get());
+                                const auto changed = SightMesh::OpenWorld({ bytes + start, end - start });
+                                if (!changed.empty())
+                                    bjit::guest::WriteMarks::Note(bjit::guest::ToAddress(changed.data()), static_cast<std::uint32_t>(changed.size()));
+                            }
+                        }
+                        original(bundle);
+                    });
+                }
                 if (auto read = ProjectileTable::Read(context.Directory / ProjectileTable::Asset))
                 {
                     table.emplace(std::move(*read));

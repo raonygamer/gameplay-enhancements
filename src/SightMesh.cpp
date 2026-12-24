@@ -50,15 +50,14 @@ namespace gameplay
             { 0xD7013, *black::ResourceKey::Encode("BG1_BNS"), 0x27F4C, 0x27FA0, 0x604C0, 0xD55DB10F0255DC2EULL, 0x36E10, 0x9CC48B64617D4F43ULL, { 2457, 2507, 0x227016630CD04BC0ULL }, {} }
         };
 
-        /// @param bytes Part of the unrelocated model file.
-        /// @return FNV-1a signature of the original data.
-        std::uint64_t Fingerprint(std::span<const std::byte> bytes) noexcept
-        {
-            std::uint64_t hash = 14695981039346656037ULL;
-            for (const auto byte : bytes)
-                hash = (hash ^ std::to_integer<unsigned>(byte)) * 1099511628211ULL;
-            return hash;
-        }
+    }
+
+    std::uint64_t SightMesh::Fingerprint(std::span<const std::byte> bytes) noexcept
+    {
+        std::uint64_t hash = 14695981039346656037ULL;
+        for (const auto byte : bytes)
+            hash = (hash ^ std::to_integer<unsigned>(byte)) * 1099511628211ULL;
+        return hash;
     }
 
     std::uint32_t SightMesh::Normal(float x, float y) noexcept
