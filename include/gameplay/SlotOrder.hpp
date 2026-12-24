@@ -35,6 +35,11 @@ namespace gameplay
         ///         first two slots.
         static bool Advance(Slots slots, int hand) noexcept;
 
+        /// @param slots Current weapons.
+        /// @param hand Slot of the weapon in hand.
+        /// @return Whether a waiting weapon moved into the empty switch slot.
+        static bool Fill(Slots slots, int hand) noexcept;
+
         /// Empties the slot the game would draw next for a weapon being picked up, by having its weapon wait.
         ///
         /// @param slots The inventory's slots.

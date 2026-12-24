@@ -17,6 +17,7 @@
 #include <gameplay/WeaponRewards.hpp>
 #include <gameplay/WeaponSettings.hpp>
 #include <gameplay/multiplayer/CampaignRules.hpp>
+#include <multiplayer/Reserves.hpp>
 
 #include <multiplayer/Mission.hpp>
 
@@ -283,8 +284,13 @@ namespace gameplay
             /// Shares mission rules without changing the local settings file.
             void UpdateSession()
             {
-                if (!rewards || (!lastRule && !rules.IsActive()))
+                if (!rewards)
                     return;
+                if (!lastRule && !rules.IsActive())
+                {
+                    rewards->ApplyAmmo();
+                    return;
+                }
                 const auto policy = rules.Update(insane && insane->run.IsActive(), rewards->HasLocalInfiniteAmmo(), rewards->HasPlayerGold());
                 if (policy != lastRule)
                 {
@@ -295,6 +301,7 @@ namespace gameplay
                     else
                         foundry::Logger::Info("gameplay: local ammo rules restored");
                 }
+                rewards->ApplyAmmo();
             }
 
             /// @return Whether any feature is installed.
@@ -569,6 +576,7 @@ namespace gameplay
         /// Ends the subscriptions; the hooks go with the mod's hook group.
         void Stop()
         {
+            MultiplayerSetReserveDefaults(multiplayer::RuleMode::Campaign, multiplayer::RuleMode::Campaign);
             Active.reset();
         }
     }

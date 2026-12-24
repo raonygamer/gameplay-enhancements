@@ -24,6 +24,13 @@ namespace gameplay
         return true;
     }
 
+    bool SlotOrder::Fill(Slots slots, int hand) noexcept
+    {
+        if (!IsDrawn(hand) || !slots[static_cast<std::size_t>(hand)] || slots[static_cast<std::size_t>(1 - hand)])
+            return false;
+        return Advance(slots, hand);
+    }
+
     bool SlotOrder::MakeRoom(Slots slots, int hand) noexcept
     {
         if (!IsDrawn(hand) || !slots[0] || !slots[1] || slots[Waiting])

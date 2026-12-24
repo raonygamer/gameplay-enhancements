@@ -29,8 +29,8 @@ namespace gameplay
     class WeaponRewards
     {
     public:
-        /// The reward decisions, manual reload check and weapon setup.
-        static const std::array<foundry::game::CodeSite, 7> Sites;
+        /// The reward decisions and weapon setup.
+        static const std::array<foundry::game::CodeSite, 2> Sites;
 
         /// @param hooks Title hooks owned by the mod.
         /// @param settings Weapon settings shared with the other options pages.
@@ -137,14 +137,8 @@ namespace gameplay
             settings.AI.ShotInterval /= GoldPercent / 100.f;
         }
 
-        /// @param inventory The player's carried ammunition.
-        /// @param settings Magazine and ammo kind for the current fire mode.
-        /// @return Whether a refill to one magazine would increase the player's reserve.
-        static constexpr bool NeedsRefill(const black::Inventory& inventory, const black::WeaponOptics& settings) noexcept
-        {
-            return settings.AmmoKind < inventory.Ammo.size() && settings.MagazineSize <= std::numeric_limits<std::uint16_t>::max() &&
-                   inventory.Ammo[settings.AmmoKind] < settings.MagazineSize;
-        }
+        /// Publish the selected defaults to the shared refill and HUD hooks.
+        void ApplyAmmo() const noexcept;
 
         /// @return Whether the host selected gold outside INSANE.
         bool HasPlayerGold() const noexcept

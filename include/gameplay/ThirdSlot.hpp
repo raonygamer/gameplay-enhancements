@@ -5,6 +5,7 @@
 #include <foundry/GPointer.hpp>
 #include <foundry/HookGroup.hpp>
 #include <foundry/black/Character.hpp>
+#include <foundry/events/EventBus.hpp>
 #include <foundry/game/CodeSite.hpp>
 
 #include <array>
@@ -60,8 +61,9 @@ namespace gameplay
         /// @param character The player's character.
         void Restore(foundry::GPointer<black::Character> character);
 
-        const InsaneRun& run;                      ///< Whether a run is played.
-        foundry::GPointer<black::Inventory> owned; ///< The player's inventory, null until it has room for three slots.
-        std::optional<Kept> kept;                  ///< The last checkpoint's third weapon, none before the first.
+        const InsaneRun& run;                            ///< Whether a run is played.
+        foundry::GPointer<black::Inventory> owned;       ///< The player's inventory, null until it has room for three slots.
+        foundry::events::EventBus::Subscription removed; ///< Promotes the waiting weapon after a manual drop.
+        std::optional<Kept> kept;                        ///< The last checkpoint's third weapon, none before the first.
     };
 }
