@@ -16,6 +16,7 @@
 #include <gameplay/WeaponMotion.hpp>
 #include <gameplay/WeaponRewards.hpp>
 #include <gameplay/WeaponSettings.hpp>
+#include <gameplay/multiplayer/CampaignRules.hpp>
 
 #include <foundry/I18n.hpp>
 #include <foundry/Logger.hpp>
@@ -178,9 +179,11 @@ namespace gameplay
             ///
             /// @param context Borrowed bFoundry configuration and hooks.
             /// @param code Search over the loaded title image.
-            Gameplay(foundry::ModContext& context, const foundry::game::CodeSearch& code) :
+            /// @param service Required campaign networking API.
+            Gameplay(foundry::ModContext& context, const foundry::game::CodeSearch& code, multiplayer::API& service) :
                 texts(foundry::GetRuntime().GetTexts().Attach(context.ID, context.Directory)),
-                controls(context)
+                controls(context),
+                rules(service)
             {
                 if (!texts || !texts->Asset(Translations))
                 {
@@ -244,6 +247,23 @@ namespace gameplay
                 if (table && IsSupersonicCrackSupported(code))
                 {
                     crack.emplace(context, *table, Air{}, IsMuzzlePlaybackSupported(context.Runner, code), controls);
+                }
+            }
+
+            /// Shares mission rules without changing the local settings file.
+            void UpdateSession()
+            {
+                if (!rewards || (!lastRule && !rules.IsActive()))
+                    return;
+                const auto policy = rules.Update(insane && insane->run.IsActive(), rewards->HasLocalInfiniteAmmo());
+                if (policy != lastRule)
+                {
+                    rewards->SetSessionAmmo(policy);
+                    lastRule = policy;
+                    if (policy)
+                        foundry::Logger::Info("gameplay: host infinite ammo {}", *policy);
+                    else
+                        foundry::Logger::Info("gameplay: local ammo rules restored");
                 }
             }
 
@@ -465,6 +485,8 @@ namespace gameplay
             std::optional<ProjectileTable> table;         ///< The weapons' speeds and calibres, where the table reads.
             std::optional<MuzzleFlash> flash;             ///< Weapon flashes where the renderer and draw sites are available.
             std::optional<Insane> insane;                 ///< INSANE, where its code matches.
+            network::CampaignRules rules;                 ///< Policies scoped to matching host missions.
+            std::optional<bool> lastRule;                 ///< Previously applied host override.
             std::optional<WeaponRewards> rewards;         ///< Independent weapon finish and reserve choices.
             std::optional<ProjectileSpeed> projectiles;   ///< Projectile speeds, where their code matches and the table reads.
             std::optional<SoundTravel> sound;             ///< Sounds heard once they travelled, where their code matches.
@@ -486,11 +508,23 @@ namespace gameplay
             foundry::Mod::Initialize(context);
             try
             {
-                auto gameplay = std::make_unique<Gameplay>(context, foundry::game::CodeSearch(*context.Runner.Machine));
+                auto* service = MultiplayerQueryAPI(multiplayer::ABIVersion);
+                if (!service)
+                {
+                    foundry::Logger::Error("gameplay: incompatible bMultiplayer API");
+                    return false;
+                }
+                auto gameplay = std::make_unique<Gameplay>(context, foundry::game::CodeSearch(*context.Runner.Machine), *service);
                 if (!gameplay->IsActive())
                 {
                     return false;
                 }
+                if (!foundry::GetRuntime().GetFrameEnd().Add("gameplay multiplayer", []
+                {
+                    if (Active)
+                        Active->UpdateSession();
+                }))
+                    return false;
                 Active = std::move(gameplay);
                 return true;
             }

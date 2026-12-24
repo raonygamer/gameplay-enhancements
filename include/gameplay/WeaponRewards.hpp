@@ -140,6 +140,12 @@ namespace gameplay
                    inventory.Ammo[settings.AmmoKind] < settings.MagazineSize;
         }
 
+        /// @return This profile's reserve rule before session overrides.
+        bool HasLocalInfiniteAmmo() const noexcept;
+
+        /// @param rule Host policy or no value to restore local decisions.
+        void SetSessionAmmo(std::optional<bool> rule) noexcept;
+
     private:
         /// @return Whether BLACK should supply unlimited reserves for this mission's player.
         bool HasInfiniteAmmo() const noexcept;
@@ -167,6 +173,7 @@ namespace gameplay
         const WeaponSettings& options;                                                 ///< The live difficulty toggles.
         static constexpr std::size_t Locked = std::numeric_limits<std::size_t>::max(); ///< No reserve reward this mission.
         std::atomic<std::size_t> ammo = Locked;                                        ///< Eligible row for the loaded mission, independent of the user's switch.
+        std::atomic<int> sessionAmmo = -1;                                             ///< Negative uses the profile, otherwise the host decides.
         std::atomic<bool> original = false;                                            ///< Original mission rule for other characters.
     };
 }

@@ -1,11 +1,15 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.8.49 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.8.50 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
     set(RUNNER_MODS_DIR "${CMAKE_BINARY_DIR}/mods" CACHE PATH "Build packages here")
     add_subdirectory("${BRUNNER_SOURCE_DIR}" bRunner EXCLUDE_FROM_ALL)
     include("${BRUNNER_SOURCE_DIR}/packages/bFoundry/cmake/FoundryMod.cmake")
+endif()
+if(NOT TARGET bMultiplayer::SDK)
+    set(BMULTIPLAYER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bMultiplayer" CACHE PATH "bMultiplayer source checkout")
+    add_subdirectory("${BMULTIPLAYER_SOURCE_DIR}" bMultiplayer EXCLUDE_FROM_ALL)
 endif()
 foundry_mods_dir(mods)
 set(package "${mods}/gameplay-enhancements")
@@ -46,6 +50,7 @@ endif()
 
 add_library(GameplayEnhancements SHARED
     src/Mod.cpp
+    src/multiplayer/CampaignRules.cpp
     src/WeaponSettings.cpp
     src/WeaponRewards.cpp
     src/WeaponMaterials.cpp
@@ -89,7 +94,7 @@ configure_file(assets/projectiles.json "${package}/assets/projectiles.json" COPY
 configure_file(LICENSE "${package}/LICENSE" COPYONLY)
 set_property(TARGET GameplayEnhancements APPEND PROPERTY LINK_DEPENDS "${package}/mod.json" "${package}/assets/translations/menu.json"
     "${package}/assets/projectiles.json" "${package}/assets/guns.json" "${package}/LICENSE")
-target_link_libraries(GameplayEnhancements PRIVATE gameplay)
+target_link_libraries(GameplayEnhancements PRIVATE gameplay bMultiplayer::SDK)
 set_target_properties(GameplayEnhancements PROPERTIES SKIP_BUILD_RPATH ON CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 if(NOT MSVC)
     target_compile_options(GameplayEnhancements PRIVATE -Wall -Wextra -Wpedantic -Werror=shadow -Wno-missing-field-initializers)
@@ -106,6 +111,10 @@ add_custom_command(TARGET GameplayEnhancements POST_BUILD
 option(GAMEPLAY_BUILD_TESTS "Build Gameplay+ tests" ${PROJECT_IS_TOP_LEVEL})
 if(GAMEPLAY_BUILD_TESTS)
     enable_testing()
+    add_executable(GameplayCampaignRulesTests tests/CampaignRulesTest.cpp src/multiplayer/CampaignRules.cpp)
+    target_include_directories(GameplayCampaignRulesTests PRIVATE include "$<TARGET_PROPERTY:bMultiplayer::SDK,INTERFACE_INCLUDE_DIRECTORIES>")
+    target_compile_features(GameplayCampaignRulesTests PRIVATE cxx_std_23)
+    add_test(NAME gameplay-campaign-rules COMMAND GameplayCampaignRulesTests)
     add_executable(GameplayIronSightsTests tests/IronSightsTest.cpp)
     target_link_libraries(GameplayIronSightsTests PRIVATE gameplay)
     add_test(NAME gameplay-iron-sights COMMAND GameplayIronSightsTests)

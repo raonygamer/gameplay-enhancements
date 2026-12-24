@@ -8,6 +8,7 @@
 #include <atomic>
 #include <filesystem>
 #include <memory>
+#include <mutex>
 #include <thread>
 
 namespace gameplay
@@ -65,7 +66,8 @@ namespace gameplay
         std::array<runner::render::TextureHandle, 2> textures = {}; ///< Recorded images for the active finish.
         std::atomic<WeaponFinish> active = WeaponFinish::None;      ///< Resident finish on the recording thread.
         std::atomic<WeaponFinish> requested = WeaponFinish::None;   ///< Desired finish, also wakes the reader.
-        std::atomic<std::shared_ptr<Maps>> staged;                  ///< One pending upload shared with the reader.
+        std::mutex staging;                                         ///< Protects the handoff, never held across file reads or GPU uploads.
+        std::unique_ptr<Maps> staged;                               ///< One pending upload shared with the reader.
         std::jthread reader;                                        ///< Reads and expands assets off the title and recording threads.
     };
 }

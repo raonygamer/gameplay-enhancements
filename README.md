@@ -2,6 +2,12 @@
 
 Gameplay+ adds the **INSANE** difficulty to BLACK's campaign and counts it on the **Operator Profile**, fires each weapon's shots at its own projectile speed, synthesizes gunfire and supersonic bullet cracks, and models travel time and air absorption for sounds in the world.
 
+## Campaign networking
+
+This local multiplayer branch requires bMultiplayer 0.1.x, including for offline play. Build it from the sibling checkout or set `BMULTIPLAYER_SOURCE_DIR`. Install both .bmod files separately. No socket opens by default. See the [bMultiplayer setup](https://github.com/raonygamer/bMultiplayer/tree/dev#running) to host or join a session.
+
+Each player loads a mission independently. A guest playing the same level, starting stage and difficulty follows the host's infinite ammo rule. INSANE and Black Ops are separate. Leaving the session, switching missions or losing updates restores the guest's local rule. Profile settings and progression stay local. This integration covers campaign rules only.
+
 ## INSANE
 
 INSANE appears on the difficulty page below **Black Ops**. A mission opens on INSANE once its Hard play has met the objective target, which fills Hard's completion mark. Black Ops' own unlocks do not apply.
@@ -187,7 +193,7 @@ Place bRunner with its submodules beside this checkout or set `BRUNNER_SOURCE_DI
 
 ```sh
 cmake --preset linux-release
-cmake --build --preset linux-release -j "$(( $(nproc) * 4 / 5 ))" --target GameplayEnhancements GameplayFlashProjectionTests GameplayCompletionTests GameplayProgressFileTests GameplayProjectileTableTests GameplayDelayLineTests GameplayLeadInTests GameplayAirTests GameplayMachConeTests GameplayNWaveTests GameplayCrackSoundTests GameplayMuzzleBlastTests GameplaySniperShotTests GameplaySlotOrderTests
+cmake --build --preset linux-release -j "$(( $(nproc) * 4 / 5 ))" --target GameplayEnhancements GameplayCampaignRulesTests GameplayFlashProjectionTests GameplayCompletionTests GameplayProgressFileTests GameplayProjectileTableTests GameplayDelayLineTests GameplayLeadInTests GameplayAirTests GameplayMachConeTests GameplayNWaveTests GameplayCrackSoundTests GameplayMuzzleBlastTests GameplaySniperShotTests GameplaySlotOrderTests
 ctest --test-dir out/build/linux-release --output-on-failure
 ```
 

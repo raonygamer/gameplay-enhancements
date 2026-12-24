@@ -186,7 +186,18 @@ namespace gameplay
         gold = mode;
     }
 
+    void WeaponRewards::SetSessionAmmo(std::optional<bool> rule) noexcept
+    {
+        sessionAmmo.store(rule ? static_cast<int>(*rule) : -1, std::memory_order_relaxed);
+    }
+
     bool WeaponRewards::HasInfiniteAmmo() const noexcept
+    {
+        const int active = sessionAmmo.load(std::memory_order_relaxed);
+        return active < 0 ? HasLocalInfiniteAmmo() : active != 0;
+    }
+
+    bool WeaponRewards::HasLocalInfiniteAmmo() const noexcept
     {
         const auto row = ammo.load(std::memory_order_relaxed);
         return row != Locked && options.Page.IsEnabled(row);

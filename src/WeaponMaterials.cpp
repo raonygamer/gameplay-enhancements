@@ -149,15 +149,19 @@ namespace gameplay
                 previous = requested.load();
                 if (previous == Stop)
                     return;
-                staged.store({});
+                {
+                    const std::lock_guard lock(staging);
+                    staged.reset();
+                }
                 if (previous == WeaponFinish::None || previous == active.load())
                     continue;
-                auto maps = std::make_shared<Maps>();
+                auto maps = std::make_unique<Maps>();
                 maps->Finish = previous;
                 ReadMaps(directory / "glock.bin", previous, compressed, maps->Images);
                 // Publish even if an intervening mission requested another finish.
                 // An A-B-A change can coalesce before the next wait.
-                staged.store(std::move(maps));
+                const std::lock_guard lock(staging);
+                staged = std::move(maps);
             }
         }
         catch (const std::exception& error)
@@ -202,17 +206,19 @@ namespace gameplay
             return;
         if (active.load() != choice)
         {
-            auto maps = staged.load();
-            if (!maps || maps->Finish != choice || !mesh.Prepare(draw))
+            std::unique_lock lock(staging, std::try_to_lock);
+            if (!lock || !staged || staged->Finish != choice || !mesh.Prepare(draw))
                 return;
             // Retire the old selection before claiming the upload. If a new mission
             // requests the resident finish concurrently, the reader must stage it again.
             const auto previous = active.exchange(WeaponFinish::None);
-            if (requested.load() != choice || !staged.compare_exchange_strong(maps, {}))
+            if (requested.load() != choice)
             {
                 active = previous;
                 return;
             }
+            auto maps = std::move(staged);
+            lock.unlock();
             try
             {
                 if (!Upload(*maps))
