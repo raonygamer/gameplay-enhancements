@@ -12,16 +12,17 @@ namespace
 
     /// @param steps Samples taken over the same 33 ms of motion.
     /// @param scale Requested amplitude.
+    /// @param rate Playback speed, sampled at equal source time.
     /// @return Final animated transform.
-    black::MuzzleTransform Sample(int steps, float scale)
+    black::MuzzleTransform Sample(int steps, float scale, float rate = 1.f)
     {
         gameplay::WeaponMotion motion;
-        motion.Fire(0.f, 42, 0x876500ff, scale);
+        motion.Fire(0.f, 42, 0x876500ff, scale, rate);
         black::MuzzleTransform copy = {};
         for (int i = 1; i <= steps; ++i)
         {
             copy = Identity();
-            motion.Apply(.033f * float(i) / float(steps), 42, copy);
+            motion.Apply(.033f * float(i) / (float(steps) * rate), 42, copy);
         }
         return copy;
     }
@@ -32,6 +33,10 @@ int main()
 {
     const auto slow = Sample(1, 1);
     const auto fast = Sample(8, 1);
+    const auto gold = Sample(8, 1, 1.33f);
+    for (unsigned i = 0; i < 3; ++i)
+        if (std::abs(gold.Forward[i] - fast.Forward[i]) > 1.e-6f || std::abs(gold.Position[i] - fast.Position[i]) > 1.e-6f)
+            return 10;
     const auto aimed = Sample(1, .35f);
     const auto off = Sample(1, 0);
     if (off.Position != Identity().Position || off.Forward != Identity().Forward ||

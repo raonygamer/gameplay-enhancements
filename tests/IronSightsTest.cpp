@@ -57,15 +57,16 @@ namespace
 
     /// @param seed Variation for the shot.
     /// @param scale User motion setting.
+    /// @param rate Source speed of the shot.
     /// @return Pose at the peak of a kick without native horizontal motion.
-    black::MuzzleTransform Kick(std::uint32_t seed, float scale)
+    black::MuzzleTransform Kick(std::uint32_t seed, float scale, float rate = 1.f)
     {
         gameplay::IronSights sights;
         auto pose = Identity;
         sights.Apply(1.f, 1, Glock, true, 1.f, Muzzle(0), pose);
-        sights.Fire(1.f, 1, seed, scale);
+        sights.Fire(1.f, 1, seed, scale, rate);
         pose = Identity;
-        sights.Apply(1.076f, 1, Glock, true, 1.f, Muzzle(0), pose);
+        sights.Apply(1.f + .076f / rate, 1, Glock, true, 1.f, Muzzle(0), pose);
         return pose;
     }
 }
@@ -91,6 +92,10 @@ int main()
         return 3;
 
     const auto left = Kick(0xff00, 1.f);
+    const auto gold = Kick(0xff00, 1.f, 1.33f);
+    for (unsigned i = 0; i < 3; ++i)
+        if (std::abs(left.Forward[i] - gold.Forward[i]) > 1.e-6f || std::abs(left.Position[i] - gold.Position[i]) > 1.e-6f)
+            return 70;
     const auto right = Kick(0x00ff, 1.f);
     const auto off = Kick(0xff00, 0.f);
     if (!(left.Forward[0] < -.015f && right.Forward[0] > .015f && left.Right[1] > .015f && right.Right[1] < -.015f))

@@ -21,7 +21,8 @@ namespace gameplay
         /// @param weapon Instance that fired.
         /// @param seed Per-shot variation shared with the flash.
         /// @param strength Extra motion requested by the player, one at 100%.
-        void Fire(float time, std::uint32_t weapon, std::uint32_t seed, float strength) noexcept;
+        /// @param speed Playback speed of the firing action on this weapon.
+        void Fire(float time, std::uint32_t weapon, std::uint32_t seed, float strength, float speed = 1.f) noexcept;
 
         /// @param time Current simulation time.
         /// @param weapon Equipped instance, zero when unequipped.
@@ -105,6 +106,7 @@ namespace gameplay
         black::Vector4 origin = {};              ///< Resting grip or muzzle before the kick, in metres.
         float bank = 0.f;                        ///< Vertical component of the resting right axis.
         float last = 0.f;                        ///< Last aim sample on the level clock.
+        float rate = 1.f;                        ///< Source seconds per simulation second for the last shot.
         float fired = -1.f;                      ///< Time of the latest kick.
         Impulse lateral;                         ///< Signed horizontal impulse.
         Impulse twist;                           ///< Signed twist about the bore.

@@ -17,14 +17,14 @@ namespace gameplay
 
     void WeaponMotion::Update(float time, std::uint32_t weapon) noexcept
     {
-        if (weapon != owner || !(time >= last && time - fired < .42f))
+        if (weapon != owner || !(time >= last && (time - fired) * rate < .42f))
         {
             *this = {};
             return;
         }
         if (last == time)
             return;
-        const float step = time - last;
+        const float step = (time - last) * rate;
         last = time;
         yaw.Advance(step, 36.f, 18.f);
         roll.Advance(step, 27.f, 15.f);
@@ -32,13 +32,14 @@ namespace gameplay
         shake.Advance(step, 82.f, 29.f);
     }
 
-    void WeaponMotion::Fire(float time, std::uint32_t weapon, std::uint32_t seed, float strength) noexcept
+    void WeaponMotion::Fire(float time, std::uint32_t weapon, std::uint32_t seed, float strength, float speed) noexcept
     {
         Update(time, weapon);
         if (!weapon || !(strength > 0.f))
             return;
         owner = weapon;
         fired = last = time;
+        rate = speed;
         const auto signedUnit = [](std::uint32_t value)
         {
             return static_cast<float>(value & 255u) * (2.f / 255.f) - 1.f;

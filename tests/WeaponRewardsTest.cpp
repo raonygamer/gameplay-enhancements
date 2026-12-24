@@ -1,3 +1,4 @@
+#include <gameplay/FireCycle.hpp>
 #include <gameplay/WeaponRewards.hpp>
 
 #include <multiplayer/Reserves.hpp>
@@ -134,5 +135,36 @@ int main()
     ops.back().Result = black::MissionResult::TargetMet;
     if (!WeaponRewards::IsUnlocked(&rifle, WeaponSettings::M16A2))
         return 12;
+    gameplay::FireCycle cycle;
+    black::AnimationPalette clip{};
+    clip.Frames = 20.f;
+    constexpr float Step = 1.f / 30.f;
+    float delta = Step;
+    cycle.Advance(1, 14, Glock.Player.ShotInterval, 1.33f, clip, delta);
+    if (delta != Step * 1.33f)
+        return 13;
+    clip.Cursor = 17.f;
+    delta = Step;
+    cycle.Advance(1, 14, Glock.Player.ShotInterval, 1.33f, clip, delta);
+    if (clip.Cursor != 17.f)
+        return 14;
+    delta = Step;
+    cycle.Advance(1, 13, Glock.Player.ShotInterval, 1.33f, clip, delta);
+    if (clip.Cursor != 0.f)
+        return 15;
+    clip.Cursor = 8.f;
+    delta = Step;
+    cycle.Advance(2, 3, Glock.Player.ShotInterval, 1.33f, clip, delta);
+    if (clip.Cursor != 8.f)
+        return 16;
+    clip.Frames = 122.f;
+    delta = Step;
+    cycle.Advance(2, 2, .071f / 1.33f, 1.33f, clip, delta);
+    if (clip.Cursor != 8.f || delta != Step * 1.33f)
+        return 17;
+    delta = Step;
+    cycle.Advance(2, 1, .071f, 1.f, clip, delta);
+    if (clip.Cursor != 8.f || delta != Step)
+        return 18;
     return 0;
 }

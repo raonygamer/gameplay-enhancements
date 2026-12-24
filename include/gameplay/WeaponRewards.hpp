@@ -137,6 +137,15 @@ namespace gameplay
             settings.AI.ShotInterval /= GoldPercent / 100.f;
         }
 
+        /// @param weapon Active instance, including its actual settings after pickup or replacement.
+        /// @return Playback speed for a shot, without accelerating other actions.
+        float FireRate(const black::WeaponInstance& weapon) const noexcept
+        {
+            if (!upgraded || weapon.ID >= WeaponCount || !weapon.Optics)
+                return 1.f;
+            return weapon.Optics.Get() == &upgraded->Settings[weapon.ID] ? GoldPercent / 100.f : 1.f;
+        }
+
         /// Publish the selected defaults to the shared refill and HUD hooks.
         void ApplyAmmo() const noexcept;
 

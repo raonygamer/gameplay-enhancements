@@ -1,4 +1,5 @@
 #include <gameplay/AirAbsorption.hpp>
+#include <gameplay/FireCycle.hpp>
 #include <gameplay/InsaneCombat.hpp>
 #include <gameplay/InsaneMenu.hpp>
 #include <gameplay/InsaneProgress.hpp>
@@ -257,6 +258,7 @@ namespace gameplay
                 if (black::World::Current && black::Game::Current && black::CampaignProgress::Live && foundry::game::Present(code, "weapon rewards", WeaponRewards::Sites))
                 {
                     rewards.emplace(context.Hooks, controls, insane ? &insane->run : nullptr, flash ? flash->GetMaterials() : nullptr, rules);
+                    ObserveFiring(context, code);
                     joining = foundry::GetRuntime().GetEvents().Subscribe<multiplayer::MissionJoining>([this](multiplayer::MissionJoining& event)
                     {
                         if (!rules.Prepare(event.Host, event.Final))
@@ -311,6 +313,34 @@ namespace gameplay
             }
 
         private:
+            /// @param context Hooks for the lifetime of this mod.
+            /// @param code Search for the active animation sampler.
+            void ObserveFiring(foundry::ModContext& context, const foundry::game::CodeSearch& code)
+            {
+                // USA 0x180279 pushes the delta, then the palette. At the
+                // call only the sampler's copy of the delta should change.
+                constexpr foundry::game::CodeSite Sample[] = { { { 0x0018027B }, "E8 ? ? ? ? 83 C4 08 57 8B C6 88 9E B7 00 00 00 E8 ? ? ? ? 8B" } };
+                if (!foundry::game::Present(code, "firing cycle", Sample))
+                    return;
+                context.Hooks.HookInstruction(Sample[0].Address, [this](bjit::hook::InstructionContext& cpu)
+                {
+                    using bjit::guest::Register;
+                    const auto* world = black::World::Get();
+                    if (!world || !world->Local.Rig || world->Local.Rig.GetAddress() != cpu.GetRegister(Register::ESI))
+                        return;
+                    const auto rig = world->Local.Rig;
+                    const auto weapon = world->Local.Carried.Weapon;
+                    if (!weapon || !weapon->Primary || !weapon->Primary->Data || !rig->Palette || !rig.As<black::AnimationController>()->IsFiring())
+                    {
+                        cycle = {};
+                        return;
+                    }
+                    const float rate = rewards->FireRate(*weapon);
+                    const foundry::GPointer<float> delta(cpu.GetRegister(Register::ESP) + 4);
+                    cycle.Advance(weapon.GetAddress(), weapon->Primary->Rounds, weapon->Primary->Data->ShotInterval, rate, *rig->Palette, *delta);
+                });
+            }
+
             /// @param context Mod hooks for the duration of title execution.
             /// @param code Search for the player-only attachment transform.
             void ObserveWeapon(foundry::ModContext& context, const foundry::game::CodeSearch& code)
@@ -330,8 +360,9 @@ namespace gameplay
                     {
                         const auto weapon = world->Local.Carried.Weapon;
                         const float strength = float(controls.Page.Value(WeaponSettings::Motion)) * .01f;
-                        sights.Fire(world->Timer.Time, weapon.GetAddress(), seed, strength);
-                        motion.Fire(world->Timer.Time, weapon.GetAddress(), seed, weapon->Aiming ? .35f * strength : strength);
+                        const float rate = rewards ? rewards->FireRate(*weapon) : 1.f;
+                        sights.Fire(world->Timer.Time, weapon.GetAddress(), seed, strength, rate);
+                        motion.Fire(world->Timer.Time, weapon.GetAddress(), seed, weapon->Aiming ? .35f * strength : strength, rate);
                     }
                 });
                 if (!supported)
@@ -518,6 +549,7 @@ namespace gameplay
             WeaponSettings controls;                         ///< Shared by all weapon options.
             std::atomic<bool> mounted = false;               ///< Verified P90 models from the streaming thread.
             IronSights sights;                               ///< Local attachment reference while aiming.
+            FireCycle cycle;                                 ///< Phase of the active first-person firing animation.
             WeaponMotion motion;                             ///< First-person animation only.
             std::optional<ProjectileTable> table;            ///< The weapons' speeds and calibres, where the table reads.
             std::optional<MuzzleFlash> flash;                ///< Weapon flashes where the renderer and draw sites are available.

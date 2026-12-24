@@ -15,7 +15,8 @@ namespace gameplay
         /// @param weapon Address identifying this weapon for the duration of the kick.
         /// @param seed Independent lateral and torsional impulses for this shot.
         /// @param strength User scale including the reduction when aiming.
-        void Fire(float time, std::uint32_t weapon, std::uint32_t seed, float strength) noexcept;
+        /// @param speed Playback speed of the firing action on this weapon.
+        void Fire(float time, std::uint32_t weapon, std::uint32_t seed, float strength, float speed = 1.f) noexcept;
 
         /// @param time Level time in seconds.
         /// @param weapon Current weapon. Changing it cancels the previous response.
@@ -47,6 +48,7 @@ namespace gameplay
 
         std::uint32_t owner = 0; ///< Weapon that fired, zero at rest.
         float last = 0;          ///< Time when the state was sampled.
+        float rate = 1.f;        ///< Source seconds per simulation second for the last shot.
         float fired = 0;         ///< Most recent shot time.
         Spring yaw;              ///< Sideways movement of the muzzle.
         Spring roll;             ///< Twist about the barrel.

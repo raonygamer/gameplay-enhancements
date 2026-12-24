@@ -289,7 +289,7 @@ namespace gameplay
         return original;
     }
 
-    void IronSights::Fire(float time, std::uint32_t weapon, std::uint32_t seed, float strength) noexcept
+    void IronSights::Fire(float time, std::uint32_t weapon, std::uint32_t seed, float strength, float speed) noexcept
     {
         if (!owner || owner != weapon)
             return;
@@ -300,7 +300,7 @@ namespace gameplay
         // At each shot advance the previous response analytically. The new
         // impulse changes velocity without snapping the gun to a new angle.
         const auto& kick = Find(key, hasSuppressor)->Kick;
-        const float interval = time - fired;
+        const float interval = (time - fired) * rate;
         const bool carry = kick.Burst > 0.f && strength > 0.f && fired >= 0.f && interval > 0.f && interval < kick.ReturnEnd;
         const float u = carry ? interval / kick.Peak : 0.f;
         const float decay = carry ? std::exp(-u) * kick.Recovery(interval) : 0.f;
@@ -308,6 +308,7 @@ namespace gameplay
         twist.Add(u, decay, sample(seed >> 8) * strength);
         climb.Add(u, decay, strength);
         fired = time;
+        rate = speed;
         motion = strength;
         const float weight = std::min(1.f, strength);
         lift = 1.f + .085f * weight * sample(seed >> 16);
@@ -423,7 +424,7 @@ namespace gameplay
         aimed = aiming && zoom > 0.f;
 
         const auto& kick = line->Kick;
-        const float elapsed = time - fired;
+        const float elapsed = (time - fired) * rate;
         const bool active = fired >= 0.f && elapsed >= 0.f && elapsed < kick.ReturnEnd;
         // Keep the shot clock across aim transitions. BLACK drives the
         // pump, hands and sleeve together through the ejection event.
