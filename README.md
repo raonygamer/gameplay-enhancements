@@ -4,7 +4,7 @@ Gameplay+ adds the **INSANE** difficulty to BLACK's campaign and counts it on th
 
 ## Campaign networking
 
-This local multiplayer branch requires bMultiplayer 0.1.24, including for offline play. Build it from the sibling checkout or set `BMULTIPLAYER_SOURCE_DIR`. Install both .bmod files separately. No socket opens by default. See the [bMultiplayer setup](https://github.com/raonygamer/bMultiplayer/tree/dev#running) to host or join a session.
+This local multiplayer branch requires bMultiplayer 0.1.37, including for offline play. Build it from the sibling checkout or set `BMULTIPLAYER_SOURCE_DIR`. Install both .bmod files separately. No socket opens by default. See the [bMultiplayer setup](https://github.com/raonygamer/bMultiplayer/tree/dev#running) to host or join a session.
 
 When a guest follows the host, the mission loads with the host's difficulty, weapon finish, magazine sizes, fire rates and M16A2 setting. The host's infinite ammo switch also applies while the squad crosses a unit boundary. The guest's saved preferences stay unchanged. Leaving the session or losing the host's updates restores the local reserve rule.
 
