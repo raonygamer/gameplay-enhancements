@@ -4,13 +4,13 @@ Gameplay+ adds the **INSANE** difficulty to BLACK's campaign and counts it on th
 
 ## Campaign networking
 
-This local multiplayer branch requires bMultiplayer 0.1.50, including for offline play. This version uses the host’s rocket and grenade impact points even when frame rates differ. Build it from the sibling checkout or set `BMULTIPLAYER_SOURCE_DIR`. Install both .bmod files separately. No socket opens by default. See the [bMultiplayer setup](https://github.com/raonygamer/bMultiplayer/tree/dev#running) to host or join a session.
+Gameplay+ requires [bMultiplayer](https://github.com/raonygamer/bMultiplayer/releases/latest) even for solo play. Install both mods from the same bRunner pack, or import their individual `.bmod` files. A solo game opens no network socket. In co-op, the host determines rocket and grenade impacts even when frame rates differ. See the [bMultiplayer setup](https://github.com/raonygamer/bMultiplayer/tree/dev#running) to host or join a session.
 
 When a guest follows the host, the mission loads with the host's difficulty, weapon finish, magazine sizes, fire rates and M16A2 setting. The host's infinite ammo switch also applies while the squad crosses a unit boundary. The guest's saved preferences stay unchanged. Short gaps in the host feed keep the last confirmed reserve rule for this mission. Leaving the session or timing out restores the local rule.
 
 An INSANE co-op mission uses the INSANE combat and inventory rules on both copies. Each player who has unlocked that mission on INSANE records the result separately from Black Ops. A guest who has yet to unlock it can join for practice without recording an INSANE or Black Ops clear.
 
-For local tests on Linux, stage bMultiplayer 0.1.51 or later with `BMULTIPLAYER_BUILD_SCENARIOS=ON`. The INSANE tests expect the configured host to enter the room on profile selection. Run `python3 -B tests/session.py --mods /path/to/staged/mods --case silver` to compare all 17 weapon definitions. Use `reserve-gap` to test finite reserves through missing rule updates and a full interruption. Use `retail` for a host without Gameplay+, `gold` for a completed host profile or `insane` for the active mission. Pass `--host-profiles` to load a different save on the host.
+For local tests on Linux, stage bMultiplayer 0.1.67 or later with `BMULTIPLAYER_BUILD_SCENARIOS=ON`. The INSANE tests expect the configured host to enter the room on profile selection. Run `python3 -B tests/session.py --mods /path/to/staged/mods --case silver` to compare all 17 weapon definitions. Use `reserve-gap` to test finite reserves through missing rule updates and a full interruption. Use `retail` for a host without Gameplay+, `gold` for a completed host profile or `insane` for the active mission. Pass `--host-profiles` to load a different save on the host.
 
 The `campaign` case needs a first-slot profile with all eight INSANE missions open and NORMAL initially selected. It uses separate copies, triggers the terminal objective on the host in each mission, checks the actual saved results and restarts the host with its earned Gold and a fresh guest. It skips combat. Gameplay+ tests use the same private displays and tools as bMultiplayer's live tests.
 
@@ -191,11 +191,11 @@ A save without this file loads with INSANE unplayed, and the next save writes it
 
 ## Install
 
-Gameplay+ 0.8.68 on this branch requires bFoundry 1.1.358 and bMultiplayer 0.1.50 or later. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Muzzle Blast requires bRunner 1.0.452 or newer and its matching bFoundry. Earlier sample banks consume the console memory needed to reopen the menu video, so Gameplay+ leaves the original gunfire in place on those builds. Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
+For Gameplay+ 0.8.74, use bRunner 1.0.468 with bFoundry 1.1.370 and bMultiplayer 0.1.67. Install the same versions on every machine. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Muzzle Blast requires bRunner 1.0.452 or newer and its matching bFoundry. Earlier sample banks consume the console memory needed to reopen the menu video, so Gameplay+ leaves the original gunfire in place on those builds. Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
 
 ## Build
 
-Place bRunner with its submodules beside this checkout or set `BRUNNER_SOURCE_DIR`. Use bFoundry headers from 1.1.358 or later and the bMultiplayer checkout described above. The build compiles and embeds both shader stages with `glslc` from PATH, `VULKAN_SDK` or the Android NDK under `ANDROID_NDK_HOME`.
+Place bRunner with its submodules beside this checkout or set `BRUNNER_SOURCE_DIR`. Use the bFoundry headers from that checkout. Place bMultiplayer 0.1.67 beside this repository or set `BMULTIPLAYER_SOURCE_DIR`. The build compiles and embeds both shader stages with `glslc` from PATH, `VULKAN_SDK` or the Android NDK under `ANDROID_NDK_HOME`.
 
 ```sh
 cmake --preset linux-release
