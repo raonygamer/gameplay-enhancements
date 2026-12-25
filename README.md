@@ -2,6 +2,18 @@
 
 Gameplay+ adds the **INSANE** difficulty to BLACK's campaign and counts it on the **Operator Profile**, fires each weapon's shots at its own projectile speed, synthesizes gunfire and supersonic bullet cracks, and models travel time and air absorption for sounds in the world.
 
+## Campaign networking
+
+Gameplay+ requires [bMultiplayer](https://github.com/raonygamer/bMultiplayer/releases/latest) even for solo play. Install both mods from the same bRunner pack, or import their individual `.bmod` files. A solo game opens no network socket. In co-op, the host determines rocket and grenade impacts even when frame rates differ. See the [bMultiplayer setup](https://github.com/raonygamer/bMultiplayer/tree/dev#running) to host or join a session.
+
+When a guest follows the host, the mission loads with the host's difficulty, weapon finish, magazine sizes, fire rates and M16A2 setting. The host's infinite ammo switch also applies while the squad crosses a unit boundary. The guest's saved preferences stay unchanged. Short gaps in the host feed keep the last confirmed reserve rule for this mission. Leaving the session or timing out restores the local rule.
+
+An INSANE co-op mission uses the INSANE combat and inventory rules on both copies. Each player who has unlocked that mission on INSANE records the result separately from Black Ops. A guest who has yet to unlock it can join for practice without recording an INSANE or Black Ops clear.
+
+For local tests on Linux, stage bMultiplayer 0.1.67 or later with `BMULTIPLAYER_BUILD_SCENARIOS=ON`. The INSANE tests expect the configured host to enter the room on profile selection. Run `python3 -B tests/session.py --mods /path/to/staged/mods --case silver` to compare all 17 weapon definitions. Use `reserve-gap` to test finite reserves through missing rule updates and a full interruption. Use `retail` for a host without Gameplay+, `gold` for a completed host profile or `insane` for the active mission. Pass `--host-profiles` to load a different save on the host.
+
+The `campaign` case needs a first-slot profile with all eight INSANE missions open and NORMAL initially selected. It uses separate copies, triggers the terminal objective on the host in each mission, checks the actual saved results and restarts the host with its earned Gold and a fresh guest. It skips combat. Gameplay+ tests use the same private displays and tools as bMultiplayer's live tests.
+
 ## INSANE
 
 INSANE appears on the difficulty page below **Black Ops**. A mission opens on INSANE once its Hard play has met the objective target, which fills Hard's completion mark. Black Ops' own unlocks do not apply.
@@ -17,7 +29,7 @@ INSANE plays the Black Ops mission with the same objectives, targets and enemies
 
 The difficulty page sums these up in INSANE's description.
 
-It keeps its own results beside Black Ops'. The game's Black Ops progress, unlocks and rewards stay as they are, and INSANE unlocks and rewards nothing. The mission information, results and briefing name the difficulty INSANE. Career totals such as play time and headshots count INSANE missions, as they count every other mission.
+It keeps its own results beside Black Ops'. Black Ops progress and rewards stay unchanged. Completing all eight INSANE missions unlocks Golden Textures across all difficulties. The mission information, results and briefing name the difficulty INSANE. Career totals such as play time and headshots count INSANE missions, as they count every other mission.
 
 ## Operator Profile
 
@@ -28,6 +40,8 @@ The rank stays the game's own. Once every mission of the game is complete, the r
 ## Projectile Speeds
 
 The game launches the player's bullets at its own speed, and delays other shots' distant hits as if every weapon fired at 144 m/s. Gameplay+ gives each weapon listed in `assets/projectiles.json` its own speed: its bullets travel at it, and its delayed hits wait their distance over it. Weapons the file leaves out keep the game's timing.
+
+AI snipers use a separate timer between the WA2000 flash and the hit test. Gameplay+ advances it by the fraction of the shot’s distance covered each simulation step. At 940 m/s a 94 m shot takes about 100 ms, rounded to a simulation tick. This applies on every difficulty and leaves the time spent aiming before the flash alone.
 
 The file maps each weapon's name in the game to its speed in metres per second, optionally its bullet's `diameter` and `length` in millimetres, both or neither. The optional `round` identifies the ammunition for muzzle audio. The optional `name` is for people reading the file.
 
@@ -46,6 +60,66 @@ A weapon's name is up to 12 of `A`–`Z`, `0`–`9`, `_`, `-` and `/`, in either
 `assets/guns.json` stores measurements for each weapon in `assets/projectiles.json`. The first-person and world models use different scales and origins. Each view records the mesh's `size` and an estimated `front` centre in local XYZ coordinates, with positive Z forward. The baker excludes the arms and separate attachments. It estimates the centre from vertices within 0.002 model units of the front, widening that slice to 0.01 for coarse meshes.
 
 The baker estimates `barrel.length` along the first-person mesh’s Z axis. It measures the Glock’s barrel directly. Other models use the distance from a cartridge, shell or magazine feed landmark to the front. The P90’s horizontal magazine makes its midpoint a rough estimate. Each record gives its `source`. These lengths are in model units. Live shots use the origin and direction in the shot trace.
+
+## Leaning around cover
+
+While aiming, hold **Q** or **E** to lean left or right. On a controller, hold **D-pad left** or **D-pad right**. Release to return to centre. Holding both directions centres the view. At the hip those controls still change weapons.
+
+Change the bindings under **Input → Mouse and Keyboard → Keyboard** or **Input → Controller → Button Bindings**. Look for **Lean Left (Aim)** and **Lean Right (Aim)**.
+
+The player’s feet stay put. The eye and weapon move together by up to 42 cm. At a wall the lean follows its face so you can turn around the exposed side without swinging the view back behind cover. Scenery and props limit the movement. BLACK still handles enemy sight lines and hits.
+
+## Weapon finishes and ammunition
+
+**Gameplay → Silver Textures** selects the silver finish for weapons that have one on difficulties where the profile has earned it. The change takes effect the next time a mission loads.
+
+**Insane** always gives the player, squad and enemies the Gold bonuses, regardless of the texture switches. The Glock uses its gold slide in first person and in the world. Weapons without a gold finish keep their standard appearance.
+
+**Gameplay → Golden Textures** lets you use Gold on other difficulties after completing all eight Insane missions on this profile. It only upgrades your weapons that have a gold finish. Turning on either finish turns the other off. Both switches apply at mission load.
+
+Gold increases fire rate and magazine capacity by 33%. For magazines, Gameplay+ drops the fractional round and rounds up to a multiple of five. The Glock holds 15 rounds, the MP5 holds 110, the WA2000 holds 10, and the RPG and M203 remain single-shot. Reserve ammunition is unchanged.
+
+**Gameplay → M16A2** controls the bonus starting rifle across all difficulties. It defaults to On and applies on the next mission load. Black Ops and Insane offer the rifle from the start. Meet the final Black Ops mission's objective target to use it on the other difficulties.
+
+The first-person Glock 19 uses the same 40,944-triangle mesh and unmarked sights in all three finishes. Only the slide is plated. Materials use 4K BC3 where supported and 2K uncompressed textures otherwise. bGraphics reads the normal and roughness maps for traced reflections. If the model or material data does not match, BLACK keeps its original draw.
+
+**Gameplay → Infinite Ammo** has separate switches for Easy, Normal, Hard, Black Ops and Insane. Changes apply immediately. BLACK replenishes your reserve as you fire and shows 999 on the HUD. You still need to reload.
+
+Silver and the five ammo switches default to On. Locked rewards appear grayed out and Off. Meeting the final mission's objective target unlocks the rewards for that difficulty and all easier ones. Black Ops and Insane include them as soon as you unlock a mission on that difficulty. The switches leave profile progress unchanged.
+
+## Weapon motion
+
+**Picture Setup → Camera → Weapon Motion** scales the sideways kick, roll, backward travel and vibration of the first-person weapon. The default is 100%. While aiming, each stride adds a slight sideways shift and each footfall lifts the sights a little. The sights settle when you stop. Set it to 0% to disable both the extra kick and the walking motion. Standard zoom reduces the extra movement to 35%. Bullet direction and camera aim stay under the game’s control.
+
+## Aim down sights
+
+**Interface → Aim Down Sights → Maximum Zoom** sets the magnification at full aim. **Off** keeps each weapon’s original zoom, including Gameplay+’s 1.2× on the two shotguns. Choose **1.00×** to raise the sights without magnifying the scene, or increase it in **0.01×** steps up to **2.00×**. Magnification is relative to your hip view. The WA2000 always uses BLACK’s original 2× and 5× scope stages, even with Maximum Zoom set to 1.00×.
+
+The other 16 weapons start on **Global**. Set a weapon to **Off** to keep its original zoom even when Maximum Zoom is active, or pick a separate multiplier. All finishes and the suppressed version share the same setting. **Defaults** resets only this page.
+
+**Iron Sights** hides the HUD dot while aiming with the Glock 19, DC3 Elite, .357 Magnum, MP5, Uzi, MAC-10 Elite, AK-47, G36C, both M16 variants, M249, Remington 870 and SPAS-12. The gun moves off the sights to cycle the pump and comes back up if you keep holding aim. Aim just above the front post. With a suppressor on either pistol, aim just above the top of the suppressor. The dot returns when you release aim. Turn Iron Sights off to use BLACK’s original zoom pose and dot on all weapons.
+
+Spent cases leave the animated ejection port as the weapon moves into and out of aim. BLACK handles their flight and spin.
+
+The AK-47’s front post sits level with the top of the rear notch. The MP5 lines up the rear drum with the front post. During bursts the next shot adds to the movement left by the previous one. The Uzi and MAC-10 kick sideways, roll and climb more, with the strongest kick on the MAC-10. Weapon Motion scales that extra movement.
+
+With Iron Sights enabled, Gameplay+ rounds and slightly widens the MP5 aperture when the first-person model loads. The AK-47 gets a narrow U-notch and a flat-topped front post. The G36C gets a wider rear aperture and a post inside the front hood. The M16 and M16A2 keep their original aperture size with a round opening. The SPAS-12 stock unfolds behind the receiver to clear the notch. These changes work with either finish. Changes to the zoom pose take effect immediately. The sight geometry updates the next time the model loads.
+
+The P90 gets an HC-14-62-style ring sight. Aim with the centre dot. The dot follows the barrel as it pitches and turns. When the housing shifts sideways, the rings slide across the glass until the rim cuts them off. Dust and scuffs stay on the pane. The sight samples the scene ahead of the gun. In low light the white rings and dot give way to a red-orange open T. The optic needs the scene observer available since bRunner 1.0.456. Without it, the P90 keeps the HUD dot.
+
+The Magnum follows the original recoil and wrist motion. It tips up and left as the thumb draws the hammer, with a slightly different angle on each shot. BLACK still controls the cylinder, hammer and timing of the next shot.
+
+## Muzzle flash
+
+Gameplay+ draws first-person gunfire at the game's flash attachment. Each shot seeds one turbulent plume. The primary jet and bright disk give way to a wider flame and cooling smoke. The weapon's size curves, aiming transform and suppressor offset come from BLACK. The M249 expands to 2.0 on its last stage and the Uzi reaches 0.7.
+
+The first-person Magnum also vents briefly between the cylinder and barrel. A warm reflection wraps around the front bevel and fades along the cylinder. The AK-47 and G36C show a dimmer glow through their ejection ports. These effects use the weapon depth buffer and follow recoil and zoom.
+
+The SPAS-12 and Remington use the same projected sizes in place of their separate particle flashes. The SPAS-12 has no billboard opacity, so Gameplay+ supplies its fade. Launchers keep their original effects.
+
+On bRunner 1.0.456 and newer, soldiers use their animated barrel attachments. Gameplay+ hides the six-point sprite during the replacement burst. The original particle geometry and tint still reach the scene lighting pass, and smoke and sparks keep drawing. bGraphics is optional. Older runners retain the original third-person flash.
+
+For comparisons, start bRunner with the [writable HTTP debugger](https://github.com/raonygamer/bFoundry/blob/dev/docs/debug-http.md) and a ready mission. Send `player` with `{"action":"weapon","weapon":"BG1_HVY","rounds":100}` for the M249 or use `BG1_SMG` for the Uzi. The weapon keys are in [guns.json](assets/guns.json). The swap command requires bFoundry 1.1.323 or newer.
 
 ## Muzzle Blast
 
@@ -103,7 +177,7 @@ A bullet faster than sound drags a cone of shock behind it. Where the cone sweep
 
 Gameplay+ replaces the bullet-by for supersonic rounds with a known calibre. It checks each segment of the bullet’s path, including ricochets, and plays the strongest shock from the point on that path where it originated. A shot whose cone misses the camera makes no crack. Snipers keep the game’s separate “Sniper In” warning.
 
-The two edges of the N wave are separated by the calculated shock duration. At 48 kHz that can be just ten samples. The ground reflection has its own delay and duration. Gameplay+ models the scattered tail with echoes at eighth-sample intervals and a 30 ms decay. Shorter pulses get denser echoes to maintain the playback level. The decay and scattering are tuned by ear. The crack also feeds BLACK’s reverb, so the current room controls the longer echoes.
+The two edges of the N wave are separated by the calculated shock duration. At 48 kHz that can be just ten samples. The ground reflection has its own delay and duration. Gameplay+ scatters echoes at eighth-sample intervals. A short burst of lower midrange gives the first 10 ms more weight. The remaining echoes decay with an 18 ms time constant. Shorter pulses get denser echoes to maintain the playback level. The decay and scattering are tuned by ear. The crack also feeds BLACK’s reverb, so the current room controls the longer echoes.
 
 Under **Audio → Supersonic**, **Bullet Crack** switches between synthesized cracks and the original bullet-bys. **Crack Volume** runs from 0 to 200%. At 100%, cracks play at the previous 200% setting. The distance response follows sound exposure and reaches unity around a 7.62 mm pass at 5 m. Gain above channel unity goes through a soft peak limiter. **Muzzle Volume** stays independent. **Own Bullet Whiz** restores the original bullet-by on the player’s own hits.
 
@@ -117,15 +191,15 @@ A save without this file loads with INSANE unplayed, and the next save writes it
 
 ## Install
 
-The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Muzzle Blast requires bRunner 1.0.452 or newer and its matching bFoundry. Earlier sample banks consume the console memory needed to reopen the menu video, so Gameplay+ leaves the original gunfire in place on those builds. Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
+For Gameplay+ 0.8.74, use bRunner 1.0.468 with bFoundry 1.1.370 and bMultiplayer 0.1.67. Install the same versions on every machine. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Muzzle Blast requires bRunner 1.0.452 or newer and its matching bFoundry. Earlier sample banks consume the console memory needed to reopen the menu video, so Gameplay+ leaves the original gunfire in place on those builds. Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
 
 ## Build
 
-Place bRunner with its submodules beside this checkout or set `BRUNNER_SOURCE_DIR`.
+Place bRunner with its submodules beside this checkout or set `BRUNNER_SOURCE_DIR`. Use the bFoundry headers from that checkout. Place bMultiplayer 0.1.67 beside this repository or set `BMULTIPLAYER_SOURCE_DIR`. The build compiles and embeds both shader stages with `glslc` from PATH, `VULKAN_SDK` or the Android NDK under `ANDROID_NDK_HOME`.
 
 ```sh
 cmake --preset linux-release
-cmake --build --preset linux-release -j "$(( $(nproc) * 4 / 5 ))" --target GameplayEnhancements GameplayCompletionTests GameplayProgressFileTests GameplayProjectileTableTests GameplayDelayLineTests GameplayLeadInTests GameplayAirTests GameplayMachConeTests GameplayNWaveTests GameplayCrackSoundTests GameplayMuzzleBlastTests GameplaySniperShotTests GameplaySlotOrderTests
+cmake --build --preset linux-release -j "$(( $(nproc) * 4 / 5 ))" --target GameplayEnhancements GameplayCampaignRulesTests GameplayFlashProjectionTests GameplayCompletionTests GameplayProgressFileTests GameplayProjectileTableTests GameplayDelayLineTests GameplayLeadInTests GameplayAirTests GameplayMachConeTests GameplayNWaveTests GameplayCrackSoundTests GameplayMuzzleBlastTests GameplaySniperShotTests GameplaySlotOrderTests
 ctest --test-dir out/build/linux-release --output-on-failure
 ```
 

@@ -20,10 +20,10 @@ namespace gameplay
         static constexpr float FullExposure = 10.f;
         /// The share of a shock's pressure the ground gives back.
         static constexpr float GroundReflection = 0.7f;
-        /// The tail's strongest echo at its start, as a fraction of the direct wave.
+        /// Scattered level relative to the direct wave, before the attack envelope.
         static constexpr float TailLevel = 0.5f;
         /// The seconds in which the tail falls to 1/e of its height.
-        static constexpr float TailDecay = 0.03f;
+        static constexpr float TailDecay = 0.018f;
         /// Echoes per second for a pulse of ReferenceDuration.
         static constexpr float TailDensity = 3000.f;
         /// The seconds over which the tail's end fades to silence.

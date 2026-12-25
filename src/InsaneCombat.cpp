@@ -2,6 +2,8 @@
 
 #include <gameplay/SniperShot.hpp>
 
+#include <multiplayer/Partner.hpp>
+
 #include <foundry/Logger.hpp>
 #include <foundry/black/AI.hpp>
 #include <foundry/black/Camera.hpp>
@@ -53,11 +55,12 @@ namespace gameplay
         }
 
         /// @param character A character.
-        /// @return Whether the character is an enemy, run by a brain of an enemy's type.
+        /// @return Whether the character is a hostile AI, excluding players in borrowed models.
         bool IsEnemy(const black::Character& character) noexcept
         {
             const black::AIBrain* const brain = character.Brain.Get();
-            return brain && brain->Type >= black::AIBrain::FirstEnemy;
+            return character.Type != black::Character::Player && !multiplayer::IsPartner(character.Object.Key) &&
+                   brain && brain->Type >= black::AIBrain::FirstEnemy;
         }
 
         /// @param hit A bullet's hit.
@@ -166,7 +169,7 @@ namespace gameplay
         {
             const foundry::GPointer<black::Character> character(cpu.GetRegister(Register::EAX));
             const foundry::GPointer<const black::AIBrain> brain(cpu.GetRegister(Register::ESI));
-            if (run.IsActive() && character && brain && brain->Type >= black::AIBrain::FirstEnemy)
+            if (run.IsActive() && character && brain && brain->Type >= black::AIBrain::FirstEnemy && !multiplayer::IsPartner(character->Object.Key))
             {
                 character->Health *= EnemyHealth;
             }
@@ -228,7 +231,7 @@ namespace gameplay
                 return;
             }
             const black::Vector3 feet = ToVector3(player->Position);
-            const black::Vector3 muzzle = { shooter->Position[0], shooter->Position[1] + MuzzleHeight, shooter->Position[2] };
+            const black::Vector3 muzzle = { shooter->Position[0], shooter->Position[1] + SniperShot::MuzzleHeight, shooter->Position[2] };
             const black::Vector3 mark = SniperShot::FindMiss(muzzle, feet, GetView(feet, muzzle), GetStray(*shooter));
             sniping->Common.Aim = { mark[0], mark[1], mark[2], player->Position[3] };
             cpu.ContinueAt(Sites[SniperAimed].Address);

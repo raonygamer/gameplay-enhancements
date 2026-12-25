@@ -27,7 +27,7 @@ namespace gameplay
     namespace
     {
         using bjit::guest::Register;
-        using foundry::ui::options::ModSetting;
+        using Setting = WeaponSettings::Row; ///< Row in the shared weapon settings page.
 
         /// Sites, by what each is.
         enum Site : std::size_t
@@ -38,17 +38,6 @@ namespace gameplay
             PlayerTracerDone, ///< The same hit after its tracer, or past it.
             ChannelFrame,     ///< The sound frame about to hand every channel's gain to its voice, the system in EBX.
             SiteCount,
-        };
-
-        /// The SUPERSONIC page's settings, by their index in its definitions.
-        enum Setting : std::size_t
-        {
-            Enabled,      ///< Whether the supersonic weapons crack, in place of their bullet-bys.
-            Volume,       ///< The cracks' volume, in percent.
-            OwnWhiz,      ///< Whether the player's own bullets keep the game's bullet-by.
-            Reports,      ///< Whether to replace weapon reports.
-            ReportVolume, ///< Output level of generated reports.
-            SettingCount,
         };
 
         /// Where the fire mode is in the player's bullet's hit routine's frame: its first argument.
@@ -157,32 +146,25 @@ namespace gameplay
     constinit const std::array<foundry::game::CodeSite, 5> SupersonicCrack::Sites = { {
         { { 0x001DC210 }, "83 3B 04 8A 44 24 13 C6 44 24 14 00 75 ?" },
         { { 0x001DC33A }, "8A 44 24 12 84 C0 0F 84 ? ? ? ? F3 0F 10 4C 24 1C F3 0F 10 84 24 90 00 00 00" },
-        { { 0x001DBAB2 }, "8B 15 90 19 2D 00 81 C2 C0 E2 04 00 E8 ? ? ? ? 8B 75 08 83 3E 04" },
+        { { 0x001DBAB2 }, "8B 15 ? ? ? ? 81 C2 C0 E2 04 00 E8 ? ? ? ? 8B 75 08 83 3E 04" },
         { { 0x001DBAC3 }, "8B 75 08 83 3E 04 74 ? 8B 47 24 85 C0" },
         { { 0x000BDBFB }, "8D 83 08 B3 00 00 E8 ? ? ? ? 8B 83 88 D3 00 00 33 F6" },
     } };
 
     static_assert(Site::SiteCount == std::tuple_size_v<decltype(SupersonicCrack::Sites)>);
 
-    SupersonicCrack::SupersonicCrack(foundry::ModContext& context, const ProjectileTable& table, const Air& air, bool reports) :
+    SupersonicCrack::SupersonicCrack(foundry::ModContext& context, const ProjectileTable& table, const Air& air, bool reports, WeaponSettings& controls) :
         projectiles(table),
         pressure(air.Pressure * PascalsPerKilopascal),
-        settings(context, {
-                              ModSetting::Toggle("supersonic_crack", "gameplay-enhancements/supersonic_crack", true),
-                              ModSetting::Range("crack_volume", "gameplay-enhancements/crack_volume", 100, 0, 200, 10, "%"),
-                              ModSetting::Toggle("own_bullet_whiz", "gameplay-enhancements/own_bullet_whiz", false),
-                              ModSetting::Toggle("muzzle_blast", "gameplay-enhancements/muzzle_blast", true),
-                              ModSetting::Range("muzzle_volume", "gameplay-enhancements/muzzle_volume", 100, 0, 200, 10, "%"),
-                          })
+        settings(controls.Page)
     {
-        static_assert(Setting::SettingCount == 5);
         if (reports)
         {
-            muzzle.emplace(context.Hooks, table, settings, Reports);
+            muzzle.emplace(context.Hooks, table, settings, Setting::Reports);
         }
         held.reserve(Capacity);
         const auto& sound = foundry::ui::options::pages::Sound;
-        foundry::GetRuntime().GetOptions().Page(sound.ID, std::string(sound.Title), sound.Order)->Add(settings.MakeLink(std::string(PageKey), Enabled, reports ? SettingCount : Reports), PageOrder);
+        foundry::GetRuntime().GetOptions().Page(sound.ID, std::string(sound.Title), sound.Order)->Add(settings.MakeLink(std::string(PageKey), Setting::Enabled, reports ? Setting::Motion : Setting::Reports), PageOrder);
 
         foundry::HookGroup& hooks = context.Hooks;
         hooks.HookFunction(black::FireMode::Fire, [this](auto& original, foundry::GPointer<black::FireMode> mode)

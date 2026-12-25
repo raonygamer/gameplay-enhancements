@@ -6,8 +6,7 @@
 
 namespace gameplay
 {
-    /// An INSANE sniper's shot at the player: whether its hit kills outright, and where its opening shot strikes
-    /// instead, in the player's view and clear of the player.
+    /// Flight time of an AI sniper's round on every difficulty. INSANE also changes the opening shot and damage.
     ///
     /// A hit kills from far enough and from a little above: the sniper's feet at least LethalDistance from the
     /// player's and at least LethalElevation above them, the angle measured on the line between them.
@@ -18,6 +17,16 @@ namespace gameplay
     /// keeps clear of the player by the body, a margin and as far as the shot may stray on its way.
     struct SniperShot
     {
+        /// How far above a sniper's feet its shot leaves the rifle, in metres.
+        static constexpr float MuzzleHeight = 1.5f;
+
+        /// @param shooter Character position at the sniper's feet.
+        /// @param aim World-space point the behaviour aims at.
+        /// @param speed Configured projectile speed in metres per second.
+        /// @param delta Game seconds in this simulation step.
+        /// @return Advance of the title's half-second flight timer for this step.
+        static float FlightStep(const black::Vector4& shooter, const black::Vector4& aim, float speed, float delta) noexcept;
+
         /// The least distance between the sniper's feet and the player's at which a hit kills, in metres.
         static constexpr float LethalDistance = 50.f;
         /// The least angle the line from the player's feet to the sniper's rises at for a hit to kill: 1°.

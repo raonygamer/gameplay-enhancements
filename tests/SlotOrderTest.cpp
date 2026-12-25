@@ -99,6 +99,18 @@ int main()
         Check(full.Switch() == other && full.Switch() == Shotgun && full.Switch() == Sniper, "and takes its turn");
     }
 
+    for (int drawn : { 0, 1 })
+    {
+        Hand dropped{ { Rifle, Pistol, Shotgun }, drawn };
+        const Weapon held = dropped.Get();
+        dropped.Slots[static_cast<std::size_t>(1 - drawn)] = {};
+        Check(SlotOrder::Fill(dropped.Slots, drawn), "a vacated switch slot receives the waiting weapon");
+        Check(!SlotOrder::Fill(dropped.Slots, drawn), "never promote the same weapon twice");
+        Check(dropped.Get() == held && dropped.Switch() == Shotgun && dropped.Switch() == held, "cycle through the two remaining weapons");
+        dropped.Take(Sniper);
+        Check(dropped.Get() == Sniper && dropped.Switch() == held && dropped.Switch() == Shotgun && dropped.Switch() == Sniper, "restore the rotation after picking up a replacement");
+    }
+
     Hand unset{ { Rifle, Pistol, Shotgun }, -1 };
     Check(!SlotOrder::Advance(unset.Slots, unset.Slot) && !SlotOrder::MakeRoom(unset.Slots, unset.Slot) && unset.Slots[SlotOrder::Waiting] == Shotgun, "nothing moves before a weapon is drawn");
 

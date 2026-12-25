@@ -4,6 +4,7 @@
 #include <gameplay/CrackSound.hpp>
 #include <gameplay/MuzzlePlayback.hpp>
 #include <gameplay/ProjectileTable.hpp>
+#include <gameplay/WeaponSettings.hpp>
 
 #include <foundry/GPointer.hpp>
 #include <foundry/Mod.hpp>
@@ -74,7 +75,8 @@ namespace gameplay
         /// @param projectiles The weapons' speeds and calibres, which outlive this.
         /// @param air The air the cracks travel through.
         /// @param reports Whether the muzzle playback sites matched.
-        SupersonicCrack(foundry::ModContext& context, const ProjectileTable& projectiles, const Air& air, bool reports);
+        /// @param controls Shared file for the audio and weapon motion rows.
+        SupersonicCrack(foundry::ModContext& context, const ProjectileTable& projectiles, const Air& air, bool reports, WeaponSettings& controls);
 
         /// Keeps one owner of the hooks.
         SupersonicCrack(const SupersonicCrack&) = delete;
@@ -134,10 +136,10 @@ namespace gameplay
         /// @note Called with mutex held.
         std::optional<Clock> Advance();
 
-        const ProjectileTable& projectiles;             ///< The weapons' speeds and calibres.
-        float pressure;                                 ///< The air's pressure, in pascals.
-        foundry::ui::options::ModSettingsPage settings; ///< The SUPERSONIC page's settings.
-        std::optional<MuzzlePlayback> muzzle;           ///< Generated gun reports where the native calls match.
+        const ProjectileTable& projectiles;              ///< The weapons' speeds and calibres.
+        float pressure;                                  ///< The air's pressure, in pascals.
+        foundry::ui::options::ModSettingsPage& settings; ///< The SUPERSONIC page's settings.
+        std::optional<MuzzlePlayback> muzzle;            ///< Generated gun reports where the native calls match.
 
         std::mutex mutex;                     ///< Guards the held cracks and the clock's last reading.
         std::vector<Crack> held;              ///< Cracks on their way.

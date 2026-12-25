@@ -62,6 +62,15 @@ namespace
 int main()
 {
     using gameplay::SniperShot;
+    constexpr black::Vector4 Shooter = { 10.f, 2.f, -7.f, 1.f };
+    constexpr black::Vector4 NearAim = { 19.f, 3.5f, -7.f, 0.f };
+    constexpr black::Vector4 FarAim = { 10.f, 3.5f, 87.f, 1.f };
+    Check(SniperShot::FlightStep(Shooter, NearAim, 940.f, 1.f / 30.f) == .5f, "9 m takes one update at 30 Hz");
+    Check(Near(SniperShot::FlightStep(Shooter, FarAim, 940.f, .02f), .1f, .00001f), "94 m takes five updates at 50 Hz");
+    Check(Near(SniperShot::FlightStep(Shooter, FarAim, 470.f, .02f), .05f, .00001f), "the configured round speed controls flight");
+    Check(SniperShot::FlightStep(Shooter, NearAim, 940.f, 0.f) == 0.f, "pause stops the sniper clock");
+    Check(SniperShot::FlightStep(Shooter, { 10.f, 3.5f, -7.f, 0.f }, 940.f, .01f) == .5f, "zero distance completes without division");
+
     const black::Vector3 feet = { 0.f, 0.f, 0.f };
     const float rise = 60.f * std::sin(SniperShot::LethalElevation);
 

@@ -121,6 +121,25 @@ int main()
     // The limiter leaves a little headroom even on coincident peaks.
     Check(std::abs(static_cast<int>(largest)) > 30000 && clipped == 0, "overlapping waves fit full scale");
     const CrackSound close = { { 800.f, 0.00016f }, {}, 0.f };
+    // The attack must survive soft limiting even at the highest volume. Average
+    // several seeded passes so the test does not depend on one echo pattern.
+    for (const float volume : { 100.f, 200.f })
+    {
+        double attack = 0., total = 0.;
+        std::array<std::int16_t, 4800> samples48 = {};
+        for (unsigned seed = 1; seed <= 8; ++seed)
+        {
+            close.Render(samples48, 48000.f, .9f * CrackSound::VolumeGain(volume), seed);
+            for (std::size_t i = 0; i < samples48.size(); ++i)
+            {
+                const double sample = samples48[i];
+                if (i < 480)
+                    attack += sample * sample;
+                total += sample * sample;
+            }
+        }
+        Check(attack > total * (volume == 100.f ? .68 : .54), "most of the crack energy arrives in the first 10 ms");
+    }
     const auto power = [&](float amplitude)
     {
         std::array<std::int16_t, 4800> wave = {};

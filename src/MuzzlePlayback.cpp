@@ -5,8 +5,10 @@
 #include <foundry/GAllocator.hpp>
 #include <foundry/Logger.hpp>
 #include <foundry/Runner.hpp>
+#include <foundry/Runtime.hpp>
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/black/Game.hpp>
+#include <foundry/debug/MissionTools.hpp>
 
 #include <runner/dsound/DirectSound.hpp>
 
@@ -44,25 +46,7 @@ namespace gameplay
         /// @note WeaponSound::Definition receives the GunVoice returned by the game's lookup at 0x1457E3.
         std::uint64_t Weapon(foundry::GPointer<const black::GunVoice> voice)
         {
-            const black::World* const world = black::World::Get();
-            const black::GunSoundTable* const table = world ? world->GunSounds.Get() : nullptr;
-            if (!table || !table->Weapons)
-            {
-                return 0;
-            }
-            const auto contains = [voice](foundry::GPointer<black::GunVoice> start, std::uint32_t count)
-            {
-                const auto offset = voice.GetAddress() - start.GetAddress();
-                return start && offset % sizeof(black::GunVoice) == 0 && offset / sizeof(black::GunVoice) < count;
-            };
-            for (const auto& entry : std::span(table->Weapons.Get(), table->Count))
-            {
-                if (contains(entry.Common, entry.CommonCount) || contains(entry.Squad, entry.SquadCount))
-                {
-                    return entry.Weapon;
-                }
-            }
-            return 0;
+            return foundry::GetRuntime().GetMissionTools().GetWeapons().GetWeapon(voice);
         }
     }
 
@@ -254,9 +238,10 @@ namespace gameplay
             {
                 return false;
             }
-            // At 0x14AEB4 the distant sample wins even when BL selects the
-            // suppressor. BL survives to Play, including for burst starts.
-            const bool quiet = key == voice->Silenced || (key == voice->Distant && (cpu.GetRegister(Register::EBX) & 0xffu));
+            // BL carries the firing weapon's suppressor through both burst and
+            // single shots. At 0x14AEB4 distance overrides the sample choice,
+            // and at 0x14AEC2 a missing silenced sample falls back to a loud key.
+            const bool quiet = (cpu.GetRegister(Register::EBX) & 0xffu) != 0;
             report = { projectiles.Find(Weapon(voice)), quiet };
             gain = MuzzleBlast::WorldGain(sound->Distance, request->MinDistance, request->MaxDistance, voice->Gain, gain);
             release = voice->HasBursts && key == voice->End;

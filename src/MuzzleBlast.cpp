@@ -385,11 +385,11 @@ namespace gameplay
         }
         const auto tailSeed = seed * 0x85ebca6bu;
         auto voice = Voicing(projectile.Weapon);
-        const float variation = 1.f + 0.035f * Noise(seed);
+        const float variation = 1.f + 0.055f * Noise(seed);
         // Detune the bright attack and the body independently of the level.
-        voice.Bark *= 1.f + 0.043f * Noise(seed);
-        voice.Edge *= 1.f + 0.036f * Noise(seed);
-        voice.Timing *= 1.f + 0.031f * Noise(seed);
+        voice.Bark *= 1.f + 0.068f * Noise(seed);
+        voice.Edge *= 1.f + 0.060f * Noise(seed);
+        voice.Timing *= 1.f + 0.045f * Noise(seed);
         const float span = std::clamp(projectile.Blast->BarrelLength, 0.09f, 0.8f);
         const float pressure = std::min(2.f, projectile.Blast->PressureScale);
         const float fast = std::clamp((projectile.Speed - 330.f) / 620.f, 0.f, 1.f);

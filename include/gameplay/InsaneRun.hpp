@@ -46,9 +46,20 @@ namespace gameplay
         /// @return Whether the game took the request.
         bool Choose(std::size_t mission);
 
+        /// Matches a host launch that bypasses the retail difficulty selector.
+        /// @param level Disc level number.
+        /// @param insane Whether this Black Ops mission is the host's INSANE run.
+        void Join(std::uint8_t level, bool insane);
+
         /// @return Whether an INSANE run is being played, recorded or reported.
         /// @note Safe on any of the title's threads.
         bool IsActive() const noexcept;
+
+        /// @return Progress for the active slot, independent of the current mission difficulty.
+        InsaneMissions ReadMissions() const
+        {
+            return progress.ReadLive();
+        }
 
         /// @return Whether the last mission started was started on INSANE.
         bool WasLastInsane() const noexcept
@@ -69,11 +80,13 @@ namespace gameplay
         /// @return The run's INSANE entry in title memory, or zero without a run or live missions.
         bjit::guest::Address GetInsaneEntry();
 
-        InsaneProgress& progress;                       ///< Where the run's results go.
-        std::optional<std::size_t> chosen;              ///< Mission the INSANE choice asked to start, until StartLevel.
-        std::optional<std::size_t> active;              ///< Mission the run plays.
-        std::atomic<bool> playing = false;              ///< Whether active holds a mission, for the other threads.
-        bool lastInsane = false;                        ///< Whether StartLevel last started an INSANE run.
-        foundry::events::EventBus::Subscription opened; ///< Ends the run as the front end leaves the mission.
+        InsaneProgress& progress;                            ///< Where the run's results go.
+        std::optional<std::size_t> chosen;                   ///< Mission the INSANE choice asked to start, until StartLevel.
+        std::optional<std::size_t> active;                   ///< Mission the run plays.
+        std::atomic<bool> playing = false;                   ///< Whether active holds a mission, for the other threads.
+        foundry::GPointer<black::MissionProgress> temporary; ///< One reusable result for a locked guest mission.
+        bool practice = false;                               ///< Keep an ineligible run out of both campaign records.
+        bool lastInsane = false;                             ///< Whether StartLevel last started an INSANE run.
+        foundry::events::EventBus::Subscription opened;      ///< Ends the run as the front end leaves the mission.
     };
 }

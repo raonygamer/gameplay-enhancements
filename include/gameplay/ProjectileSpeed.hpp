@@ -24,11 +24,15 @@ namespace gameplay
         /// The instructions it hooks, in the order its sites list them.
         static const std::array<foundry::game::CodeSite, 2> Sites;
 
+        /// AI sniper clock, independent of the ordinary impact queue.
+        static const foundry::game::CodeSite SniperClock;
+
         /// Hooks the bullets' launch and the impacts' delay.
         ///
         /// @param hooks The mod's hooks, which outlive this.
         /// @param projectiles The speeds to give, which outlive this.
-        ProjectileSpeed(foundry::HookGroup& hooks, const ProjectileTable& projectiles);
+        /// @param sniperClock Whether BLACK's separate sniper clock matched.
+        ProjectileSpeed(foundry::HookGroup& hooks, const ProjectileTable& projectiles, bool sniperClock);
 
         /// Keeps one owner of the hooks.
         ProjectileSpeed(const ProjectileSpeed&) = delete;

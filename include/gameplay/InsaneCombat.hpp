@@ -33,9 +33,6 @@ namespace gameplay
         static constexpr float CarriedPackShare = 0.25f;
         /// What the player's and the enemies' shots' spread is multiplied by.
         static constexpr float SpreadShare = 0.5f;
-        /// How far above a sniper's feet its shot leaves the rifle, in metres.
-        static constexpr float MuzzleHeight = 1.5f;
-
         /// The instructions it hooks, and those it goes on at, in the order Sites lists them.
         static const std::array<foundry::game::CodeSite, 8> Sites;
 

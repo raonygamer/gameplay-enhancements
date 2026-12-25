@@ -1,6 +1,11 @@
 #include <gameplay/ProjectileSpeed.hpp>
 
+#include <gameplay/SniperShot.hpp>
+
 #include <foundry/Logger.hpp>
+#include <foundry/black/AI.hpp>
+#include <foundry/black/Character.hpp>
+#include <foundry/black/ResourceKey.hpp>
 #include <foundry/black/Weapon.hpp>
 
 #include <bjit/hook/Manager.hpp>
@@ -38,7 +43,11 @@ namespace gameplay
 
     static_assert(Site::Count == std::tuple_size_v<decltype(ProjectileSpeed::Sites)>);
 
-    ProjectileSpeed::ProjectileSpeed(foundry::HookGroup& hooks, const ProjectileTable& projectiles) :
+    /// @note BG1_SNR skips the ordinary distance queue at 0x1DC3A5. After the sound and flash the sniping
+    ///       behaviour in EDI adds the frame delta to its timer (+0x74), then compares it to 0.5 (0x295C6C).
+    constinit const foundry::game::CodeSite ProjectileSpeed::SniperClock = { { 0x001AC182 }, "F3 0F 58 47 74 0F 2F 05 ? ? ? ? F3 0F 11 47 74 72 0F 0F 57 C0" };
+
+    ProjectileSpeed::ProjectileSpeed(foundry::HookGroup& hooks, const ProjectileTable& projectiles, bool sniperClock) :
         table(projectiles)
     {
         hooks.HookInstruction(Sites[Site::LaunchSpeed].Address, [this](bjit::hook::InstructionContext& cpu)
@@ -54,6 +63,22 @@ namespace gameplay
             if (const ProjectileTable::Projectile* projectile = Find(bjit::guest::Load<std::uint32_t>(frame + FireModeArgument)))
             {
                 cpu.GetXMM(0).F32[0] = bjit::guest::Load<float>(frame + DistanceArgument) / projectile->Speed;
+            }
+        });
+        constexpr auto Rifle = *black::ResourceKey::Encode("BG1_SNR");
+        const auto* round = table.Find(Rifle);
+        if (!sniperClock || !round)
+            return;
+        hooks.HookInstruction(SniperClock.Address, [speed = round->Speed](bjit::hook::InstructionContext& cpu)
+        {
+            const foundry::GPointer<const black::SnipingBehaviour> sniper(cpu.GetRegister(Register::EDI));
+            const auto* brain = sniper ? sniper->Common.Brain.Get() : nullptr;
+            const auto* body = brain ? brain->Body.Get() : nullptr;
+            const auto* weapon = body ? body->Carried.Weapon.Get() : nullptr;
+            if (weapon && weapon->Definition && weapon->Definition->Name == Rifle)
+            {
+                auto& delta = cpu.GetXMM(0).F32[0];
+                delta = SniperShot::FlightStep(body->Position, sniper->Common.Aim, speed, delta);
             }
         });
     }

@@ -3,8 +3,10 @@
 #include <gameplay/SlotOrder.hpp>
 
 #include <foundry/Logger.hpp>
+#include <foundry/Runtime.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/Weapon.hpp>
+#include <multiplayer/InventoryEvents.hpp>
 
 #include <bjit/hook/Manager.hpp>
 
@@ -73,6 +75,12 @@ namespace gameplay
     ThirdSlot::ThirdSlot(foundry::HookGroup& hooks, const InsaneRun& insane) :
         run(insane)
     {
+        removed = foundry::GetRuntime().GetEvents().Subscribe<multiplayer::WeaponRemoved>([this](const multiplayer::WeaponRemoved& event)
+        {
+            if (owned && &event.Carried == owned.Get())
+                if (auto slots = GetThree(event.Carried))
+                    SlotOrder::Fill(*slots, event.Carried.Slot);
+        });
         hooks.HookFunction(black::Character::SetUpPlayer, [this](auto& original, foundry::GPointer<black::Character> character, std::uint32_t player)
         {
             original(character, player);
