@@ -337,7 +337,7 @@ namespace gameplay
                     }
                     const float rate = rewards->FireRate(*weapon);
                     const foundry::GPointer<float> delta(cpu.GetRegister(Register::ESP) + 4);
-                    cycle.Advance(weapon.GetAddress(), weapon->Primary->Rounds, weapon->Primary->Data->ShotInterval, rate, *rig->Palette, *delta);
+                    cycle.Advance(weapon.GetAddress(), weapon->Definition ? weapon->Definition->Name : 0, weapon->Primary->Rounds, weapon->Primary->Data->ShotInterval, rate, *rig->Palette, *delta);
                 });
             }
 

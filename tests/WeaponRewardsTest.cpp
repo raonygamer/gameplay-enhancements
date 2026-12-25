@@ -3,6 +3,8 @@
 
 #include <multiplayer/Reserves.hpp>
 
+#include <cmath>
+
 /// @return Zero if difficulty switches are independent and refills preserve larger reserves.
 int main()
 {
@@ -140,31 +142,63 @@ int main()
     clip.Frames = 20.f;
     constexpr float Step = 1.f / 30.f;
     float delta = Step;
-    cycle.Advance(1, 14, Glock.Player.ShotInterval, 1.33f, clip, delta);
+    cycle.Advance(1, 0, 14, Glock.Player.ShotInterval, 1.33f, clip, delta);
     if (delta != Step * 1.33f)
         return 13;
     clip.Cursor = 17.f;
     delta = Step;
-    cycle.Advance(1, 14, Glock.Player.ShotInterval, 1.33f, clip, delta);
+    cycle.Advance(1, 0, 14, Glock.Player.ShotInterval, 1.33f, clip, delta);
     if (clip.Cursor != 17.f)
         return 14;
     delta = Step;
-    cycle.Advance(1, 13, Glock.Player.ShotInterval, 1.33f, clip, delta);
+    cycle.Advance(1, 0, 13, Glock.Player.ShotInterval, 1.33f, clip, delta);
     if (clip.Cursor != 0.f)
         return 15;
     clip.Cursor = 8.f;
     delta = Step;
-    cycle.Advance(2, 3, Glock.Player.ShotInterval, 1.33f, clip, delta);
+    cycle.Advance(2, 0, 3, Glock.Player.ShotInterval, 1.33f, clip, delta);
     if (clip.Cursor != 8.f)
         return 16;
     clip.Frames = 122.f;
     delta = Step;
-    cycle.Advance(2, 2, .071f / 1.33f, 1.33f, clip, delta);
+    cycle.Advance(2, 0, 2, .071f / 1.33f, 1.33f, clip, delta);
     if (clip.Cursor != 8.f || delta != Step * 1.33f)
         return 17;
     delta = Step;
-    cycle.Advance(2, 1, .071f, 1.f, clip, delta);
+    cycle.Advance(2, 0, 1, .071f, 1.f, clip, delta);
     if (clip.Cursor != 8.f || delta != Step)
         return 18;
+    // The AK and M249 use different authored impulses. At 30 FPS
+    // the upgraded AK actually consumes a round every two ticks.
+    constexpr auto AK = *black::ResourceKey::Encode("BG1_AK1");
+    constexpr auto Heavy = *black::ResourceKey::Encode("BG1_HVY");
+    static_assert(black::FirstPersonFile::ShotStride(*black::ResourceKey::Encode("BG1_SNR")) == 0);
+    for (unsigned shot = 0; shot < 45; ++shot)
+    {
+        const auto rounds = static_cast<std::uint16_t>(59u - shot);
+        const float first = static_cast<float>(shot % 20) * 6.f;
+        delta = Step;
+        cycle.Advance(3, AK, rounds, .071f / 1.33f, 1.33f, clip, delta);
+        if (clip.Cursor != first || std::abs(delta * 60.f - 2.f) > .001f)
+            return 19;
+        clip.Cursor += delta * 60.f;
+        for (unsigned step = 0; step < 3; ++step)
+        {
+            delta = Step;
+            cycle.Advance(3, AK, rounds, .071f / 1.33f, 1.33f, clip, delta);
+            clip.Cursor += delta * 60.f;
+            if (clip.Cursor > first + 6.f || clip.Cursor <= first + 2.f)
+                return 20;
+        }
+    }
+    clip.Frames = 162.f;
+    delta = 1.f / 15.f;
+    cycle.Advance(4, Heavy, 100, .1f / 1.33f, 1.33f, clip, delta);
+    if (clip.Cursor != 0.f || std::abs(delta * 60.f - 4.f) > .001f)
+        return 21;
+    delta = 1.f / 120.f;
+    cycle.Advance(4, Heavy, 99, .1f / 1.33f, 1.33f, clip, delta);
+    if (clip.Cursor != 8.f || !(delta > 0.f && delta * 60.f < 1.f))
+        return 22;
     return 0;
 }
