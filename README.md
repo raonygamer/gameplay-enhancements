@@ -97,7 +97,7 @@ Silver and the five ammo switches default to On. Locked rewards appear grayed ou
 
 The other 16 weapons start on **Global**. Set a weapon to **Off** to keep its original zoom even when Maximum Zoom is active, or pick a separate multiplier. All finishes and the suppressed version share the same setting. **Defaults** resets only this page.
 
-**Iron Sights** hides the HUD dot while aiming with the Glock 19, DC3 Elite, .357 Magnum, MP5, Uzi, MAC-10 Elite, AK-47, G36C, both M16 variants, M249, Remington 870 and SPAS-12. The gun moves off the sights to cycle the pump and comes back up if you keep holding aim. Aim just above the front post. With a suppressor on either pistol, aim just above the top of the suppressor. The dot returns when you release aim. Turn Iron Sights off to use BLACK’s original zoom pose and dot on all weapons.
+**Iron Sights** hides the HUD dot while aiming with the Glock 19, DC3 Elite, .357 Magnum, MP5, Uzi, MAC-10 Elite, AK-47, G36C, both M16 variants, M249, Remington 870 and SPAS-12. The gun moves off the sights to cycle the pump and comes back up if you keep holding aim. Aim just above the front post. With a suppressor on either pistol, aim just above the top of the suppressor. Reloading, throwing a grenade or striking lowers the sights even if you press aim as the last round fires. The dot returns when you release aim. Turn Iron Sights off to use BLACK’s original zoom pose and dot on all weapons.
 
 Spent cases leave the animated ejection port as the weapon moves into and out of aim. BLACK handles their flight and spin.
 
@@ -191,7 +191,7 @@ A save without this file loads with INSANE unplayed, and the next save writes it
 
 ## Install
 
-For Gameplay+ 0.8.74, use bRunner 1.0.468 with bFoundry 1.1.370 and bMultiplayer 0.1.67. Install the same versions on every machine. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Muzzle Blast requires bRunner 1.0.452 or newer and its matching bFoundry. Earlier sample banks consume the console memory needed to reopen the menu video, so Gameplay+ leaves the original gunfire in place on those builds. Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
+Gameplay+ 0.8.75 was tested with bRunner 1.0.469, bFoundry 1.1.372 and bMultiplayer 0.1.74. Install the same versions on every machine. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Muzzle Blast requires bRunner 1.0.452 or newer and its matching bFoundry. Earlier sample banks consume the console memory needed to reopen the menu video, so Gameplay+ leaves the original gunfire in place on those builds. Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
 
 ## Build
 

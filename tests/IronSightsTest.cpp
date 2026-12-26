@@ -490,6 +490,40 @@ int main()
         if (!Centred(pose, rifle, rear) || !Centred(pose, rifle, front))
             return 50;
     }
+    // Re-aiming one frame before the last round cycles into auto-reload
+    // can leave the native aim flag set throughout the entire clip. Verify
+    // that the root follows the earlier resting pose as the zoom fades.
+    constexpr black::MuzzleTransform Loading = {
+        { .5163f, .5471f, -.6587f }, { -.6833f, .7268f, .0681f }, { .5161f, .4151f, .7491f }, { .2573f, .111f, .6287f }
+    };
+    using Request = black::AnimationRequest;
+    for (const auto name : { "BG1_SHG", "BG1_SH5", "BG1_RM1", "BG1_RM5", "BG1_GK1", "BG1_AK1" })
+    {
+        const auto model = *black::ResourceKey::Encode(name);
+        const float original = name[4] == 'S' || name[4] == 'R' ? 1.f : 1.5f;
+        if (sights.Zoom(model, original, Request::Fire) != sights.Zoom(model, original))
+            return 57;
+        for (const auto action : { Request::Reload, Request::Throw, Request::Strike })
+        {
+            if (sights.Zoom(model, original, action) != 1.f || sights.Zoom(0, 2.f, action) != 2.f)
+                return 58;
+            sights.Reset();
+            pose = Identity;
+            sights.Apply(26.f, 9, model, true, 1.f, rifle, pose);
+            const auto rest = pose;
+            pose = Identity;
+            sights.Apply(26.03f, 9, model, true, 1.f, Loading, pose, false, {}, 1.f, action);
+            if (sights.IsAiming() || pose.Position != rest.Position || pose.Forward != rest.Forward || pose.Right != rest.Right)
+                return 59;
+            pose = Identity;
+            sights.Apply(26.13f, 9, model, true, 0.f, Loading, pose, false, {}, 1.f, action);
+            if (sights.IsAiming() || pose.Position != Identity.Position || pose.Forward != Identity.Forward)
+                return 60;
+            sights.Apply(27.f, 9, model, true, 1.f, rifle, pose);
+            if (!sights.IsAiming() || pose.Position != rest.Position || pose.Forward != rest.Forward)
+                return 61;
+        }
+    }
     // Compare the sight picture at equal distances, independent of frame rate.
     constexpr black::Vector4 GlockNotch = { .00002f, .01207817f, -.19937717f };
     constexpr black::Vector4 GlockPost = { .00002f, .01131817f, -.02917217f };

@@ -15,6 +15,14 @@ namespace gameplay
         /// Locations measured in metres in the first-person mesh.
         using Point = std::array<float, 3>;
 
+        /// @param action BLACK's current first-person animation request.
+        /// @return Whether the hands have left the firing pose.
+        constexpr bool Handling(std::uint32_t action) noexcept
+        {
+            using Request = black::AnimationRequest;
+            return action == Request::Reload || action == Request::Throw || action == Request::Strike;
+        }
+
         /// @param t Normalized zoom or recovery time.
         /// @return Interpolation weight with flat endpoints.
         float Smooth(float t) noexcept
@@ -278,8 +286,10 @@ namespace gameplay
         }
     }
 
-    float IronSights::Zoom(std::uint64_t model, float original) noexcept
+    float IronSights::Zoom(std::uint64_t model, float original, std::uint32_t action) noexcept
     {
+        if (Handling(action))
+            return original != 1.f && Find(model, false) ? 1.f : original;
         if (original == 1.f)
         {
             const auto* line = Find(model, false);
@@ -391,9 +401,17 @@ namespace gameplay
         return true;
     }
 
-    void IronSights::Apply(float time, std::uint32_t weapon, std::uint64_t model, bool aiming, float zoom, const black::MuzzleTransform& muzzle, black::MuzzleTransform& pose, bool suppressed, const black::Vector4& feet, float strength) noexcept
+    void IronSights::Apply(float time, std::uint32_t weapon, std::uint64_t model, bool aiming, float zoom, const black::MuzzleTransform& muzzle, black::MuzzleTransform& pose, bool suppressed, const black::Vector4& feet, float strength, std::uint32_t action) noexcept
     {
         aligned = false;
+        const bool handling = Handling(action);
+        if (handling)
+        {
+            // A last-round reload can start with aim still held. Fade from the
+            // last shot without using the turning receiver as the new sight line.
+            aiming = false;
+            fired = -1.f;
+        }
         const auto* line = Find(model, suppressed);
         if (!weapon || !line || (!(zoom > 0.f) && !line->Kick.Pump))
         {
@@ -402,7 +420,7 @@ namespace gameplay
         }
         if (owner != weapon || key != model || hasSuppressor != suppressed || time < last)
         {
-            if (!aiming && !line->Kick.Pump)
+            if (!aiming && (handling || !line->Kick.Pump))
             {
                 Reset();
                 return;
@@ -440,7 +458,7 @@ namespace gameplay
             // The title's exponential zoom-out can settle a few ulps above 1x.
             if (!(zoom > .0001f))
             {
-                if (!active)
+                if (!active && !handling)
                 {
                     elevation = muzzle.Forward[1];
                     origin = muzzle.Position;

@@ -372,7 +372,7 @@ namespace gameplay
                 page->Add(controls.Page.MakeRow(WeaponSettings::Motion), 800);
                 page->Add(controls.Page.MakeRow(WeaponSettings::Sights), 810);
                 ObserveSightMeshes(context, code);
-                ObserveShotgunAim(context, code);
+                ObserveAimTransitions(context, code);
                 ObserveEjection(context, code);
                 // The reticle update blends two layers. XMM0 holds each layer's
                 // final opacity just before the store at 0x139F2E. BLACK already
@@ -412,7 +412,7 @@ namespace gameplay
                     }
                     const float zoom = (local.Carried.Zoom - 1.f) / (target - 1.f);
                     const float strength = float(controls.Page.Value(WeaponSettings::Motion)) * .01f;
-                    sights.Apply(world->Timer.Time, weapon.GetAddress(), weapon->Definition->Name, weapon->Aiming, zoom, local.Rig->Muzzle->Local, *root, weapon->Suppressed, local.Position, strength);
+                    sights.Apply(world->Timer.Time, weapon.GetAddress(), weapon->Definition->Name, weapon->Aiming, zoom, local.Rig->Muzzle->Local, *root, weapon->Suppressed, local.Position, strength, local.FireRequest);
                 });
             }
 
@@ -445,16 +445,17 @@ namespace gameplay
 
             /// @param context Hooks for the lifetime of the mod.
             /// @param code Search for the two zoom decisions and the idle animation selector.
-            void ObserveShotgunAim(foundry::ModContext& context, const foundry::game::CodeSearch& code)
+            void ObserveAimTransitions(foundry::ModContext& context, const foundry::game::CodeSearch& code)
             {
-                // BLACK drops aim when the requested zoom is unity. Override the
-                // local registers only, leaving the shared definition intact.
+                // BLACK drops aim when the requested zoom is unity. Let it
+                // release the weapon naturally during a reload, even when the
+                // aim button went down on the last tick of a firing action.
                 constexpr foundry::game::CodeSite Sites[] = {
                     { { 0x001BB143 }, "0F 2E D1 9F F6 C4 44 0F 8B 12 01 00 00 8A 99 07 01 00 00 84 DB" },
                     { { 0x001BB258 }, "F3 0F 10 92 B4 00 00 00 EB DC 0F 2F C1 C6 81 05 01 00 00 00" },
                     { { 0x0017B8F5 }, "84 DB 5B 74 34 8B 92 F4 00 00 00 66 83 7A 18 00 68 ? ? ? ?" }
                 };
-                if (!foundry::game::Present(code, "shotgun aim", Sites))
+                if (!foundry::game::Present(code, "weapon aim", Sites))
                     return;
                 // The shotgun banks have no aimed idle (S_190/S_191).
                 // A failed lookup leaves the last firing clip looping. Select
@@ -480,17 +481,19 @@ namespace gameplay
                         return;
                     const auto weapon = world->Local.Carried.Weapon;
                     if (!weapon || weapon.GetAddress() != cpu.GetRegister(bjit::guest::Register::ECX) ||
-                        !weapon->Optics || weapon->Optics->Scoped || weapon->Optics->Zoom != 1.f ||
+                        !weapon->Optics || weapon->Optics->Scoped ||
                         !weapon->Definition || !controls.Page.IsEnabled(WeaponSettings::Sights))
                         return;
-                    const float target = IronSights::Zoom(weapon->Definition->Name, 1.f);
-                    if (target == 1.f)
-                        return;
+                    const float original = weapon->Optics->Zoom;
+                    const float target = IronSights::Zoom(weapon->Definition->Name, original, world->Local.FireRequest);
                     if (!advance)
                     {
-                        cpu.GetXMM(2).F32[0] = target;
+                        if (target != original)
+                            cpu.GetXMM(2).F32[0] = target;
                         return;
                     }
+                    if (original != 1.f || target == 1.f)
+                        return;
                     // The original reload of 1x now takes the "already at zoom"
                     // branch. Supply one capped step before bFoundry scales it
                     // by frame time, including frames longer than a retail tick.

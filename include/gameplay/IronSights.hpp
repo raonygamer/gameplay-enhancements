@@ -14,8 +14,9 @@ namespace gameplay
 
         /// @param model First-person resource key.
         /// @param original Magnification in the title's shared optics.
+        /// @param action Current animation request, or zero for the full aiming distance.
         /// @return Target magnification for an unscoped local weapon.
-        static float Zoom(std::uint64_t model, float original) noexcept;
+        static float Zoom(std::uint64_t model, float original, std::uint32_t action = 0) noexcept;
 
         /// @param time Time of an accepted shot in simulation seconds.
         /// @param weapon Instance that fired.
@@ -34,9 +35,10 @@ namespace gameplay
         /// @param suppressed Whether the current weapon has a suppressor fitted.
         /// @param feet Local character position in metres, independent of the camera and weapon animations.
         /// @param strength Weapon Motion setting, one at 100%.
+        /// @param action Weapon animation that owns the current frame.
         /// @note At 0x1E6757 the local muzzle follows the weapon root. Aligning that
         /// frame preserves independent slide, hammer and cylinder animations.
-        void Apply(float time, std::uint32_t weapon, std::uint64_t model, bool aiming, float zoom, const black::MuzzleTransform& muzzle, black::MuzzleTransform& pose, bool suppressed = false, const black::Vector4& feet = {}, float strength = 1.f) noexcept;
+        void Apply(float time, std::uint32_t weapon, std::uint64_t model, bool aiming, float zoom, const black::MuzzleTransform& muzzle, black::MuzzleTransform& pose, bool suppressed = false, const black::Vector4& feet = {}, float strength = 1.f, std::uint32_t action = 0) noexcept;
 
         /// Places a newly ejected case at the port of the last displayed weapon.
         /// @param time Simulation time of the ejection event.
