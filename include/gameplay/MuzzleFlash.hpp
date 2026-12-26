@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <gameplay/FlashProjection.hpp>
 #include <gameplay/FlashTarget.hpp>
 #include <gameplay/PumpGrip.hpp>
@@ -20,7 +22,7 @@
 namespace gameplay
 {
     /// Draws weapon flashes with the depth of the world and the first-person model.
-    class MuzzleFlash final : private foundry::host::nv2a::SceneObserver
+    class GAMEPLAY_API MuzzleFlash final : private foundry::host::nv2a::SceneObserver
     {
     public:
         /// The accepted-shot reset at the end of the first-person flash setup.

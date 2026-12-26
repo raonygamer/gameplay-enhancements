@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <runner/package/Path.hpp>
 
 #include <foundry/host/render/DrawTypes.hpp>
@@ -13,7 +15,7 @@
 namespace gameplay
 {
     /// Subdivision instructions for the live first-person Glock. No player or model data is held in the package.
-    class GlockMesh
+    class GAMEPLAY_API GlockMesh
     {
     public:
         /// @param pixel Decoded BGRA8 world atlas texel.

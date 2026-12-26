@@ -1,11 +1,13 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <foundry/host/shader/nv2a/ShaderInterface.hpp>
 
 namespace gameplay
 {
     /// Finite viewing window and collimated markings on the P90.
-    struct RingSight
+    struct GAMEPLAY_API RingSight
     {
         /// Four-component row of BLACK's vertex program.
         using Vector = foundry::host::shader::nv2a::Vec4;

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <runner/package/Path.hpp>
 
 #include <gameplay/GlockMesh.hpp>
@@ -25,7 +27,7 @@ namespace gameplay
     };
 
     /// Supplies the first-person mesh and matching maps together, before scene capture.
-    class WeaponMaterials
+    class GAMEPLAY_API WeaponMaterials
     {
     public:
         /// @param renderer Recording service owned by the runner.

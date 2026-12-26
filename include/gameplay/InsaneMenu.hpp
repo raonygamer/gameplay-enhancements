@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <gameplay/InsaneProgress.hpp>
 #include <gameplay/InsaneRun.hpp>
 
@@ -19,7 +21,7 @@ namespace gameplay
     ///
     /// @note Handlers run on the title's thread as the pages publish their events. Its texts are the mod's
     ///       translations, which the mod attaches.
-    class InsaneMenu
+    class GAMEPLAY_API InsaneMenu
     {
     public:
         static constexpr std::string_view ChoiceID = "gameplay-enhancements/insane";   ///< The difficulty row's ID.

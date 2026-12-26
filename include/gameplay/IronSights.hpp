@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <foundry/black/Muzzle.hpp>
 
 #include <cstdint>
@@ -7,7 +9,7 @@
 namespace gameplay
 {
     /// Aligns a first-person weapon's iron sights and retains its firing animation.
-    class IronSights
+    class GAMEPLAY_API IronSights
     {
     public:
         static constexpr float ShotgunZoom = 1.2f; ///< Full aim travel for both pump actions.

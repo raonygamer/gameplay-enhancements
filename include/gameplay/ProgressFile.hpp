@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <gameplay/Completion.hpp>
 
 #include <foundry/black/Profile.hpp>
@@ -19,7 +21,7 @@ namespace gameplay
     ///
     /// It holds each slot's INSANE missions, never the game's, and takes the size and signature of the save's own
     /// file, so that the game's routines write, sign, read and check it as they do theirs.
-    struct ProgressFile
+    struct GAMEPLAY_API ProgressFile
     {
         /// File name in the save's folder, a single word like the save's own file.
         static constexpr std::string_view Name = "GameplayEnhancements";
@@ -54,5 +56,5 @@ namespace gameplay
     ///
     /// @note The reset zeroes each entry and writes Unplayed to its result (0x1F5519 to 0x1F5530).
     /// @return Eight unplayed missions.
-    InsaneMissions UnplayedMissions() noexcept;
+    GAMEPLAY_API InsaneMissions UnplayedMissions() noexcept;
 }

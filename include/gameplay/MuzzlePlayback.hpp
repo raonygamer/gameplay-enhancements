@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <gameplay/ProjectileTable.hpp>
 
 #include <foundry/GPointer.hpp>
@@ -16,7 +18,7 @@ namespace gameplay
 {
     /// Replaces only the samples in BLACK's outgoing weapon requests. The game owns the channels,
     /// the travel delay, spatial routing and mixer groups.
-    class MuzzlePlayback
+    class GAMEPLAY_API MuzzlePlayback
     {
     public:
         /// The report, bass layer, AI playback, burst selection and both AI range gates.

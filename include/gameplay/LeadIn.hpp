@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <cstdint>
 #include <span>
 
@@ -10,7 +12,7 @@ namespace gameplay
     /// Some of the game's recordings carry a delay of their own: its bullet hits on bodies stay near silence for 114
     /// to 178 ms, where its hits on stone or wood start within a few. Whoever plays such a recording at the time its
     /// sound should be heard plays it that much late.
-    struct LeadIn
+    struct GAMEPLAY_API LeadIn
     {
         /// The share of a recording's peak its sound is heard from: 20 dB below it.
         static constexpr float AudibleShare = 0.1f;

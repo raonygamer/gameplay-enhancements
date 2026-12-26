@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <cstddef>
 #include <span>
 
@@ -14,7 +16,7 @@ namespace gameplay
     ///
     /// @note A far-field theory: it overstates the peak a few calibres from the path, where the shock has not yet
     ///       formed its N.
-    struct NWave
+    struct GAMEPLAY_API NWave
     {
         float Peak;     ///< The peak overpressure, in pascals.
         float Duration; ///< Seconds from the front shock to the rear one.

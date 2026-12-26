@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <gameplay/InsaneRun.hpp>
 
 #include <foundry/GPointer.hpp>
@@ -25,7 +27,7 @@ namespace gameplay
     ///
     /// @note Runs on the title's thread. The game makes the player's character once, as it starts, and empties its
     ///       slots at each respawn, a mission's first included.
-    class ThirdSlot
+    class GAMEPLAY_API ThirdSlot
     {
     public:
         /// The instructions it hooks, and those it goes on at, in the order Sites lists them.

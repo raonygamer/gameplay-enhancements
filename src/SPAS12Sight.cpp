@@ -1,6 +1,6 @@
 #include <gameplay/SightMesh.hpp>
 
-#include "SightStrip.hpp"
+#include <gameplay/SightStrip.hpp>
 
 #include <algorithm>
 #include <cmath>

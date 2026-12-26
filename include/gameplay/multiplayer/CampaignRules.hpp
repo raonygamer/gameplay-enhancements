@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <multiplayer/API.hpp>
 
 #include <optional>
@@ -16,7 +18,7 @@ namespace gameplay::network
     };
 
     /// Host campaign choices scoped to a session and destination.
-    class CampaignRules
+    class GAMEPLAY_API CampaignRules
     {
     public:
         /// @param service bMultiplayer service borrowed through shutdown.

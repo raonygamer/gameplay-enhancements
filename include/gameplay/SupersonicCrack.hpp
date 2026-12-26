@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <gameplay/Air.hpp>
 #include <gameplay/CrackSound.hpp>
 #include <gameplay/MuzzlePlayback.hpp>
@@ -47,7 +49,7 @@ namespace gameplay
     /// @note Runs on the title's threads. Without the waves, outside a mission or with the level's sound memory
     ///       full, every bullet-by plays as the game plays it. Held cracks go when the level changes, when its
     ///       clock goes back, and when the sound memory is set up again. Its settings are the mod's settings file.
-    class SupersonicCrack
+    class GAMEPLAY_API SupersonicCrack
     {
     public:
         /// The instructions it hooks, in the order its sites list them.

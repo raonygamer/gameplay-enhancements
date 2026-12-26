@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <gameplay/InsaneProgress.hpp>
 
 #include <foundry/HookGroup.hpp>
@@ -23,7 +25,7 @@ namespace gameplay
     /// menu.
     ///
     /// @note Runs on the title's thread.
-    class InsaneRun
+    class GAMEPLAY_API InsaneRun
     {
     public:
         /// The instructions it hooks, and those it goes on at, in the order Sites lists them.

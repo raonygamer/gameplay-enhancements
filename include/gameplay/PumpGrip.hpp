@@ -1,12 +1,14 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <foundry/host/render/DrawTypes.hpp>
 #include <foundry/host/shader/nv2a/ShaderInterface.hpp>
 
 namespace gameplay
 {
     /// Fits the support hand to the SPAS fore-end while it carries the pump.
-    class PumpGrip
+    class GAMEPLAY_API PumpGrip
     {
     public:
         /// Number of indices in either first-person SPAS arm strip.

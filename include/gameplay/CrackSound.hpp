@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <gameplay/NWave.hpp>
 
 #include <cstdint>
@@ -12,7 +14,7 @@ namespace gameplay
     /// An N wave of height P and duration T has exposure P²T/3. The channel gain tracks
     /// that exposure. The renderer varies echo density with pulse duration so a short
     /// shock retains its energy without changing the time between its two edges.
-    struct CrackSound
+    struct GAMEPLAY_API CrackSound
     {
         /// Time in seconds used to calibrate the playback level of short shocks.
         static constexpr float ReferenceDuration = 0.001f;

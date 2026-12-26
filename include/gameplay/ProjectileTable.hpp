@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <runner/package/Path.hpp>
 
 #include <atomic>
@@ -19,9 +21,21 @@ namespace gameplay
     /// The table is a JSON object whose "weapons" object maps a weapon's name in the game, as BG1_PST, to an
     /// object with its "speed" in metres per second, optionally the bullet's "diameter" and "length" in millimetres,
     /// both or neither, an optional "round" for muzzle audio and an optional human-readable "name".
-    class ProjectileTable
+    class GAMEPLAY_API ProjectileTable
     {
     public:
+        /// Starts without projectile records.
+        ProjectileTable() = default;
+        /// Transfers the table and its per-weapon logging state.
+        ProjectileTable(ProjectileTable&&) = default;
+        /// Replaces the table with another owner's records.
+        /// @return This table after the transfer.
+        ProjectileTable& operator=(ProjectileTable&&) = default;
+        /// Per-weapon atomic flags cannot be copied.
+        ProjectileTable(const ProjectileTable&) = delete;
+        /// Each weapon's logging state has one owner.
+        ProjectileTable& operator=(const ProjectileTable&) = delete;
+
         /// Where the table is in the mod's folder.
         static constexpr std::string_view Asset = "assets/projectiles.json";
 

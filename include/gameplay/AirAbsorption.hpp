@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <gameplay/Air.hpp>
 
 #include <foundry/HookGroup.hpp>
@@ -24,7 +26,7 @@ namespace gameplay
     /// @note Runs on the title's thread that moves the voices, under the mixer's lock. Every voice the game moves
     ///       is one it placed in the world, whether the library places it or the game pans it; a voice the game
     ///       does not move loses nothing. Its buffer, and the loss with it, lasts as long as its sound.
-    class AirAbsorption
+    class GAMEPLAY_API AirAbsorption
     {
     public:
         /// The instruction it hooks: where the voices' frame update, its voice's Flags in EBP and its

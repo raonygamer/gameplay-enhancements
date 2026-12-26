@@ -191,9 +191,11 @@ A save without this file loads with INSANE unplayed, and the next save writes it
 
 ## Install
 
-Gameplay+ 0.8.78 requires bRunner 1.1.1, bFoundry 1.2.1 and bMultiplayer 0.1.77. Use matching builds on every machine. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Place the package in `mods/` or choose **Mods → Installed → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
+Gameplay+ 0.8.79 requires bRunner 1.1.1, bFoundry 1.2.1 and bMultiplayer 0.1.77. Use matching builds on every machine. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Place the package in `mods/` or choose **Mods → Installed → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
 
 ## Build
+
+Link `GameplayEnhancements::SDK` to use [SightStrip](include/gameplay/SightStrip.hpp) and [CampaignRules](include/gameplay/multiplayer/CampaignRules.hpp) from another native mod. Declare the mod dependency in your manifest so the loader starts it first. Build against the same SDK revision and toolchain as the installed library.
 
 Place bRunner with its submodules beside this checkout or set `BRUNNER_SOURCE_DIR`. Use the bFoundry headers from that checkout. Place bMultiplayer 0.1.67 beside this repository or set `BMULTIPLAYER_SOURCE_DIR`. The build compiles and embeds both shader stages with `glslc` from PATH, `VULKAN_SDK` or the Android NDK under `ANDROID_NDK_HOME`.
 

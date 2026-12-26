@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.8.78 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.8.79 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
@@ -14,7 +14,7 @@ endif()
 foundry_mods_dir(mods)
 set(package "${mods}/gameplay-enhancements")
 
-add_library(gameplay STATIC
+add_library(gameplay OBJECT
     src/AK47Sight.cpp
     src/Air.cpp
     src/Completion.cpp
@@ -42,6 +42,7 @@ add_library(gameplay STATIC
     src/SniperShot.cpp
     src/WeaponMotion.cpp)
 target_link_libraries(gameplay PUBLIC bFoundry::SDK)
+target_compile_definitions(gameplay PRIVATE GAMEPLAY_BUILD)
 target_compile_features(gameplay PUBLIC cxx_std_23)
 target_include_directories(gameplay PUBLIC include)
 set_target_properties(gameplay PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
@@ -95,7 +96,10 @@ configure_file(assets/projectiles.json "${package}/assets/projectiles.json" COPY
 configure_file(LICENSE "${package}/LICENSE" COPYONLY)
 set_property(TARGET GameplayEnhancements APPEND PROPERTY LINK_DEPENDS "${package}/mod.json" "${package}/assets/translations/menu.json"
     "${package}/assets/projectiles.json" "${package}/assets/guns.json" "${package}/LICENSE")
-target_link_libraries(GameplayEnhancements PRIVATE gameplay bMultiplayer::SDK)
+add_library(GameplayEnhancements::SDK ALIAS GameplayEnhancements)
+target_include_directories(GameplayEnhancements PUBLIC include)
+target_compile_definitions(GameplayEnhancements PRIVATE GAMEPLAY_BUILD)
+target_link_libraries(GameplayEnhancements PRIVATE gameplay PUBLIC bFoundry::SDK bMultiplayer::SDK)
 set_target_properties(GameplayEnhancements PROPERTIES SKIP_BUILD_RPATH ON CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 if(NOT MSVC)
     target_compile_options(GameplayEnhancements PRIVATE -Wall -Wextra -Wpedantic -Werror=shadow -Wno-missing-field-initializers)
@@ -112,37 +116,42 @@ add_custom_command(TARGET GameplayEnhancements POST_BUILD
 brunner_test_option(GAMEPLAY_BUILD_TESTS "Build Gameplay+ tests")
 if(GAMEPLAY_BUILD_TESTS)
     enable_testing()
-    brunner_add_test(gameplay-campaign-rules tests/CampaignRulesTest.cpp
-        SOURCES src/multiplayer/CampaignRules.cpp
-        INCLUDES include "$<TARGET_PROPERTY:bMultiplayer::SDK,INTERFACE_INCLUDE_DIRECTORIES>")
-    brunner_add_test(gameplay-iron-sights tests/IronSightsTest.cpp LIBRARIES gameplay)
-    brunner_add_test(gameplay-weapon-rewards tests/WeaponRewardsTest.cpp
-        LIBRARIES gameplay
-        INCLUDES "$<TARGET_PROPERTY:bMultiplayer::SDK,INTERFACE_INCLUDE_DIRECTORIES>")
-    brunner_add_test(gameplay-lean tests/LeanTest.cpp LIBRARIES gameplay)
+    brunner_add_test(gameplay-campaign-rules tests/CampaignRulesTest.cpp LIBRARIES GameplayEnhancements::SDK)
+    brunner_add_test(gameplay-iron-sights tests/IronSightsTest.cpp LIBRARIES GameplayEnhancements::SDK)
+    brunner_add_test(gameplay-weapon-rewards tests/WeaponRewardsTest.cpp LIBRARIES GameplayEnhancements::SDK)
+    brunner_add_test(gameplay-lean tests/LeanTest.cpp LIBRARIES GameplayEnhancements::SDK)
     brunner_add_test(gameplay-glock-mesh tests/GlockMeshTest.cpp
-        LIBRARIES gameplay
+        LIBRARIES GameplayEnhancements::SDK
         ARGUMENT "${CMAKE_CURRENT_SOURCE_DIR}/assets/textures/glock.uv")
-    brunner_add_test(gameplay-sight-mesh tests/SightMeshTest.cpp LIBRARIES gameplay)
-    brunner_add_test(gameplay-world-sight tests/WorldSightTest.cpp LIBRARIES gameplay)
-    brunner_add_test(gameplay-ring-sight tests/RingSightTest.cpp LIBRARIES gameplay)
-    brunner_add_test(gameplay-pump-grip tests/PumpGripTest.cpp LIBRARIES gameplay)
-    brunner_add_test(gameplay-weapon-motion tests/WeaponMotionTest.cpp LIBRARIES gameplay)
-    brunner_add_test(gameplay-flash-projection tests/FlashProjectionTest.cpp LIBRARIES gameplay)
-    brunner_add_test(gameplay-completion tests/CompletionTest.cpp LIBRARIES gameplay)
-    brunner_add_test(gameplay-progress-file tests/ProgressFileTest.cpp LIBRARIES gameplay)
+    brunner_add_test(gameplay-sight-mesh tests/SightMeshTest.cpp LIBRARIES GameplayEnhancements::SDK)
+    brunner_add_test(gameplay-world-sight tests/WorldSightTest.cpp LIBRARIES GameplayEnhancements::SDK)
+    brunner_add_test(gameplay-ring-sight tests/RingSightTest.cpp LIBRARIES GameplayEnhancements::SDK)
+    brunner_add_test(gameplay-pump-grip tests/PumpGripTest.cpp LIBRARIES GameplayEnhancements::SDK)
+    brunner_add_test(gameplay-weapon-motion tests/WeaponMotionTest.cpp LIBRARIES GameplayEnhancements::SDK)
+    brunner_add_test(gameplay-flash-projection tests/FlashProjectionTest.cpp LIBRARIES GameplayEnhancements::SDK)
+    brunner_add_test(gameplay-completion tests/CompletionTest.cpp LIBRARIES GameplayEnhancements::SDK)
+    brunner_add_test(gameplay-progress-file tests/ProgressFileTest.cpp LIBRARIES GameplayEnhancements::SDK)
     brunner_add_test(gameplay-projectile-table tests/ProjectileTableTest.cpp
-        LIBRARIES gameplay
+        LIBRARIES GameplayEnhancements::SDK
         ARGUMENT "${CMAKE_CURRENT_SOURCE_DIR}/assets/projectiles.json")
-    brunner_add_test(gameplay-delay-line tests/DelayLineTest.cpp LIBRARIES gameplay)
-    brunner_add_test(gameplay-lead-in tests/LeadInTest.cpp LIBRARIES gameplay)
-    brunner_add_test(gameplay-air tests/AirTest.cpp LIBRARIES gameplay)
-    brunner_add_test(gameplay-mach-cone tests/MachConeTest.cpp LIBRARIES gameplay)
-    brunner_add_test(gameplay-n-wave tests/NWaveTest.cpp LIBRARIES gameplay)
-    brunner_add_test(gameplay-muzzle-blast tests/MuzzleBlastTest.cpp LIBRARIES gameplay ARGUMENT "${CMAKE_CURRENT_SOURCE_DIR}/assets")
-    brunner_add_test(gameplay-crack-sound tests/CrackSoundTest.cpp LIBRARIES gameplay)
-    brunner_add_test(gameplay-sniper-shot tests/SniperShotTest.cpp LIBRARIES gameplay)
-    brunner_add_test(gameplay-slot-order tests/SlotOrderTest.cpp LIBRARIES gameplay)
+    brunner_add_test(gameplay-delay-line tests/DelayLineTest.cpp LIBRARIES GameplayEnhancements::SDK)
+    brunner_add_test(gameplay-lead-in tests/LeadInTest.cpp LIBRARIES GameplayEnhancements::SDK)
+    brunner_add_test(gameplay-air tests/AirTest.cpp LIBRARIES GameplayEnhancements::SDK)
+    brunner_add_test(gameplay-mach-cone tests/MachConeTest.cpp LIBRARIES GameplayEnhancements::SDK)
+    brunner_add_test(gameplay-n-wave tests/NWaveTest.cpp LIBRARIES GameplayEnhancements::SDK)
+    brunner_add_test(gameplay-muzzle-blast tests/MuzzleBlastTest.cpp LIBRARIES GameplayEnhancements::SDK ARGUMENT "${CMAKE_CURRENT_SOURCE_DIR}/assets")
+    brunner_add_test(gameplay-crack-sound tests/CrackSoundTest.cpp LIBRARIES GameplayEnhancements::SDK)
+    brunner_add_test(gameplay-sniper-shot tests/SniperShotTest.cpp LIBRARIES GameplayEnhancements::SDK)
+    brunner_add_test(gameplay-slot-order tests/SlotOrderTest.cpp LIBRARIES GameplayEnhancements::SDK)
     add_executable(GameplayMuzzlePreview EXCLUDE_FROM_ALL tools/MuzzlePreview.cpp)
-    target_link_libraries(GameplayMuzzlePreview PRIVATE gameplay)
+    target_link_libraries(GameplayMuzzlePreview PRIVATE GameplayEnhancements::SDK)
+    if(WIN32)
+        set_target_properties(GameplayMuzzlePreview PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/tools")
+        add_custom_command(TARGET GameplayMuzzlePreview POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different $<TARGET_RUNTIME_DLLS:GameplayMuzzlePreview> $<TARGET_FILE_DIR:GameplayMuzzlePreview>
+            COMMAND_EXPAND_LISTS VERBATIM)
+    elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        # Load the SDK libraries up front, as the runner does before it opens the mod.
+        target_link_options(GameplayMuzzlePreview PRIVATE "LINKER:--no-as-needed")
+    endif()
 endif()

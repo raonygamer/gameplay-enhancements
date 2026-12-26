@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <gameplay/InsaneProgress.hpp>
 
 #include <foundry/GPointer.hpp>
@@ -21,7 +23,7 @@ namespace gameplay
     ///
     /// @note A write of this file that fails is the save's failure, which the game reports. A read that fails
     ///       leaves the game's load as it was and INSANE unplayed, logged.
-    class ProgressSave
+    class GAMEPLAY_API ProgressSave
     {
     public:
         /// The instructions it hooks, and those it goes on at, in the order Sites lists them.

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <foundry/Mod.hpp>
 #include <foundry/black/Camera.hpp>
 #include <foundry/black/Collision.hpp>
@@ -9,7 +11,7 @@
 namespace gameplay
 {
     /// Lateral travel of the first-person eye, positive to screen right.
-    struct LeanPose
+    struct GAMEPLAY_API LeanPose
     {
         static constexpr float Reach = .42f;  ///< Maximum sideways travel in metres.
         static constexpr float Margin = .10f; ///< Clearance between the eye and the first obstruction.
@@ -60,7 +62,7 @@ namespace gameplay
     };
 
     /// Leans the local player's shared sight and weapon frame while leaving the body behind cover.
-    class Lean
+    class GAMEPLAY_API Lean
     {
     public:
         /// After the view is written, before BLACK places the weapon and tests muzzle clearance.

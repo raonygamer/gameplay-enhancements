@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <foundry/black/Physics.hpp>
 
 #include <optional>
@@ -13,7 +15,7 @@ namespace gameplay
     /// listener, r away from it. The listener hears the crack along the cone's normal: from the point of the path
     /// r tan μ short of the nearest one, where the bullet was when it sent it, at the speed of sound. A listener
     /// whose point lies before the muzzle or past where the bullet stopped hears no crack.
-    struct MachCone
+    struct GAMEPLAY_API MachCone
     {
         float Arrival;         ///< Seconds from the shot until the crack reaches the listener.
         black::Vector3 Source; ///< The point of the bullet's path the crack comes from.

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <gameplay/InsaneRun.hpp>
 
 #include <foundry/HookGroup.hpp>
@@ -20,7 +22,7 @@ namespace gameplay
     /// their damage.
     ///
     /// @note Runs on the title's threads.
-    class InsaneCombat
+    class GAMEPLAY_API InsaneCombat
     {
     public:
         /// What enemies' bullets' damage is multiplied by.

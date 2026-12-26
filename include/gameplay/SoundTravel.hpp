@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <gameplay/DelayLine.hpp>
 
 #include <foundry/GPointer.hpp>
@@ -37,7 +39,7 @@ namespace gameplay
     /// @note Runs on the title's threads. A shot is replayed only to the weapon sound that fired it, still claimed
     ///       for the same sound, and a noise heard only by the same character's brain. What a level held goes when
     ///       the level changes or its clock goes back.
-    class SoundTravel
+    class GAMEPLAY_API SoundTravel
     {
     public:
         /// The speed of sound in m/s: dry air at 20 °C.

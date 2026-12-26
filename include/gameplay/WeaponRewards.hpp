@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <gameplay/Completion.hpp>
 #include <gameplay/WeaponSettings.hpp>
 
@@ -26,7 +28,7 @@ namespace gameplay
     class WeaponMaterials;
 
     /// Controls the mission's starting weapon, finishes and ammunition rewards independently.
-    class WeaponRewards
+    class GAMEPLAY_API WeaponRewards
     {
     public:
         /// The reward decisions and weapon setup.
