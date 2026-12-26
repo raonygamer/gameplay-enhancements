@@ -5,7 +5,7 @@
 #include <foundry/host/nv2a/TextureFormat.hpp>
 
 #include <cstring>
-#include <fstream>
+#include <runner/package/Input.hpp>
 #include <stdexcept>
 
 namespace gameplay
@@ -21,9 +21,9 @@ namespace gameplay
         /// @param compressed Whether BC3 uploads are supported.
         /// @param images Output chains, with one map for colour and another for reflection data.
         /// @note The offline bake deduplicates each run of 16 BC3 blocks, including the common frame and grip.
-        void ReadMaps(const std::filesystem::path& path, WeaponFinish finish, bool compressed, std::array<std::vector<std::byte>, 2>& images)
+        void ReadMaps(const runner::package::Path& path, WeaponFinish finish, bool compressed, std::array<std::vector<std::byte>, 2>& images)
         {
-            std::ifstream file(path, std::ios::binary);
+            runner::package::Input file(path, std::ios::binary);
             file.exceptions(std::ios::badbit | std::ios::failbit);
             std::array<std::uint32_t, 4> header;
             file.read(reinterpret_cast<char*>(header.data()), sizeof(header));
@@ -70,7 +70,7 @@ namespace gameplay
         }
     }
 
-    WeaponMaterials::WeaponMaterials(foundry::host::render::Renderer& recorder, const std::filesystem::path& directory) :
+    WeaponMaterials::WeaponMaterials(foundry::host::render::Renderer& recorder, const runner::package::Path& directory) :
         renderer(recorder),
         compressed(recorder.GetCapabilities().BlockCompression),
         reader([this, path = directory / "assets" / "textures"]
@@ -136,7 +136,7 @@ namespace gameplay
         draw.Textures[0].Texture = world;
     }
 
-    void WeaponMaterials::Load(const std::filesystem::path& directory) noexcept
+    void WeaponMaterials::Load(const runner::package::Path& directory) noexcept
     {
         try
         {

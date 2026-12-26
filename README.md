@@ -191,7 +191,7 @@ A save without this file loads with INSANE unplayed, and the next save writes it
 
 ## Install
 
-Gameplay+ 0.8.75 was tested with bRunner 1.0.469, bFoundry 1.1.372 and bMultiplayer 0.1.74. Install the same versions on every machine. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Muzzle Blast requires bRunner 1.0.452 or newer and its matching bFoundry. Earlier sample banks consume the console memory needed to reopen the menu video, so Gameplay+ leaves the original gunfire in place on those builds. Choose **Mods → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
+Gameplay+ 0.8.77 requires bRunner 1.1.1, bFoundry 1.2.1 and bMultiplayer 0.1.77. Use matching builds on every machine. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Place the package in `mods/` or choose **Mods → Installed → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
 
 ## Build
 

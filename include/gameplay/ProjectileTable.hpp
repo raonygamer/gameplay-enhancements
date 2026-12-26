@@ -1,5 +1,7 @@
 #pragma once
 
+#include <runner/package/Path.hpp>
+
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -58,13 +60,13 @@ namespace gameplay
         ///
         /// @param file The table's file.
         /// @return The table, or why the file cannot be read or used.
-        static std::expected<ProjectileTable, std::string> Read(const std::filesystem::path& file);
+        static std::expected<ProjectileTable, std::string> Read(const runner::package::Path& file);
 
         /// Joins the optional muzzle catalog at startup before any shot hooks run.
         ///
         /// @param file The baked gun measurements and round-specific levels.
         /// @return Number of matched profiles or an error leaving the table unchanged.
-        std::expected<std::size_t, std::string> LoadMuzzles(const std::filesystem::path& file);
+        std::expected<std::size_t, std::string> LoadMuzzles(const runner::package::Path& file);
 
         /// @param weapon A weapon's name as the game keys it (black::WeaponDefinition::Name).
         /// @return Its projectiles, or null for a weapon the table leaves out.

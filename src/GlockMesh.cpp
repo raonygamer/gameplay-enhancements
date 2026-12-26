@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <fstream>
+#include <runner/package/Input.hpp>
 
 namespace gameplay
 {
@@ -55,9 +55,9 @@ namespace gameplay
         pixel = 0xDD000000u | (red << 16) | (red * 3 / 4 << 8) | red * 7 / 20;
     }
 
-    bool GlockMesh::Read(const std::filesystem::path& file)
+    bool GlockMesh::Read(const runner::package::Path& file)
     {
-        std::ifstream input(file, std::ios::binary);
+        runner::package::Input input(file, std::ios::binary);
         std::array<std::uint32_t, 3> header;
         if (!input.read(reinterpret_cast<char*>(header.data()), sizeof(header)) || header != std::array<std::uint32_t, 3>{ 0x32305655, 26359, StripCount })
             return false;

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <runner/package/Path.hpp>
+
 #include <foundry/host/render/DrawTypes.hpp>
 
 #include <array>
@@ -26,7 +28,7 @@ namespace gameplay
         static constexpr unsigned StripCount = 92124;
         /// @param file Authored refinement recipe.
         /// @return Whether the UV layout and refined strip are complete and usable.
-        bool Read(const std::filesystem::path& file);
+        bool Read(const runner::package::Path& file);
 
         /// @param draw Candidate first-person draw.
         /// @return Whether the draw matches the verified strip and has usable refined vertices.

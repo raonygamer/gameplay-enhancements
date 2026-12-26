@@ -1,5 +1,7 @@
 #pragma once
 
+#include <runner/package/Path.hpp>
+
 #include <gameplay/GlockMesh.hpp>
 
 #include <foundry/host/nv2a/TextureCache.hpp>
@@ -28,7 +30,7 @@ namespace gameplay
     public:
         /// @param renderer Recording service owned by the runner.
         /// @param directory Package directory containing the authored assets.
-        WeaponMaterials(foundry::host::render::Renderer& renderer, const std::filesystem::path& directory);
+        WeaponMaterials(foundry::host::render::Renderer& renderer, const runner::package::Path& directory);
         /// Joins the reader and retires recorded resources after the scene observer has detached.
         ~WeaponMaterials();
 
@@ -52,7 +54,7 @@ namespace gameplay
         };
 
         /// @param directory Texture directory, retained by the reader.
-        void Load(const std::filesystem::path& directory) noexcept;
+        void Load(const runner::package::Path& directory) noexcept;
         /// @param maps Complete colour and surface chains.
         /// @return Whether both images can be bound.
         bool Upload(const Maps& maps);
