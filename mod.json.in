@@ -12,6 +12,7 @@
     { "id": "bfoundry", "version": "^1.2.1" },
     { "id": "bmultiplayer", "version": "^0.1.77" }
   ],
+  "declared_dependencies": ["nlohmann/json"],
   "default_enabled": true,
   "reloadable": false
 }
