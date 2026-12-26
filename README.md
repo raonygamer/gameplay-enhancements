@@ -10,7 +10,7 @@ When a guest follows the host, the mission loads with the host's difficulty, wea
 
 An INSANE co-op mission uses the INSANE combat and inventory rules on both copies. Each player who has unlocked that mission on INSANE records the result separately from Black Ops. A guest who has yet to unlock it can join for practice without recording an INSANE or Black Ops clear.
 
-For local tests on Linux, stage bMultiplayer 0.1.67 or later with `BMULTIPLAYER_BUILD_SCENARIOS=ON`. The INSANE tests expect the configured host to enter the room on profile selection. Run `python3 -B tests/session.py --mods /path/to/staged/mods --case silver` to compare all 17 weapon definitions. Use `reserve-gap` to test finite reserves through missing rule updates and a full interruption. Use `retail` for a host without Gameplay+, `gold` for a completed host profile or `insane` for the active mission. Pass `--host-profiles` to load a different save on the host.
+For local tests on Linux, stage bMultiplayer 0.1.83 or later with `BMULTIPLAYER_BUILD_SCENARIOS=ON`. The INSANE tests expect the configured host to enter the room on profile selection. Run `python3 -B tests/session.py --mods /path/to/staged/mods --case silver` to compare all 17 weapon definitions. Use `reserve-gap` to test finite reserves through missing rule updates and a full interruption. Use `retail` for a host without Gameplay+, `gold` for a completed host profile or `insane` for the active mission. Pass `--host-profiles` to load a different save on the host.
 
 The `campaign` case needs a first-slot profile with all eight INSANE missions open and NORMAL initially selected. It uses separate copies, triggers the terminal objective on the host in each mission, checks the actual saved results and restarts the host with its earned Gold and a fresh guest. It skips combat. Gameplay+ tests use the same private displays and tools as bMultiplayer's live tests.
 
@@ -191,13 +191,13 @@ A save without this file loads with INSANE unplayed, and the next save writes it
 
 ## Install
 
-Gameplay+ 0.8.79 requires bRunner 1.1.1, bFoundry 1.2.1 and bMultiplayer 0.1.77. Use matching builds on every machine. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Place the package in `mods/` or choose **Mods → Installed → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
+Gameplay+ 0.8.80 requires bRunner 1.1.1, bFoundry 1.3.0 and bMultiplayer 0.1.83. Use matching builds on every machine. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Place the package in `mods/` or choose **Mods → Installed → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
 
 ## Build
 
 Link `GameplayEnhancements::SDK` to use [SightStrip](include/gameplay/SightStrip.hpp) and [CampaignRules](include/gameplay/multiplayer/CampaignRules.hpp) from another native mod. Declare the mod dependency in your manifest so the loader starts it first. Build against the same SDK revision and toolchain as the installed library.
 
-Place bRunner with its submodules beside this checkout or set `BRUNNER_SOURCE_DIR`. Use the bFoundry headers from that checkout. Place bMultiplayer 0.1.67 beside this repository or set `BMULTIPLAYER_SOURCE_DIR`. The build compiles and embeds both shader stages with `glslc` from PATH, `VULKAN_SDK` or the Android NDK under `ANDROID_NDK_HOME`.
+Place bRunner with its submodules beside this checkout or set `BRUNNER_SOURCE_DIR`. Use the bFoundry headers from that checkout. Place bMultiplayer 0.1.83 beside this repository or set `BMULTIPLAYER_SOURCE_DIR`. The build compiles and embeds both shader stages with `glslc` from PATH, `VULKAN_SDK` or the Android NDK under `ANDROID_NDK_HOME`.
 
 ```sh
 cmake --preset linux-release
