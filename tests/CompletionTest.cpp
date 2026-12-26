@@ -1,5 +1,6 @@
 #include <gameplay/Completion.hpp>
 #include <gameplay/ProgressFile.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <cstdio>
 
@@ -57,7 +58,7 @@ namespace
     }
 }
 
-int main()
+static int Run()
 {
     const gameplay::InsaneMissions none = gameplay::UnplayedMissions();
     {
@@ -120,3 +121,5 @@ int main()
     }
     return failures == 0 ? 0 : 1;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

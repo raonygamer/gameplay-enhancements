@@ -199,7 +199,8 @@ Place bRunner with its submodules beside this checkout or set `BRUNNER_SOURCE_DI
 
 ```sh
 cmake --preset linux-release
-cmake --build --preset linux-release -j "$(( $(nproc) * 4 / 5 ))" --target GameplayEnhancements GameplayCampaignRulesTests GameplayFlashProjectionTests GameplayCompletionTests GameplayProgressFileTests GameplayProjectileTableTests GameplayDelayLineTests GameplayLeadInTests GameplayAirTests GameplayMachConeTests GameplayNWaveTests GameplayCrackSoundTests GameplayMuzzleBlastTests GameplaySniperShotTests GameplaySlotOrderTests
+cmake --build --preset linux-release -j "$(( $(nproc) * 4 / 5 ))" --target GameplayEnhancements brunner-tests
+out/build/linux-release/tests/brunner-tests --list
 ctest --test-dir out/build/linux-release --output-on-failure
 ```
 

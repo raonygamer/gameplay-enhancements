@@ -1,7 +1,8 @@
 #include <gameplay/multiplayer/CampaignRules.hpp>
+#include <runner/tests/Suite.hpp>
 
 /// @return Zero if only matching host policies reach a guest.
-int main()
+static int Run()
 {
     using gameplay::network::CampaignRules;
     multiplayer::Player host = {};
@@ -90,3 +91,5 @@ int main()
     host.Difficulty = policy[4] = 1;
     return CampaignRules::Decode(policy, host) ? 19 : 0;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

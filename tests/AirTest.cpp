@@ -1,4 +1,5 @@
 #include <gameplay/Air.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <cmath>
 #include <cstdio>
@@ -29,7 +30,7 @@ namespace
 }
 
 /// @return The number of failed checks.
-int main()
+static int Run()
 {
     const gameplay::Air air;
     Check(Absorbs(air, 1000.0, 4.66), "1 kHz at 20 °C and 50 % as ISO 9613-1 lists it");
@@ -44,3 +45,5 @@ int main()
     Check(dry.GetAbsorption(5000.0) > air.GetAbsorption(5000.0), "dry air takes more of 5 kHz");
     return failures;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

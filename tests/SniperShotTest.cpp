@@ -1,4 +1,5 @@
 #include <gameplay/SniperShot.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <cmath>
 #include <cstdio>
@@ -59,7 +60,7 @@ namespace
 }
 
 /// @return The number of failed checks.
-int main()
+static int Run()
 {
     using gameplay::SniperShot;
     constexpr black::Vector4 Shooter = { 10.f, 2.f, -7.f, 1.f };
@@ -132,3 +133,5 @@ int main()
     std::fprintf(stderr, "%d failed\n", failures);
     return failures;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

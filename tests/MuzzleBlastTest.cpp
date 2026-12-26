@@ -1,4 +1,5 @@
 #include <gameplay/MuzzleBlast.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <foundry/black/ResourceKey.hpp>
 
@@ -90,7 +91,7 @@ namespace
 /// @param count Argument count.
 /// @param arguments Path to the shipped assets after the program name.
 /// @return Nonzero if any profile fails to produce a repeatable, decaying report.
-int main(int count, char** arguments)
+static int Run(int count, char** arguments)
 {
     using gameplay::MuzzleBlast;
     using gameplay::ProjectileTable;
@@ -372,3 +373,5 @@ int main(int count, char** arguments)
     }
     return 0;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run, BRUNNER_TEST_ARGUMENT);

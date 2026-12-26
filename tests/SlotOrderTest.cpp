@@ -1,4 +1,5 @@
 #include <gameplay/SlotOrder.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <array>
 #include <cstdio>
@@ -73,7 +74,7 @@ namespace
     };
 }
 
-int main()
+static int Run()
 {
     Hand hand{ { Rifle, nullptr, nullptr } };
     Check(hand.Switch() == Rifle, "one weapon stays in hand");
@@ -120,3 +121,5 @@ int main()
     }
     return failures;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

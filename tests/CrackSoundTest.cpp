@@ -1,4 +1,5 @@
 #include <gameplay/CrackSound.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <algorithm>
 #include <array>
@@ -39,7 +40,7 @@ namespace
 }
 
 /// @return The number of failed checks.
-int main()
+static int Run()
 {
     using gameplay::CrackSound;
     using gameplay::NWave;
@@ -168,3 +169,5 @@ int main()
           "the loudest coincident shocks retain headroom at 200 percent");
     return failures;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

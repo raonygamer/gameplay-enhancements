@@ -1,4 +1,5 @@
 #include <gameplay/GlockMesh.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <algorithm>
 #include <cstring>
@@ -7,7 +8,7 @@
 /// @param argc Number of arguments including the executable.
 /// @param argv Path to the packaged subdivision data follows the executable.
 /// @return Zero when the strip contains every refined face and declines an unrelated skinned draw.
-int main(int argc, char** argv)
+static int Run(int argc, char** argv)
 {
     gameplay::GlockMesh mesh;
     if (argc != 2 || !mesh.Read(argv[1]) || mesh.Vertices().size() != 26359 * 36)
@@ -50,3 +51,5 @@ int main(int argc, char** argv)
         return 7;
     return 0;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run, BRUNNER_TEST_ARGUMENT);

@@ -1,4 +1,5 @@
 #include <gameplay/IronSights.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <foundry/black/ResourceKey.hpp>
 
@@ -72,7 +73,7 @@ namespace
 }
 
 /// @return Zero for correctly aligned sights, centred recoil and unmodified fallback poses.
-int main()
+static int Run()
 {
     gameplay::IronSights sights;
     auto pose = Identity;
@@ -587,3 +588,5 @@ int main()
         return 56;
     return 0;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

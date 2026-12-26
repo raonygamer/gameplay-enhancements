@@ -1,4 +1,5 @@
 #include <gameplay/MachCone.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <cmath>
 #include <cstdio>
@@ -34,7 +35,7 @@ namespace
 }
 
 /// @return The number of failed checks.
-int main()
+static int Run()
 {
     const black::Vector3 origin = { 0.f, 0.f, 0.f };
     const black::Vector3 forward = { 1.f, 0.f, 0.f };
@@ -69,3 +70,5 @@ int main()
     Check(!gameplay::MachCone::Find(origin, forward, 0.f, Speed, beside, SoundSpeed), "a path of no length makes no crack");
     return failures;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

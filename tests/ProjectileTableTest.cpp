@@ -1,4 +1,5 @@
 #include <gameplay/ProjectileTable.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <foundry/black/ResourceKey.hpp>
 
@@ -42,7 +43,7 @@ namespace
 /// @param count Arguments.
 /// @param arguments The shipped table's path after the program's.
 /// @return The number of failed checks.
-int main(int count, char** arguments)
+static int Run(int count, char** arguments)
 {
     if (count != 2)
     {
@@ -138,3 +139,5 @@ int main(int count, char** arguments)
     Check(!gameplay::ProjectileTable::Read("/nonexistent/projectiles.json").has_value(), "a missing file is refused");
     return failures;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run, BRUNNER_TEST_ARGUMENT);

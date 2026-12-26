@@ -1,4 +1,5 @@
 #include <gameplay/SightMesh.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <foundry/black/ResourceKey.hpp>
 
@@ -108,7 +109,7 @@ namespace
 /// @param count Number of arguments.
 /// @param arguments Optional local stage model bundles containing the shotgun.
 /// @return Zero on success.
-int main(int count, char** arguments)
+static int Run(int count, char** arguments)
 {
     std::array<std::byte, 64> data = {};
     if (!SightMesh::OpenWorld({}).empty() || !SightMesh::OpenWorld(data).empty())
@@ -126,3 +127,5 @@ int main(int count, char** arguments)
             return 3;
     return 0;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

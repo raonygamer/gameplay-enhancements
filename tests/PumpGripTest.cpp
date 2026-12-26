@@ -1,9 +1,10 @@
 #include <gameplay/PumpGrip.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <cstring>
 
 /// @return Zero when the hand follows the pump, releases it and leaves the shared palette intact.
-int main()
+static int Run()
 {
     using gameplay::PumpGrip;
     using runner::shader::nv2a::VertexConstants;
@@ -48,3 +49,5 @@ int main()
         return 5;
     return 0;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

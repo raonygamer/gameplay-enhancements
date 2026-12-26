@@ -1,5 +1,6 @@
 #include <gameplay/FlashProjection.hpp>
 #include <gameplay/FlashTarget.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <foundry/black/ResourceKey.hpp>
 
@@ -62,7 +63,7 @@ namespace
     }
 }
 
-int main()
+static int Run()
 {
     CheckDepth();
     using gameplay::VentProjection;
@@ -159,3 +160,5 @@ int main()
     Check(!FlashProjection::Project(matrix, 1, 100, 1), "invalid transform");
     return failures != 0;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

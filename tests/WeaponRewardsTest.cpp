@@ -1,12 +1,13 @@
 #include <gameplay/FireCycle.hpp>
 #include <gameplay/WeaponRewards.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <multiplayer/Reserves.hpp>
 
 #include <cmath>
 
 /// @return Zero if difficulty switches are independent and refills preserve larger reserves.
-int main()
+static int Run()
 {
     using gameplay::WeaponRewards;
     using gameplay::WeaponSettings;
@@ -202,3 +203,5 @@ int main()
         return 22;
     return 0;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);
