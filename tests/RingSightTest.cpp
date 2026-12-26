@@ -10,7 +10,7 @@ static int Run()
     using gameplay::RingSight;
     using gameplay::SightMesh;
     RingSight lens;
-    std::array<RingSight::Vector, runner::shader::nv2a::ConstantRegisters> rows{};
+    std::array<RingSight::Vector, foundry::host::shader::nv2a::ConstantRegisters> rows{};
     if (lens.Project(rows))
         return 1;
     rows[10][0] = -1.5f;

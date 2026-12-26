@@ -29,9 +29,9 @@ static int Run(int argc, char** argv)
     if (triangles != 2559 * 16)
         return 4;
 
-    runner::render::DrawCall draw{};
+    foundry::host::render::DrawCall draw{};
     draw.Count = mesh.OriginalCount;
-    draw.Pipeline.PrimitiveTopology = runner::render::Topology::TriangleStrip;
+    draw.Pipeline.PrimitiveTopology = foundry::host::render::Topology::TriangleStrip;
     draw.Pipeline.BindingCount = 1;
     draw.Pipeline.Bindings[0].Stride = 36;
     draw.Indices = mesh.Indices().first(mesh.OriginalCount * 2);

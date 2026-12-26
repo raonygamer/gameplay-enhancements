@@ -12,7 +12,7 @@ namespace gameplay
 {
     namespace
     {
-        using Point = std::array<float, 3>;
+        using Point = std::array<float, 3>;                        ///< Position in the world model.
         constexpr unsigned WorldStride = 24;                       ///< Position, packed normal and UV. No first-person bone weights.
         constexpr std::size_t MeshSize = 0x35F4;                   ///< Model header through the last near strip index.
         constexpr std::uint64_t Signature = 0x6E5D0680F1780AA9ULL; ///< Both retail editions use the same mesh.

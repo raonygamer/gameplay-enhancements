@@ -2,8 +2,8 @@
 
 #include <gameplay/GlockMesh.hpp>
 
-#include <runner/nv2a/TextureCache.hpp>
-#include <runner/render/Renderer.hpp>
+#include <foundry/host/nv2a/TextureCache.hpp>
+#include <foundry/host/render/Renderer.hpp>
 
 #include <atomic>
 #include <filesystem>
@@ -28,7 +28,7 @@ namespace gameplay
     public:
         /// @param renderer Recording service owned by the runner.
         /// @param directory Package directory containing the authored assets.
-        WeaponMaterials(runner::render::Renderer& renderer, const std::filesystem::path& directory);
+        WeaponMaterials(foundry::host::render::Renderer& renderer, const std::filesystem::path& directory);
         /// Joins the reader and retires recorded resources after the scene observer has detached.
         ~WeaponMaterials();
 
@@ -38,10 +38,10 @@ namespace gameplay
         /// @param draw Candidate world weapon strip.
         /// @param registers Kelvin state for the strip.
         /// @param cache Source of the already resolved texture fingerprint.
-        void ApplyWorld(runner::render::DrawCall& draw, const runner::nv2a::Kelvin& registers, const runner::nv2a::TextureCache& cache) noexcept;
+        void ApplyWorld(foundry::host::render::DrawCall& draw, const foundry::host::nv2a::Kelvin& registers, const foundry::host::nv2a::TextureCache& cache) noexcept;
         /// @param draw Borrowed scene geometry before motion and lighting capture.
         /// @note Only called for candidate strips on the recording thread.
-        void Apply(runner::render::DrawCall& draw) noexcept;
+        void Apply(foundry::host::render::DrawCall& draw) noexcept;
 
     private:
         /// Staged mip levels for one finish. The second image holds tangent slopes and roughness.
@@ -57,17 +57,17 @@ namespace gameplay
         /// @return Whether both images can be bound.
         bool Upload(const Maps& maps);
 
-        runner::render::Renderer& renderer;                         ///< Outlives recorded submissions.
-        const bool compressed;                                      ///< Native BC3 uploads when supported.
-        std::atomic<bool> worldGold = false;                        ///< Only INSANE replaces the low-detail world texture.
-        runner::render::TextureHandle world;                        ///< Reused 64 by 128 slide finish. Created once from the title's atlas.
-        GlockMesh mesh;                                             ///< Published once with the first valid pair of maps.
-        runner::render::BufferHandle vertices;                      ///< Persistent geometry, with a span fallback.
-        std::array<runner::render::TextureHandle, 2> textures = {}; ///< Recorded images for the active finish.
-        std::atomic<WeaponFinish> active = WeaponFinish::None;      ///< Resident finish on the recording thread.
-        std::atomic<WeaponFinish> requested = WeaponFinish::None;   ///< Desired finish, also wakes the reader.
-        std::mutex staging;                                         ///< Protects the handoff, never held across file reads or GPU uploads.
-        std::unique_ptr<Maps> staged;                               ///< One pending upload shared with the reader.
-        std::jthread reader;                                        ///< Reads and expands assets off the title and recording threads.
+        foundry::host::render::Renderer& renderer;                         ///< Outlives recorded submissions.
+        const bool compressed;                                             ///< Native BC3 uploads when supported.
+        std::atomic<bool> worldGold = false;                               ///< Only INSANE replaces the low-detail world texture.
+        foundry::host::render::TextureHandle world;                        ///< Reused 64 by 128 slide finish. Created once from the title's atlas.
+        GlockMesh mesh;                                                    ///< Published once with the first valid pair of maps.
+        foundry::host::render::BufferHandle vertices;                      ///< Persistent geometry, with a span fallback.
+        std::array<foundry::host::render::TextureHandle, 2> textures = {}; ///< Recorded images for the active finish.
+        std::atomic<WeaponFinish> active = WeaponFinish::None;             ///< Resident finish on the recording thread.
+        std::atomic<WeaponFinish> requested = WeaponFinish::None;          ///< Desired finish, also wakes the reader.
+        std::mutex staging;                                                ///< Protects the handoff, never held across file reads or GPU uploads.
+        std::unique_ptr<Maps> staged;                                      ///< One pending upload shared with the reader.
+        std::jthread reader;                                               ///< Reads and expands assets off the title and recording threads.
     };
 }

@@ -5,7 +5,7 @@
 #include <foundry/HookGroup.hpp>
 #include <foundry/game/CodeSite.hpp>
 
-#include <runner/apu/Mixer.hpp>
+#include <foundry/host/apu/Mixer.hpp>
 
 #include <array>
 #include <cstdint>
@@ -38,7 +38,7 @@ namespace gameplay
         /// @param hooks The mod's hooks, which outlive this.
         /// @param audio The mixer the game's voices play in, which outlives this.
         /// @param air The air the sounds travel through.
-        AirAbsorption(foundry::HookGroup& hooks, runner::apu::Mixer& audio, const Air& air);
+        AirAbsorption(foundry::HookGroup& hooks, foundry::host::apu::Mixer& audio, const Air& air);
 
         /// Keeps one owner of the hook.
         AirAbsorption(const AirAbsorption&) = delete;
@@ -51,8 +51,8 @@ namespace gameplay
         std::int32_t GetLoss(float metres) const noexcept;
 
     private:
-        runner::apu::Mixer& mixer; ///< Where the voices play.
-        float reference;           ///< The path loss's HF reference in hertz.
-        float lossPerMetre;        ///< What the air takes at the reference, in hundredths of a decibel a metre.
+        foundry::host::apu::Mixer& mixer; ///< Where the voices play.
+        float reference;                  ///< The path loss's HF reference in hertz.
+        float lossPerMetre;               ///< What the air takes at the reference, in hundredths of a decibel a metre.
     };
 }

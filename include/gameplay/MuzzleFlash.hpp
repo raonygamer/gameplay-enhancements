@@ -10,7 +10,7 @@
 #include <foundry/Mod.hpp>
 #include <foundry/game/CodeSite.hpp>
 
-#include <runner/nv2a/GPU.hpp>
+#include <foundry/host/nv2a/GPU.hpp>
 
 #include <array>
 #include <cstdint>
@@ -20,7 +20,7 @@
 namespace gameplay
 {
     /// Draws weapon flashes with the depth of the world and the first-person model.
-    class MuzzleFlash final : private runner::nv2a::SceneObserver
+    class MuzzleFlash final : private foundry::host::nv2a::SceneObserver
     {
     public:
         /// The accepted-shot reset at the end of the first-person flash setup.
@@ -78,38 +78,38 @@ namespace gameplay
 
         /// @param registers Camera and sight transform at the P90 draw.
         /// @param call Skinned first-person housing supplying depth and viewport state.
-        void CaptureSight(const runner::nv2a::Kelvin& registers, const runner::render::DrawCall& call) noexcept;
+        void CaptureSight(const foundry::host::nv2a::Kelvin& registers, const foundry::host::render::DrawCall& call) noexcept;
 
         /// @param registers NV2A state at the sprite batch.
         /// @param fragment Fragment combiner description.
         /// @param call Native draw, still readable by lighting observers after colour writes are disabled.
-        void SceneDraw(const runner::nv2a::Kelvin& registers, const runner::shader::nv2a::FragmentShaderKey& fragment, runner::render::DrawCall& call) noexcept override;
+        void SceneDraw(const foundry::host::nv2a::Kelvin& registers, const foundry::host::shader::nv2a::FragmentShaderKey& fragment, foundry::host::render::DrawCall& call) noexcept override;
         /// @param data Visibility marker or projected flash batch.
         /// @return Only draws require a playback pass.
         std::span<const std::byte> RecordMarker(std::span<const std::byte> data) noexcept override;
 
         /// @param backend Renderer playing this frame.
         /// @param scene Scene about to be reconstructed.
-        void BeforeInterface(runner::render::Backend& backend, const runner::render::SceneInfo& scene) override;
+        void BeforeInterface(foundry::host::render::Backend& backend, const foundry::host::render::SceneInfo& scene) override;
         /// @param backend Renderer playing this frame.
         /// @param pass First foreground pass receives the collimated markings.
-        void PassBegin(runner::render::Backend& backend, const runner::render::PassInfo& pass) override;
+        void PassBegin(foundry::host::render::Backend& backend, const foundry::host::render::PassInfo& pass) override;
 
         /// Remembers the depth used to draw the weapon before BLACK composites its effects.
         /// @param backend Renderer playing this frame.
         /// @param pass Just completed attachments.
-        void PassEnd(runner::render::Backend& backend, const runner::render::PassInfo& pass) override;
+        void PassEnd(foundry::host::render::Backend& backend, const foundry::host::render::PassInfo& pass) override;
 
         /// Measures the forward light for both markings of the P90 in a single pixel.
         /// @param backend Renderer playing this frame.
         /// @param pass Completed scene before the first-person flash.
-        void CollectLight(runner::render::Backend& backend, const runner::render::PassInfo& pass) const;
+        void CollectLight(foundry::host::render::Backend& backend, const foundry::host::render::PassInfo& pass) const;
 
         /// Submits the flash against the depth of the same frame and colour target.
         /// @param backend Renderer playing this frame.
         /// @param pass Last pass before the billboard draw, sometimes colour only.
         /// @param data World flash batch, player billboard, vented shot or delayed glass.
-        void MarkedPass(runner::render::Backend& backend, const runner::render::PassInfo& pass, std::span<const std::byte> data) override;
+        void MarkedPass(foundry::host::render::Backend& backend, const foundry::host::render::PassInfo& pass, std::span<const std::byte> data) override;
 
         static constexpr std::size_t Capacity = 80;  ///< BLACK's attachment pool at 0x176C27.
         std::array<Burst, Capacity> bursts;          ///< Title-thread attachments for this frame.
@@ -131,31 +131,31 @@ namespace gameplay
         /// Playback copy of markings that must stay out of scene motion and history.
         struct Markings
         {
-            RingSight Lens;                      ///< Unjittered projection of the physical window.
-            std::uint64_t Frame;                 ///< Frame in which the glass was drawn.
-            runner::render::TargetHandle Source; ///< Scene containing the glass.
-            bool Ready = false;                  ///< Interface transition observed for this source.
+            RingSight Lens;                             ///< Unjittered projection of the physical window.
+            std::uint64_t Frame;                        ///< Frame in which the glass was drawn.
+            foundry::host::render::TargetHandle Source; ///< Scene containing the glass.
+            bool Ready = false;                         ///< Interface transition observed for this source.
         };
 
-        std::optional<Markings> markings;               ///< One-frame playback state, independent of the recording thread.
-        SightShot sight;                                ///< Projection from the housing draw on the recording thread.
-        std::optional<std::uint64_t> sightFrame;        ///< Frame awaiting the end of the viewmodel list.
-        std::optional<std::uint64_t> replacing;         ///< Recording thread only. Frame currently drawing replacement effects.
-        std::optional<WeaponMaterials> materials;       ///< Applied alongside the hand pose before capture.
-        runner::Context& host;                          ///< Services borrowed until mod shutdown.
-        runner::render::ShaderHandle vertex;            ///< Projects the local plane.
-        runner::render::ShaderHandle fragment;          ///< Evaluates emission and cooling smoke.
-        runner::render::ShaderHandle gapVertex;         ///< Projects the local opening and any rim strips.
-        runner::render::ShaderHandle gapFragment;       ///< Venting gas and reflected light.
-        runner::render::ShaderHandle ringVertex;        ///< Projects the lens with the P90.
-        runner::render::ShaderHandle ringFragment;      ///< Collimated reticle and glass.
-        runner::render::ShaderHandle collectorVertex;   ///< Covers the single light sample.
-        runner::render::ShaderHandle collectorFragment; ///< Forward illumination of the P90 sight.
-        runner::render::TargetHandle collector;         ///< Shared by all fragments of this frame's lens.
-        float fired = 0;                                ///< First-person shot time on the simulation clock.
-        runner::render::TextureHandle noise;            ///< Immutable four-channel noise tile shared by every shot.
-        FlashTarget surface;                            ///< Matches the weapon and flash on the playback thread.
-        PumpGrip grip;                                  ///< SPAS hand palette for the current draw.
-        std::uint32_t seed = 0;                         ///< Advanced only when BLACK accepts a flash.
+        std::optional<Markings> markings;                      ///< One-frame playback state, independent of the recording thread.
+        SightShot sight;                                       ///< Projection from the housing draw on the recording thread.
+        std::optional<std::uint64_t> sightFrame;               ///< Frame awaiting the end of the viewmodel list.
+        std::optional<std::uint64_t> replacing;                ///< Recording thread only. Frame currently drawing replacement effects.
+        std::optional<WeaponMaterials> materials;              ///< Applied alongside the hand pose before capture.
+        foundry::host::Context& host;                          ///< Services borrowed until mod shutdown.
+        foundry::host::render::ShaderHandle vertex;            ///< Projects the local plane.
+        foundry::host::render::ShaderHandle fragment;          ///< Evaluates emission and cooling smoke.
+        foundry::host::render::ShaderHandle gapVertex;         ///< Projects the local opening and any rim strips.
+        foundry::host::render::ShaderHandle gapFragment;       ///< Venting gas and reflected light.
+        foundry::host::render::ShaderHandle ringVertex;        ///< Projects the lens with the P90.
+        foundry::host::render::ShaderHandle ringFragment;      ///< Collimated reticle and glass.
+        foundry::host::render::ShaderHandle collectorVertex;   ///< Covers the single light sample.
+        foundry::host::render::ShaderHandle collectorFragment; ///< Forward illumination of the P90 sight.
+        foundry::host::render::TargetHandle collector;         ///< Shared by all fragments of this frame's lens.
+        float fired = 0;                                       ///< First-person shot time on the simulation clock.
+        foundry::host::render::TextureHandle noise;            ///< Immutable four-channel noise tile shared by every shot.
+        FlashTarget surface;                                   ///< Matches the weapon and flash on the playback thread.
+        PumpGrip grip;                                         ///< SPAS hand palette for the current draw.
+        std::uint32_t seed = 0;                                ///< Advanced only when BLACK accepts a flash.
     };
 }

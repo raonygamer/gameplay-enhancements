@@ -7,7 +7,7 @@
 
 namespace gameplay
 {
-    void PumpGrip::Fit(runner::render::DrawCall& call) noexcept
+    void PumpGrip::Fit(foundry::host::render::DrawCall& call) noexcept
     {
         if (call.Count != Count || call.Pipeline.Bindings[0].Stride != 36 || call.WideIndices ||
             call.Indices.size() != Count * 2 || call.VertexUniforms.Bytes.size() != sizeof(skin))

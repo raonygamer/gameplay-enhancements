@@ -20,6 +20,7 @@ namespace gameplay
 {
     namespace
     {
+        /// Hook locations used to select mission rewards.
         enum Site : std::size_t
         {
             Load,  ///< EBP holds the world just before the loader constructs the guns key.

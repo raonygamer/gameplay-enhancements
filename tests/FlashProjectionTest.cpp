@@ -38,10 +38,10 @@ namespace
     void CheckDepth()
     {
         gameplay::FlashTarget surface;
-        const runner::render::PassInfo weapon = {
+        const foundry::host::render::PassInfo weapon = {
             .Frame = 432, .Index = 3, .Color = { 21 }, .Depth = { 22 }, .Material = { 24 }, .Size = { 1280, 720 }, .BackBuffer = true, .Sample = { .X = .25f, .Y = -.125f }
         };
-        runner::render::PassInfo glow = {
+        foundry::host::render::PassInfo glow = {
             .Frame = 432, .Index = 20, .Color = { 21 }, .Size = { 1280, 720 }, .BackBuffer = true
         };
         Check(!surface.Resolve(glow), "skip a flash with no depth");

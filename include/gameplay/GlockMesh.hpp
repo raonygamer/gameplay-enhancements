@@ -1,6 +1,6 @@
 #pragma once
 
-#include <runner/render/DrawTypes.hpp>
+#include <foundry/host/render/DrawTypes.hpp>
 
 #include <array>
 #include <cstdint>
@@ -31,7 +31,7 @@ namespace gameplay
         /// @param draw Candidate first-person draw.
         /// @return Whether the draw matches the verified strip and has usable refined vertices.
         /// @note On first match, copy the animation rows from the live draw, then reuse the same local geometry.
-        bool Prepare(const runner::render::DrawCall& draw) noexcept;
+        bool Prepare(const foundry::host::render::DrawCall& draw) noexcept;
 
         /// @return Refined vertices valid for the lifetime of this mesh.
         std::span<const std::byte> Vertices() const noexcept

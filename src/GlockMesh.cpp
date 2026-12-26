@@ -78,10 +78,10 @@ namespace gameplay
         return true;
     }
 
-    bool GlockMesh::Prepare(const runner::render::DrawCall& draw) noexcept
+    bool GlockMesh::Prepare(const foundry::host::render::DrawCall& draw) noexcept
     {
         const auto bytes = draw.Vertices[0];
-        if (draw.Count != OriginalCount || draw.WideIndices || draw.Pipeline.PrimitiveTopology != runner::render::Topology::TriangleStrip ||
+        if (draw.Count != OriginalCount || draw.WideIndices || draw.Pipeline.PrimitiveTopology != foundry::host::render::Topology::TriangleStrip ||
             draw.Pipeline.BindingCount != 1 || draw.Pipeline.Bindings[0].Stride != sizeof(Vertex) ||
             draw.Indices.size() != OriginalCount * 2 || bytes.size() != 2636 * sizeof(Vertex) || original.empty())
             return false;

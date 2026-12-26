@@ -1,7 +1,7 @@
 #pragma once
 
-#include <runner/render/DrawTypes.hpp>
-#include <runner/shader/nv2a/ShaderInterface.hpp>
+#include <foundry/host/render/DrawTypes.hpp>
+#include <foundry/host/shader/nv2a/ShaderInterface.hpp>
 
 namespace gameplay
 {
@@ -14,9 +14,9 @@ namespace gameplay
 
         /// @param call Arm draw being recorded. Other draws retain the original palette.
         /// @note The replacement data remains owned by the observer until Draw consumes it.
-        void Fit(runner::render::DrawCall& call) noexcept;
+        void Fit(foundry::host::render::DrawCall& call) noexcept;
 
     private:
-        runner::shader::nv2a::VertexConstants skin; ///< Private to this draw on the recording thread.
+        foundry::host::shader::nv2a::VertexConstants skin; ///< Private to this draw on the recording thread.
     };
 }

@@ -41,13 +41,12 @@
 #include <foundry/fixes/FrameClock.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
-#include <foundry/mods/ModVersion.hpp>
 #include <foundry/ui/options/OptionCatalog.hpp>
 #include <foundry/ui/options/SharedPages.hpp>
 
 #include <bjit/hook/Manager.hpp>
 
-#include <runner/render/Renderer.hpp>
+#include <foundry/host/render/Renderer.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -159,17 +158,15 @@ namespace gameplay
             return foundry::game::Present(code, "supersonic crack", SupersonicCrack::Sites);
         }
 
-        /// @param runner Host providing DirectSound and its release version.
+        /// @param services Host providing DirectSound.
         /// @param code Search over the loaded title image.
         /// @return Whether this host and title can play reports outside console RAM.
         /// @note Earlier banks consume the pages needed to reopen the menu video on mission exit.
-        bool IsMuzzlePlaybackSupported(const runner::Context& runner, const foundry::game::CodeSearch& code)
+        bool IsMuzzlePlaybackSupported(const foundry::host::Context& services, const foundry::game::CodeSearch& code)
         {
-            using foundry::mods::ModVersion;
-            const auto version = ModVersion::Parse(runner.RunnerVersion);
-            if (!runner.DirectSound || !version || *version < ModVersion{ 1, 0, 452, {} })
+            if (!services.DirectSound)
             {
-                foundry::Logger::Warn("muzzle: separate sample banks unavailable, requires bRunner 1.0.452");
+                foundry::Logger::Warn("muzzle: no DirectSound service");
                 return false;
             }
             return foundry::game::Present(code, "muzzle playback", MuzzlePlayback::Sites);
@@ -226,15 +223,11 @@ namespace gameplay
                 {
                     foundry::Logger::Error("ballistics: {} unusable: {}", ProjectileTable::Asset, read.error());
                 }
-                if (context.Runner.Direct3D && context.Runner.Renderer && context.Runner.Renderer->GetCapabilities().Backend != runner::render::BackendKind::Null &&
+                if (context.Host.Direct3D && context.Host.Renderer && context.Host.Renderer->GetCapabilities().Backend != foundry::host::render::BackendKind::Null &&
                     foundry::game::Present(code, "player shot", std::span(&MuzzleFlash::Start, 1)) &&
                     foundry::game::Present(code, "first-person flash", MuzzleFlash::Sites))
                 {
-                    // Earlier runners reserve their only recording observer for scene lighting.
-                    using foundry::mods::ModVersion;
-                    const auto version = ModVersion::Parse(context.Runner.RunnerVersion);
-                    const bool actors = context.Runner.GPU && version && *version >= ModVersion{ 1, 0, 456, {} } &&
-                                        foundry::game::Present(code, "actor flash", MuzzleFlash::ActorSites);
+                    const bool actors = context.Host.GPU && foundry::game::Present(code, "actor flash", MuzzleFlash::ActorSites);
                     flash.emplace(context, actors);
                     ObserveWeapon(context, code);
                 }
@@ -273,13 +266,13 @@ namespace gameplay
                 {
                     sound.emplace(context.Hooks);
                 }
-                if (context.Runner.Mixer && foundry::game::Present(code, "air absorption", AirAbsorption::Sites))
+                if (context.Host.Mixer && foundry::game::Present(code, "air absorption", AirAbsorption::Sites))
                 {
-                    air.emplace(context.Hooks, *context.Runner.Mixer, Air{});
+                    air.emplace(context.Hooks, *context.Host.Mixer, Air{});
                 }
                 if (table && IsSupersonicCrackSupported(code))
                 {
-                    crack.emplace(context, *table, Air{}, IsMuzzlePlaybackSupported(context.Runner, code), controls);
+                    crack.emplace(context, *table, Air{}, IsMuzzlePlaybackSupported(context.Host, code), controls);
                 }
             }
 

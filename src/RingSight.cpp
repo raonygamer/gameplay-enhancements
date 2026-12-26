@@ -6,7 +6,7 @@
 
 namespace gameplay
 {
-    bool RingSight::Project(const std::array<Vector, runner::shader::nv2a::ConstantRegisters>& constants) noexcept
+    bool RingSight::Project(const std::array<Vector, foundry::host::shader::nv2a::ConstantRegisters>& constants) noexcept
     {
         // Camera rows c10..13 include camera movement. Compose them with
         // AssualtRifle_Root (c60 + 75) rather than assuming an eye at zero.
