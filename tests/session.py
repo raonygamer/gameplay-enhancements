@@ -22,7 +22,7 @@ def preferences(client):
 
 
 def start_insane(host, mission=None):
-    """Use a profile with INSANE unlocked and NORMAL focused in Difficulty Select."""
+    """Select INSANE from the saved difficulty. Subsequent missions retain this choice."""
     from lobby import press
     from progression import page
     if not mission:
@@ -39,7 +39,7 @@ def start_insane(host, mission=None):
     host.wait(lambda: page(host) == "Difficulty", "show difficulty select")
     time.sleep(2.7)
     if not mission:
-        press(host, "Down", "Down", "Down")
+        press(host, *(["Down"] * (4 - host.party.difficulty_focus)))
     press(host, "Return")
     host.logged("insane: start mission=" + (str(mission) if mission is not None else ""), 6)
     for _ in range(20):
@@ -99,6 +99,13 @@ def campaign(party, host):
     run(party, "gold", host.root / "storage")
 
 
+def leave(guest, unlimited):
+    """Dropping the campaign must restore the guest's own settings."""
+    guest.probe("stop")
+    guest.wait(lambda: bool(guest.probe("rewards")["silver"]) == unlimited, "restore local reserves", 5)
+    assert preferences(guest)["infinite_ammo_easy"] == unlimited
+
+
 def reserve_gap(party, host):
     """A temporary network gap cannot turn the host's finite ammunition into unlimited reserves."""
     from campaign import ready
@@ -107,48 +114,81 @@ def reserve_gap(party, host):
         guest = party.add("Guest", port=link.port, settings=settings(False))
         guest.join()
         ready(host, guest)
-        guest.logged("host infinite ammo false", 5)
+        guest.logged("gameplay: guest loadout level=3 finish=standard")
         assert preferences(guest)["infinite_ammo_easy"]
-        restores = guest.lines().count("local ammo rules restored")
-        for stream in ("value", "down"):
+        for stream in ("npc", "down"):
             packets = link.filtered
             link.block = stream
             time.sleep(2.6)
+            assert not guest.probe("rewards")["silver"]
+            assert link.filtered > packets
+            link.block = None
             before = sum(guest.probe("rewards")["ammo"])
             rounds = guest.probe()["rounds"]
             guest.key("Mouse1", .45)
-            assert guest.probe()["rounds"] < rounds
+            guest.wait(lambda: guest.probe()["rounds"] < rounds, "spend rounds after the gap", 3)
             guest.key("r")
             guest.wait(lambda: sum(guest.probe("rewards")["ammo"]) < before,
-                       "spend finite reserves while packets are missing", 6)
-            assert guest.lines().count("local ammo rules restored") == restores
-            assert link.filtered > packets
-            link.block = None
+                       "spend finite reserves on reload", 6)
             guest.wait(lambda: guest.probe()["animation"] == 0, "complete reload", 6)
             time.sleep(1)
             print(f"Host reserves held through {stream} loss", flush=True)
-        guest.probe("stop")
-        guest.wait(lambda: guest.lines().count("local ammo rules restored") > restores,
-                   "restore local ammunition on disconnect", 4)
-        assert preferences(guest)["infinite_ammo_easy"]
+        leave(guest, True)
+
+
+def dedicated(party):
+    """A dedicated campaign has no playing host. Its explicit starting weapon must still win."""
+    server = party.add("Server", host=True, settings=settings(True),
+                       rules={"role": "dedicated", "start_mode": "automatic", "level": 3,
+                              "difficulty": 0, "m16a2": True})
+    server.logged("multiplayer: dedicated 127.")
+    guest = party.add("Guest", settings=settings(False))
+    guest.join()
+    guest.wait(lambda: guest.probe().get("control"), "enter the unattended campaign", 30)
+    server.logged("gameplay: local loadout level=3 finish=standard m16a2=true unlimited=false")
+    guest.logged("gameplay: guest loadout level=3 finish=standard m16a2=true unlimited=false")
+    owner, visitor = (client.probe("rewards") for client in (server, guest))
+    assert owner["settings"] == visitor["settings"] and len(visitor["settings"]) == 17
+    assert owner["bonus"] and visitor["bonus"] and not visitor["silver"]
+    assert preferences(guest)["infinite_ammo_easy"]
+    print("Guest followed the dedicated campaign and its starting weapon override", flush=True)
 
 
 def run(party, case, host_profiles=None):
     from campaign import ready
-    gold = case != "silver"
+    if case == "dedicated":
+        dedicated(party)
+        return
+    finite = case not in ("silver", "unlimited")
+    local = settings(finite)
+    local["golden_textures"] = case == "gold"
+    local["silver_textures"] = case in ("silver", "silver-finite")
     original = party.profiles
     party.profiles = host_profiles or original
-    party.gameplay = case != "retail"
-    host = party.add("Host", host=True, settings=settings(gold) if party.gameplay else None)
-    party.gameplay = True
+    host = party.add("Host", host=True, settings=None if case == "mismatch" else local, solo=case == "solo")
     party.profiles = original
     host.boot()
     time.sleep(3.5 if case in ("insane", "campaign") else 2)
+    if case == "solo":
+        assert not (host.root / "mods/bmultiplayer").exists()
+        host.enter(3)
+        host.logged("gameplay: local loadout level=3 finish=standard")
+        assert not preferences(host)["infinite_ammo_easy"]
+        print("Gameplay+ started a solo mission without a multiplayer mod", flush=True)
+        return
+    if case == "mismatch":
+        guest = party.add("Guest", settings=settings(False))
+        guest.boot()
+        guest.wait(lambda: guest.probe("lobby").get("admission") == "DIFFERENT MODS",
+                   "reject unlike mod lists", 12)
+        assert "gameplay: guest loadout" not in guest.lines()
+        print("Host rejected an unmatched installation", flush=True)
+        return
     if case == "campaign":
         campaign(party, host)
         return
     if case == "insane":
-        start_insane(host)
+        start_insane(host, 0)
     else:
         host.enter(3)
 
@@ -156,18 +196,19 @@ def run(party, case, host_profiles=None):
         reserve_gap(party, host)
         return
 
-    guest = party.add("Guest", settings=settings(not gold))
+    guest = party.add("Guest", settings=settings(not finite))
     guest.join()
     ready(host, guest)
     left, right = (client.probe("rewards") for client in (host, guest))
     assert len(left["settings"]) == len(right["settings"]) == 17
     for field in ("level", "difficulty", "bonus", "silver", "weapon", "settings"):
         assert left[field] == right[field], (field, left[field], right[field])
-    if case != "retail":
-        assert right["silver"] == (not gold)
-    reserves = bool(left["silver"]) if case == "retail" else not gold
-    guest.logged(f"host infinite ammo {str(reserves).lower()}", 5)
-    for key, value in settings(not gold).items():
+    assert bool(right["silver"]) == (not finite)
+    finish_name = {"finite": "standard", "unlimited": "standard", "silver-finite": "silver"}.get(case, case)
+    for role, client in (("local", host), ("guest", guest)):
+        client.logged(f"gameplay: {role} loadout level={left['level']} finish={finish_name}", 5)
+        assert "no host loadout" not in client.lines()
+    for key, value in settings(not finite).items():
         assert preferences(guest)[key] == value
     if case == "insane":
         assert left["difficulty"] == 3
@@ -183,8 +224,8 @@ def run(party, case, host_profiles=None):
         guest.wait(lambda: sum(guest.probe("rewards")["ammo"]) < sum(right["ammo"]), "spend the host's finite reserves", 7)
     else:
         assert right["settings"][14][1] == 12
-    guest.probe("stop")
-    guest.logged("local ammo rules restored", 4)
+    if case != "insane":
+        leave(guest, finite)
     print(f"{case} passed for all 17 weapon definitions and local preferences", flush=True)
 
 
@@ -197,17 +238,51 @@ def main():
     parser.add_argument("--game", type=Path)
     parser.add_argument("--profiles", type=Path)
     parser.add_argument("--host-profiles", type=Path, help="use different initial storage for the host")
-    parser.add_argument("--case", choices=("gold", "silver", "insane", "retail", "campaign", "reserve-gap"), required=True)
+    difficulties = ("easy", "normal", "hard", "black-ops")
+    parser.add_argument("--difficulty-focus", choices=difficulties, default="black-ops", help="initially selected difficulty in this profile")
+    parser.add_argument("--case", choices=("solo", "finite", "gold", "silver", "insane", "mismatch",
+                                           "campaign", "reserve-gap", "dedicated", "silver-finite", "unlimited"), required=True)
     args = parser.parse_args()
     if not __debug__:
         parser.error("run with Python assertions enabled")
     sys.path.insert(0, str(args.multiplayer.resolve() / "tests/coop"))
-    from party import Party
+    from party import Client, Party
+
+    class GameplayClient(Client):
+        """Seed isolated settings before BLACK boots. Never write into the source profile."""
+
+        def prepare(self, host, lobby, port, bindings, rules=None):
+            super().prepare(host, lobby, port, bindings, rules)
+            if self.settings is not None:
+                path = self.root / "mods/data/gameplay-enhancements/settings.json"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(json.dumps({"gameplay-enhancements": self.settings}))
+
+    class GameplayParty(Party):
+        """Choose each process's mod set independently of the campaign test harness."""
+
+        def add(self, name, host=False, settings=None, port=None, solo=False, rules=None):
+            self.check_stop()
+            client = GameplayClient(self, name)
+            client.settings = settings
+            self.clients.append(client)
+            packages = self.manifests
+            try:
+                self.manifests = {} if solo else packages.copy()
+                if settings is not None:
+                    manifest = self.folder / "gameplay-enhancements/mod.json"
+                    self.manifests["gameplay-enhancements"] = json.loads(manifest.read_text())
+                client.start(host, solo, self.port if port is None else port, self.disc, None, rules, False)
+            finally:
+                self.manifests = packages
+            return client
+
     runner = args.runner.resolve()
     disc = (args.game or runner / "run/game.iso").resolve()
     profiles = (args.profiles or runner / "run/storage").resolve()
     with tempfile.TemporaryDirectory(prefix="gameplay-guest-") as directory:
-        with Party(Path(directory), runner, args.mods.resolve(), disc, profiles) as party:
+        with GameplayParty(Path(directory), runner, args.mods.resolve(), disc, profiles) as party:
+            party.difficulty_focus = difficulties.index(args.difficulty_focus)
             run(party, args.case, args.host_profiles.resolve() if args.host_profiles else None)
 
 

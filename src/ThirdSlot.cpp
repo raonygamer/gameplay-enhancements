@@ -3,10 +3,8 @@
 #include <gameplay/SlotOrder.hpp>
 
 #include <foundry/Logger.hpp>
-#include <foundry/Runtime.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/Weapon.hpp>
-#include <multiplayer/InventoryEvents.hpp>
 
 #include <bjit/hook/Manager.hpp>
 
@@ -72,15 +70,23 @@ namespace gameplay
 
     static_assert(Site::Count == std::tuple_size_v<decltype(ThirdSlot::Sites)>);
 
+    void ThirdSlot::FillVacancy() const noexcept
+    {
+        if (!owned || !run.IsActive())
+            return;
+        const auto* world = black::World::Get();
+        if (!world || owned.Get() != &world->Local.Carried || world->LoadState != black::UnitSlot::Ready || world->Transition)
+            return;
+        const auto& carried = world->Local.Carried;
+        if (!carried.Weapon || (carried.Next && carried.Next != carried.Weapon))
+            return;
+        if (auto slots = GetThree(carried))
+            SlotOrder::Fill(*slots, carried.Slot);
+    }
+
     ThirdSlot::ThirdSlot(foundry::HookGroup& hooks, const InsaneRun& insane) :
         run(insane)
     {
-        removed = foundry::GetRuntime().GetEvents().Subscribe<multiplayer::WeaponRemoved>([this](const multiplayer::WeaponRemoved& event)
-        {
-            if (owned && &event.Carried == owned.Get())
-                if (auto slots = GetThree(event.Carried))
-                    SlotOrder::Fill(*slots, event.Carried.Slot);
-        });
         hooks.HookFunction(black::Character::SetUpPlayer, [this](auto& original, foundry::GPointer<black::Character> character, std::uint32_t player)
         {
             original(character, player);

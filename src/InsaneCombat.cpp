@@ -2,13 +2,12 @@
 
 #include <gameplay/SniperShot.hpp>
 
-#include <multiplayer/Partner.hpp>
-
 #include <foundry/Logger.hpp>
 #include <foundry/black/AI.hpp>
 #include <foundry/black/Camera.hpp>
 #include <foundry/black/Character.hpp>
 #include <foundry/black/Display.hpp>
+#include <foundry/black/Game.hpp>
 #include <foundry/black/ResourceKey.hpp>
 #include <foundry/black/Weapon.hpp>
 
@@ -30,7 +29,7 @@ namespace gameplay
         {
             BulletHit,    ///< The player's bullet handler past reading the shooter into ESI, the hit at EBP + 8.
             BulletDamage, ///< Where the handler deals the hit's damage, past the shooter's blank gate.
-            Spawn,        ///< The AI's spawn past giving the character in EAX its health, its brain in ESI.
+            Spawn,        ///< The AI's spawn past giving the character in EAX its health.
             PackTake,     ///< TakeHealthPack taking the pack, the count in AL.
             PackRefuse,   ///< Where TakeHealthPack refuses the pack, as at a full pouch.
             Spread,       ///< The spread's scaling of the stray in EDI, the fire mode in ESI.
@@ -59,7 +58,8 @@ namespace gameplay
         bool IsEnemy(const black::Character& character) noexcept
         {
             const black::AIBrain* const brain = character.Brain.Get();
-            return character.Type != black::Character::Player && !multiplayer::IsPartner(character.Object.Key) &&
+            const auto* world = black::World::Get();
+            return character.Type != black::Character::Player && (!world || character.Group != world->Local.Group) &&
                    brain && brain->Type >= black::AIBrain::FirstEnemy;
         }
 
@@ -120,8 +120,8 @@ namespace gameplay
     /// @note The player's bullet handler (0x1ED990, the player in EBX) reads the shooter into ESI and its brain at
     ///       0x1ED9E9, and deals the hit's damage from 0x1EDA02, past the brain's blank gate (0x1ED9F7): the player
     ///       dies where the damage is at least the health (0x1EDA86). The AI's spawn (0x1AF880) gives the character
-    ///       in EAX its 100 health at 0x1AF98E, after the character's making (0x1DF440) set its brain's Type
-    ///       (0x1D2254). TakeHealthPack takes the pack at 0x1EA6CD and refuses it from 0x1EA6BB, both past its push
+    ///       in EAX its 100 health at 0x1AF98E, after the character's making (0x1DF440) set its team at 0x1DA753 and the
+    ///       brain's type at 0x1D2254. TakeHealthPack takes the pack at 0x1EA6CD and refuses it from 0x1EA6BB, both past its push
     ///       of ESI. The spread's scaling (0x1CF260) multiplies the stray in EDI by the weapon's SpreadScale. The
     ///       sniping behaviour's aiming at the player (0x1A26A0) stores its aim at 0x1A27A5 and goes on at
     ///       0x1A27A9, the stack as at 0x1A26A0.
@@ -168,8 +168,7 @@ namespace gameplay
         hooks.HookInstruction(Sites[Spawn].Address, [this](bjit::hook::InstructionContext& cpu)
         {
             const foundry::GPointer<black::Character> character(cpu.GetRegister(Register::EAX));
-            const foundry::GPointer<const black::AIBrain> brain(cpu.GetRegister(Register::ESI));
-            if (run.IsActive() && character && brain && brain->Type >= black::AIBrain::FirstEnemy && !multiplayer::IsPartner(character->Object.Key))
+            if (run.IsActive() && character && IsEnemy(*character))
             {
                 character->Health *= EnemyHealth;
             }

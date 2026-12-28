@@ -10,8 +10,7 @@
   "description": "@MOD_DESCRIPTION@",
   "executables": @MOD_EXECUTABLES@,
   "dependencies": [
-    { "id": "bfoundry", "version": "^1.4.0" },
-    { "id": "bmultiplayer", "version": "^0.1.84" }
+    { "id": "bfoundry", "version": "^1.4.17" }
   ],
   "declared_dependencies": ["nlohmann/json"],
   "default_enabled": true,

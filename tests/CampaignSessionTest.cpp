@@ -1,0 +1,249 @@
+#include <gameplay/network/CampaignRules.hpp>
+
+#include <foundry/network/NetworkService.hpp>
+#include <runner/tests/Suite.hpp>
+
+#include <chrono>
+#include <format>
+#include <stdexcept>
+#include <thread>
+
+namespace
+{
+    using namespace gameplay::network;
+    using namespace std::chrono_literals;
+    namespace net = foundry::network;
+
+    constexpr foundry::ModIdentity Provider{ "test-campaign", "a", "test_campaign" }; ///< Independent campaign provider.
+    constexpr foundry::ModIdentity Mod{ "gameplay-enhancements", "b", "gameplay" };   ///< Same namespace on both endpoints.
+    constexpr foundry::Identifier Campaign("foundry:campaign");                       ///< Advertised service.
+    constexpr Mission Destination{ 5, 3 };                                            ///< Black Ops or INSANE in Naszran.
+    constexpr Loadout Initial{ Destination, Finish::Insane, true, false };            ///< Deliberately finite default.
+
+    /// One runtime with independent identities, event bus, transport and consumer.
+    struct Machine
+    {
+        foundry::events::EventBus Events;      ///< Title-thread dispatch.
+        net::NetworkService Network{ Events }; ///< Real sockets on loopback.
+        net::NetworkRegistration Session;      ///< Owned by the test provider.
+        std::optional<CampaignRules> Rules;    ///< The Gameplay+ consumer.
+
+        /// @param first Whether the provider is loaded before Gameplay+.
+        explicit Machine(bool first)
+        {
+            if (!Network.Attach(Provider) || !Network.Attach(Mod))
+                throw std::runtime_error("Cannot attach test identities");
+            if (first)
+                Open();
+            Rules.emplace(Mod, Network.GetContexts(), Events);
+            if (!first)
+                Open();
+        }
+
+        /// Uses a name distinct from any production provider.
+        void Open()
+        {
+            Session = Network.GetContexts().Register(Provider, "room", {
+                                                                           .Capabilities = net::Transport::Both,
+                                                                           .DefaultTransport = net::Transport::TCP,
+                                                                           .Services = { Campaign },
+                                                                       })
+                          .value();
+        }
+
+        /// @return Non-owning view of the current registration.
+        net::NetworkContext Room() const noexcept
+        {
+            return Session.GetContext();
+        }
+
+        /// @param host Whether this is the authoritative peer.
+        /// @param slot Seat of the single guest.
+        /// @param link Direct sender ID in this runtime.
+        /// @param admitted Whether version and roster checks passed.
+        /// @param dedicated Whether seat zero is reserved for the simulation.
+        void Publish(bool host, unsigned slot, std::uint64_t link, bool admitted, bool dedicated)
+        {
+            net::NetworkProperties data;
+            data.Values[Provider.Identify("admitted")] = admitted;
+            data.Values[Provider.Identify("dedicated")] = dedicated;
+            data.Values[Provider.Identify("members")] = (std::uint64_t{ 1 } << slot) | static_cast<std::uint64_t>(!dedicated);
+            data.Values[Provider.Identify("local_slot")] = static_cast<std::uint64_t>(host ? 0u : slot);
+            data.Values[Provider.Identify(std::format("connection_{}", host ? slot : 0))] = link;
+            Session.Update(std::move(data)).value();
+        }
+    };
+
+    /// @param dedicated Run with no local player and the highest current seat.
+    /// @return Zero when a client follows only the admitted authority for the current attempt.
+    int Exercise(bool dedicated)
+    {
+        Machine host(true);
+        Machine guest(false);
+        const auto start = CampaignRules::Clock::now();
+        if (host.Rules->IsHost() || guest.Rules->IsGuest() || !guest.Rules->Prepare(Destination, start) || guest.Rules->Commit(Destination))
+            return 1;
+        host.Session.Listen({}, net::Transport::Both, dedicated).value();
+        auto local = host.Room().GetLocalServer();
+        guest.Session.Connect(local->GetEndpoint(), net::Transport::Both).value();
+        const auto until = [&](auto done)
+        {
+            const auto expires = CampaignRules::Clock::now() + 3s;
+            while (!done())
+            {
+                if (CampaignRules::Clock::now() >= expires)
+                    return false;
+                host.Network.Poll();
+                guest.Network.Poll();
+                std::this_thread::sleep_for(1ms);
+            }
+            return true;
+        };
+        if (!until([&]
+        {
+            return local->GetClients().size() == 1 && guest.Room().GetState() == net::NetworkState::Connected;
+        }))
+            return 2;
+
+        const auto visitor = local->GetClients().front();
+        const auto client = guest.Room().GetLocalClient();
+        const auto guestID = visitor->GetConnection().GetID();
+        const auto serverID = client->GetConnection().GetID();
+        const unsigned slot = dedicated ? 8 : 1;
+        host.Publish(true, slot, guestID, true, dedicated);
+        guest.Publish(false, slot, serverID, false, dedicated);
+        if (!host.Rules->IsHost() || guest.Rules->IsGuest())
+            return 3;
+        guest.Publish(false, slot, serverID + 1, true, dedicated);
+        if (guest.Rules->IsGuest())
+            return 4;
+        guest.Publish(false, slot, serverID, true, dedicated);
+        if (!guest.Rules->IsGuest() || guest.Rules->Prepare(Destination, start))
+            return 5;
+
+        const auto exchange = [&](Loadout policy)
+        {
+            const auto now = CampaignRules::Clock::now();
+            const auto value = guest.Rules->Update({}, now);
+            if (host.Rules->Update(policy, now))
+                throw std::runtime_error("Host consumed guest ammunition");
+            return value;
+        };
+        if (!until([&]
+        {
+            exchange(Initial);
+            return guest.Rules->Prepare(Destination, start);
+        }) ||
+            guest.Rules->Commit(Destination) != Initial)
+            return 6;
+        if (exchange(Initial) != false)
+            return 7;
+        auto unlimited = Initial;
+        unlimited.Unlimited = true;
+        if (!until([&]
+        {
+            return exchange(unlimited) == true;
+        }))
+            return 8;
+
+        // A delayed reply for a previous attempt, a guest-authored policy and a datagram are all invalid.
+        if (guest.Rules->Prepare(Destination, start))
+            return 9;
+        guest.Rules->Update({}, start);
+        LoadoutReply stale;
+        stale.Ticket = 1;
+        stale.Rules = unlimited;
+        visitor->Send(stale, net::Transport::TCP).value();
+        stale.Ticket = 2;
+        visitor->Send(stale, net::Transport::UDP).value();
+        client->Send(stale, net::Transport::TCP).value();
+        stale.Rules.Destination.Level = 6;
+        visitor->Send(stale, net::Transport::TCP).value();
+        const auto drain = CampaignRules::Clock::now() + 40ms;
+        if (!until([&]
+        {
+            return CampaignRules::Clock::now() >= drain;
+        }) ||
+            guest.Rules->Prepare(Destination, start))
+            return 10;
+        if (!until([&]
+        {
+            exchange(Initial);
+            return guest.Rules->Prepare(Destination, start);
+        }) ||
+            guest.Rules->Commit(Destination) != Initial)
+            return 11;
+
+        // Reauthorizing the same socket gets a fresh ticket. A response for a different
+        // weapon table cannot change the current reserve policy, even after reconnection.
+        guest.Publish(false, slot, serverID, false, dedicated);
+        if (!guest.Rules->IsGuest() || exchange(unlimited) != false)
+            return 19;
+        guest.Publish(false, slot, serverID, true, dedicated);
+        auto different = unlimited;
+        different.Weapons = Finish::Silver;
+        const auto retry = CampaignRules::Clock::now() + 180ms;
+        if (!until([&]
+        {
+            exchange(different);
+            return CampaignRules::Clock::now() >= retry;
+        }) ||
+            exchange(different) != false)
+            return 20;
+        if (!until([&]
+        {
+            return exchange(unlimited) == true;
+        }))
+            return 21;
+
+        // A revoked route must stop all updates, even if the socket and slot are unchanged.
+        host.Publish(true, slot, guestID + 1, true, dedicated);
+        if (guest.Rules->Prepare(Destination, start))
+            return 12;
+        const auto end = CampaignRules::Clock::now() + 150ms;
+        if (!until([&]
+        {
+            exchange(unlimited);
+            return CampaignRules::Clock::now() >= end;
+        }) ||
+            guest.Rules->Prepare(Destination, start))
+            return 13;
+        // Repeated admission changes cannot move a stalled load's deadline forward.
+        guest.Publish(false, slot, serverID, false, dedicated);
+        if (guest.Rules->Prepare(Destination, start + 9s))
+            return 22;
+        guest.Publish(false, slot, serverID, true, dedicated);
+        if (!guest.Rules->Prepare(Destination, start + 10s) || guest.Rules->Commit(Destination) != Loadout{ Destination })
+            return 14;
+        if (guest.Rules->Prepare(Destination, start + 11s))
+            return 23;
+        if (guest.Rules->Commit({ 1, 0 }) != Loadout{ { 1, 0 } } || exchange(unlimited) != false)
+            return 24;
+        guest.Session.Reset();
+        if (guest.Rules->IsGuest() || guest.Rules->Update({}, start) || guest.Rules->Commit(Destination))
+            return 15;
+        guest.Open();
+        if (guest.Rules->IsGuest() || guest.Rules->Commit(Destination))
+            return 16;
+
+        // No provider should be chosen by load order if the service is ambiguous.
+        auto extra = host.Network.GetContexts().Register(Provider, "second", { .Services = { Campaign } }).value();
+        if (host.Rules->IsHost())
+            return 17;
+        extra.Reset();
+        if (!host.Rules->IsHost())
+            return 18;
+        return 0;
+    }
+
+    /// @return Failure code with separate ranges for listen and dedicated sessions.
+    int Run()
+    {
+        if (const auto result = Exercise(false))
+            return result;
+        const auto result = Exercise(true);
+        return result ? 100 + result : 0;
+    }
+}
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

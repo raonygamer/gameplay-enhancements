@@ -1,0 +1,110 @@
+#pragma once
+
+#include <gameplay/Export.hpp>
+#include <gameplay/network/Loadout.hpp>
+
+#include <foundry/Network.hpp>
+#include <foundry/events/EventBus.hpp>
+
+#include <chrono>
+#include <memory>
+#include <optional>
+#include <vector>
+
+namespace gameplay::network
+{
+    /// Gameplay+ owns the entire exchange. The campaign provider supplies only the transport and admission list.
+    /// All methods and packet handlers run on the title thread.
+    class GAMEPLAY_API CampaignRules
+    {
+    public:
+        using Clock = std::chrono::steady_clock; ///< Monotonic time, including time spent on the loading screen.
+
+        /// @param self Identity borrowed from the mod loader until Stop.
+        /// @param registry Network directory owned by the runtime.
+        /// @param events Context lifetime notifications, including providers loaded after this mod.
+        CampaignRules(const foundry::ModIdentity& self, foundry::network::NetworkContextRegistry& registry, foundry::events::EventBus& events);
+
+        /// Listeners refer to this instance throughout its lifetime.
+        CampaignRules(const CampaignRules&) = delete;
+        /// @return Never replaces an active subscriber.
+        CampaignRules& operator=(const CampaignRules&) = delete;
+
+        /// @return Whether a remote campaign owns our rules, including during reconnection.
+        bool IsGuest() const noexcept
+        {
+            return following;
+        }
+
+        /// @return Whether the local campaign supplies rules to remote players.
+        bool IsHost() const noexcept
+        {
+            return hosting;
+        }
+
+        /// Called at the loader's normal poll step. Never waits on a socket.
+        /// @param mission Native selection on the machine being loaded.
+        /// @param now Current time for bounding a stalled request.
+        /// @return Whether the loader can proceed to create its weapons.
+        bool Prepare(Mission mission, Clock::time_point now);
+
+        /// Finishes a single load, even if the next load is a retry at the same checkpoint.
+        /// @param mission Native selection being committed.
+        /// @return Matching host decisions, or no override in solo and host games.
+        std::optional<Loadout> Commit(Mission mission) noexcept;
+
+        /// Drives pending sends and retries once per frame. No per-frame network traffic while stable.
+        /// @param local Current loadout on the host, absent between missions.
+        /// @param now Frame time for limiting repeated requests.
+        /// @return Current guest reserve rule, independent of local preferences.
+        std::optional<bool> Update(std::optional<Loadout> local, Clock::time_point now);
+
+    private:
+        /// A reply is bound to a live transport, never a reusable player slot.
+        struct Recipient
+        {
+            foundry::network::Connection Peer; ///< Weak send handle for this admission.
+            std::uint32_t Ticket = 0;          ///< Last requested load, zero before the first request.
+            bool Pending = false;              ///< Waiting to queue a reply.
+            Clock::time_point Next;            ///< Earliest reply under repeated requests.
+        };
+
+        /// Rebinds if exactly one campaign is present, including after name reuse.
+        void Discover();
+        /// Reconciles admission against the provider's current immutable property snapshot.
+        void Refresh();
+        /// Discards replies from the previous admission without extending the current loader deadline.
+        void DropRoute() noexcept;
+        /// Ends authority over this machine when the campaign closes or we become the host.
+        void ResetGuest() noexcept;
+        /// @param mission Native selection whose request must be fresh even for a retry.
+        void Request(Mission mission) noexcept;
+        /// @param request A client's counter, never a loadout or slot supplied by a client.
+        /// @param peer Direct sender for this packet.
+        void Receive(const LoadoutRequest& request, const foundry::network::Connection& peer);
+        /// @param reply Host decisions for a specific request.
+        /// @param peer Direct sender for this packet.
+        void Receive(const LoadoutReply& reply, const foundry::network::Connection& peer);
+
+        const foundry::ModIdentity& owner;                                    ///< Original loader identity.
+        foundry::network::NetworkContextRegistry& directory;                  ///< Borrowed from the runtime.
+        foundry::network::NetworkContext context;                             ///< Weak view of the unique campaign.
+        std::shared_ptr<const foundry::network::NetworkProperties> admission; ///< Snapshot behind the checked routes.
+        std::optional<foundry::network::Connection> server;                   ///< Direct admitted server route on a guest.
+        std::vector<Recipient> recipients;                                    ///< Admitted remote players on a host.
+        bool following = false;                                               ///< Local preferences cannot take over during a lost link.
+        std::optional<Loadout> equipped;                                      ///< A reconnect cannot replace the weapons BLACK already built.
+        bool hosting = false;                                                 ///< Serving the authoritative campaign.
+        std::optional<Loadout> published;                                     ///< Last complete local decision.
+        std::optional<Mission> requested;                                     ///< Mission scoped to the current ticket.
+        std::optional<Loadout> received;                                      ///< Validated host decision for this ticket.
+        std::optional<Clock::time_point> deadline;                            ///< Active only while polling the weapon loader.
+        std::uint32_t ticket = 0;                                             ///< Guest serial, never reused on a retry.
+        bool queued = false;                                                  ///< TCP accepted the current request.
+        foundry::network::Subscription requests;                              ///< Typed request listener.
+        foundry::network::Subscription replies;                               ///< Typed response listener.
+        foundry::events::EventBus::Subscription created;                      ///< Provider registration.
+        foundry::events::EventBus::Subscription updated;                      ///< Seat and connection changes.
+        foundry::events::EventBus::Subscription removed;                      ///< Provider teardown.
+    };
+}

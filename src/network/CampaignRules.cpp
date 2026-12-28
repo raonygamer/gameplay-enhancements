@@ -1,0 +1,280 @@
+#include <gameplay/network/CampaignRules.hpp>
+
+#include <foundry/Logger.hpp>
+
+#include <algorithm>
+#include <bit>
+#include <format>
+#include <utility>
+
+namespace gameplay::network
+{
+    namespace net = foundry::network;
+
+    namespace
+    {
+        constexpr foundry::Identifier Service{ "foundry:campaign" };   ///< Independent of the providing mod.
+        constexpr auto LoadingLimit = std::chrono::seconds(10);        ///< Never strand the loader on a vanished authority.
+        constexpr auto ReplyInterval = std::chrono::milliseconds(100); ///< Bound replies even to a noisy client.
+
+        /// @param properties Active provider's snapshot.
+        /// @param space Namespace of the provider, obtained from the registered name.
+        /// @param name Property local to the provider.
+        /// @return Unsigned value, or zero for an absent or incorrectly typed field.
+        std::uint64_t Number(const net::NetworkProperties& properties, std::string_view space, std::string_view name) noexcept
+        {
+            const auto* value = properties.Get<std::uint64_t>(foundry::Identifier(space, name));
+            return value ? *value : 0;
+        }
+    }
+
+    CampaignRules::CampaignRules(const foundry::ModIdentity& self, foundry::network::NetworkContextRegistry& registry, foundry::events::EventBus& events) :
+        owner(self),
+        directory(registry)
+    {
+        created = events.Subscribe<net::NetworkContextCreated>([this](const auto& event)
+        {
+            if (event.Context.HasService(Service))
+                Discover();
+        });
+        updated = events.Subscribe<net::NetworkContextUpdated>([this](const auto& event)
+        {
+            if (context && event.Context.GetID() == context.GetID())
+                Refresh();
+        });
+        removed = events.Subscribe<net::NetworkContextRemoved>([this](const auto&)
+        {
+            if (!context)
+                Discover();
+        });
+        Discover();
+    }
+
+    void CampaignRules::Discover()
+    {
+        auto next = directory.FindService(Service);
+        if (context && next && context.GetID() == next.GetID())
+            return;
+        requests.Reset();
+        replies.Reset();
+        ResetGuest();
+        recipients.clear();
+        hosting = false;
+        published.reset();
+        admission.reset();
+        context = std::move(next);
+        if (!context)
+            return;
+        const auto listen = [this](const auto& message, const net::Connection& peer, net::Transport via)
+        {
+            if (via != net::Transport::TCP || peer.IsLocal() || !peer.IsConnected())
+                return;
+            if (context.GetProperties() != admission)
+                Refresh();
+            Receive(message, peer);
+        };
+        auto request = context.GetPacketListener().Register<LoadoutRequest>(owner, listen);
+        auto reply = context.GetPacketListener().Register<LoadoutReply>(owner, listen);
+        if (!request || !reply)
+        {
+            foundry::Logger::Error("gameplay: cannot register the campaign loadout packets");
+            context = {};
+            return;
+        }
+        requests = std::move(*request);
+        replies = std::move(*reply);
+        Refresh();
+    }
+
+    void CampaignRules::DropRoute() noexcept
+    {
+        server.reset();
+        received.reset();
+        queued = false;
+    }
+
+    void CampaignRules::ResetGuest() noexcept
+    {
+        DropRoute();
+        following = false;
+        deadline.reset();
+        requested.reset();
+        equipped.reset();
+    }
+
+    void CampaignRules::Refresh()
+    {
+        admission = context.GetProperties();
+        const auto name = context.GetName();
+        const auto space = std::string_view(name).substr(0, name.find(':'));
+        const auto* admitted = admission ? admission->Get<bool>(foundry::Identifier(space, "admitted")) : nullptr;
+        if (!admitted || !*admitted)
+        {
+            hosting = false;
+            published.reset();
+            recipients.clear();
+            DropRoute();
+            return;
+        }
+
+        auto members = Number(*admission, space, "members");
+        const auto local = context.GetLocalServer();
+        hosting = local != nullptr;
+        if (!local)
+        {
+            recipients.clear();
+            published.reset();
+            const auto slot = Number(*admission, space, "local_slot");
+            const auto id = Number(*admission, space, "connection_0");
+            const auto client = context.GetLocalClient();
+            if (!slot || slot >= 64 || !(members & (std::uint64_t{ 1 } << slot)) || !id || !client ||
+                client->GetConnection().GetID() != id || !client->GetConnection().IsConnected())
+            {
+                DropRoute();
+                return;
+            }
+            if (!server || server->GetID() != id)
+            {
+                DropRoute();
+                server = client->GetConnection();
+                following = true;
+                if (requested)
+                    Request(*requested);
+            }
+            return;
+        }
+
+        ResetGuest();
+        // The simulation on a dedicated server has no playing seat. In either case route zero is local.
+        members &= ~std::uint64_t{ 1 };
+        std::vector<Recipient> active;
+        const auto clients = local->GetClients();
+        active.reserve(std::min(clients.size(), static_cast<std::size_t>(std::popcount(members))));
+        for (; members; members &= members - 1)
+        {
+            const auto id = Number(*admission, space, std::format("connection_{}", std::countr_zero(members)));
+            if (!id || std::ranges::any_of(active, [id](const auto& entry)
+            {
+                return entry.Peer.GetID() == id;
+            }))
+                continue;
+            const auto peer = std::ranges::find_if(clients, [id](const auto& client)
+            {
+                return client->GetConnection().GetID() == id;
+            });
+            if (peer == clients.end() || !(*peer)->GetConnection().IsConnected())
+                continue;
+            const auto known = std::ranges::find_if(recipients, [id](const auto& entry)
+            {
+                return entry.Peer.GetID() == id;
+            });
+            if (known != recipients.end())
+                active.push_back(*known);
+            else
+                active.push_back({ (*peer)->GetConnection() });
+        }
+        recipients = std::move(active);
+    }
+
+    void CampaignRules::Receive(const LoadoutRequest& request, const foundry::network::Connection& peer)
+    {
+        for (auto& recipient : recipients)
+        {
+            if (recipient.Peer.GetID() == peer.GetID())
+            {
+                recipient.Ticket = request.Ticket;
+                recipient.Pending = true;
+                return;
+            }
+        }
+    }
+
+    void CampaignRules::Receive(const LoadoutReply& reply, const foundry::network::Connection& peer)
+    {
+        if (!server || peer.GetID() != server->GetID() || !queued || ticket != reply.Ticket || requested != reply.Rules.Destination)
+            return;
+        // Ammo can change in play. A finish or difficulty change requires a fresh loader request.
+        if ((!deadline && equipped && !equipped->SameWeapons(reply.Rules)) || (received && !received->SameWeapons(reply.Rules)))
+            return;
+        received = reply.Rules;
+    }
+
+    void CampaignRules::Request(Mission mission) noexcept
+    {
+        requested = mission;
+        received.reset();
+        queued = false;
+        if (!++ticket)
+            ++ticket;
+    }
+
+    bool CampaignRules::Prepare(Mission mission, Clock::time_point now)
+    {
+        if (!following || !mission.IsValid())
+            return true;
+        if (!deadline || requested != mission)
+        {
+            Request(mission);
+            deadline = now + LoadingLimit;
+        }
+        if (!received && now >= *deadline)
+        {
+            foundry::Logger::Error("gameplay: no host loadout for level {}, starting with rewards disabled", mission.Level);
+            received = Loadout{ mission };
+        }
+        return received.has_value();
+    }
+
+    std::optional<Loadout> CampaignRules::Commit(Mission mission) noexcept
+    {
+        deadline.reset();
+        if (!following)
+            return {};
+        if (requested != mission)
+        {
+            requested.reset();
+            received.reset();
+            queued = false;
+        }
+        equipped = received.value_or(Loadout{ mission });
+        return equipped;
+    }
+
+    std::optional<bool> CampaignRules::Update(std::optional<Loadout> local, Clock::time_point now)
+    {
+        if (following)
+        {
+            if (server && requested && !queued && server->IsConnected())
+            {
+                LoadoutRequest request;
+                request.Ticket = ticket;
+                queued = server->Send(request, net::Transport::TCP).has_value();
+            }
+            if (received && !deadline && equipped)
+                return received->Unlimited;
+            return false;
+        }
+        if (!hosting)
+            return {};
+        if (local && !local->IsValid())
+            local.reset();
+        const bool changed = published != local;
+        published = local;
+        if (!published)
+            return {};
+        for (auto& recipient : recipients)
+        {
+            if (!recipient.Ticket)
+                continue;
+            recipient.Pending |= changed;
+            if (!recipient.Pending || now < recipient.Next || !recipient.Peer.IsConnected())
+                continue;
+            LoadoutReply reply;
+            reply.Ticket = recipient.Ticket;
+            reply.Rules = *published;
+            recipient.Pending = !recipient.Peer.Send(reply, net::Transport::TCP);
+            recipient.Next = now + ReplyInterval;
+        }
+        return {};
+    }
+}

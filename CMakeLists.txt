@@ -1,15 +1,11 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.8.81 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.8.82 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
     set(RUNNER_MODS_DIR "${CMAKE_BINARY_DIR}/mods" CACHE PATH "Build packages here")
     add_subdirectory("${BRUNNER_SOURCE_DIR}" bRunner EXCLUDE_FROM_ALL)
     include("${BRUNNER_SOURCE_DIR}/packages/bFoundry/cmake/FoundryMod.cmake")
-endif()
-if(NOT TARGET bMultiplayer::SDK)
-    set(BMULTIPLAYER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bMultiplayer" CACHE PATH "bMultiplayer source checkout")
-    add_subdirectory("${BMULTIPLAYER_SOURCE_DIR}" bMultiplayer EXCLUDE_FROM_ALL)
 endif()
 foundry_mods_dir(mods)
 set(package "${mods}/gameplay-enhancements")
@@ -52,7 +48,7 @@ endif()
 
 add_library(GameplayEnhancements SHARED
     src/Mod.cpp
-    src/multiplayer/CampaignRules.cpp
+    src/network/CampaignRules.cpp
     src/WeaponSettings.cpp
     src/WeaponRewards.cpp
     src/WeaponMaterials.cpp
@@ -99,7 +95,7 @@ set_property(TARGET GameplayEnhancements APPEND PROPERTY LINK_DEPENDS "${package
 add_library(GameplayEnhancements::SDK ALIAS GameplayEnhancements)
 target_include_directories(GameplayEnhancements PUBLIC include)
 target_compile_definitions(GameplayEnhancements PRIVATE GAMEPLAY_BUILD)
-target_link_libraries(GameplayEnhancements PRIVATE gameplay PUBLIC bFoundry::SDK bMultiplayer::SDK)
+target_link_libraries(GameplayEnhancements PRIVATE gameplay PUBLIC bFoundry::SDK)
 set_target_properties(GameplayEnhancements PROPERTIES SKIP_BUILD_RPATH ON CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 if(NOT MSVC)
     target_compile_options(GameplayEnhancements PRIVATE -Wall -Wextra -Wpedantic -Werror=shadow -Wno-missing-field-initializers)
@@ -117,6 +113,7 @@ brunner_test_option(GAMEPLAY_BUILD_TESTS "Build Gameplay+ tests")
 if(GAMEPLAY_BUILD_TESTS)
     enable_testing()
     brunner_add_test(gameplay-campaign-rules tests/CampaignRulesTest.cpp LIBRARIES GameplayEnhancements::SDK)
+    brunner_add_test(gameplay-campaign-session tests/CampaignSessionTest.cpp LIBRARIES GameplayEnhancements::SDK)
     brunner_add_test(gameplay-iron-sights tests/IronSightsTest.cpp LIBRARIES GameplayEnhancements::SDK)
     brunner_add_test(gameplay-weapon-rewards tests/WeaponRewardsTest.cpp LIBRARIES GameplayEnhancements::SDK)
     brunner_add_test(gameplay-lean tests/LeanTest.cpp LIBRARIES GameplayEnhancements::SDK)

@@ -2,8 +2,6 @@
 #include <gameplay/WeaponRewards.hpp>
 #include <runner/tests/Suite.hpp>
 
-#include <multiplayer/Reserves.hpp>
-
 #include <cmath>
 
 /// @return Zero if difficulty switches are independent and refills preserve larger reserves.
@@ -65,7 +63,7 @@ static int Run()
         black::WeaponOptics settings{};
         settings.AmmoKind = kind;
         settings.MagazineSize = capacity;
-        return multiplayer::NeedsRefill(settings.AmmoKind, settings.MagazineSize, inventory.Ammo);
+        return WeaponRewards::NeedsRefill(inventory, settings);
     };
     static_assert(Refill(0, 12));
     static_assert(Refill(11, 12));

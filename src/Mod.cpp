@@ -17,10 +17,7 @@
 #include <gameplay/WeaponMotion.hpp>
 #include <gameplay/WeaponRewards.hpp>
 #include <gameplay/WeaponSettings.hpp>
-#include <gameplay/multiplayer/CampaignRules.hpp>
-#include <multiplayer/Reserves.hpp>
-
-#include <multiplayer/Mission.hpp>
+#include <gameplay/network/CampaignRules.hpp>
 
 #include <foundry/I18n.hpp>
 #include <foundry/Logger.hpp>
@@ -180,11 +177,10 @@ namespace gameplay
             ///
             /// @param context Borrowed bFoundry configuration and hooks.
             /// @param code Search over the loaded title image.
-            /// @param service Required campaign networking API.
-            Gameplay(foundry::ModContext& context, const foundry::game::CodeSearch& code, multiplayer::API& service) :
+            Gameplay(foundry::ModContext& context, const foundry::game::CodeSearch& code) :
                 texts(foundry::GetRuntime().GetTexts().Attach(context.ID, context.Directory)),
                 controls(context),
-                rules(service)
+                rules(context.Self, foundry::GetRuntime().GetNetworkContexts(), foundry::GetRuntime().GetEvents())
             {
                 if (!texts || !texts->Asset(Translations))
                 {
@@ -252,11 +248,6 @@ namespace gameplay
                 {
                     rewards.emplace(context.Hooks, controls, insane ? &insane->run : nullptr, flash ? flash->GetMaterials() : nullptr, rules);
                     ObserveFiring(context, code);
-                    joining = foundry::GetRuntime().GetEvents().Subscribe<multiplayer::MissionJoining>([this](multiplayer::MissionJoining& event)
-                    {
-                        if (!rules.Prepare(event.Host, event.Final))
-                            event.Defer = true;
-                    });
                 }
                 if (table && foundry::game::Present(code, "projectile speeds", ProjectileSpeed::Sites))
                 {
@@ -276,27 +267,13 @@ namespace gameplay
                 }
             }
 
-            /// Shares mission rules without changing the local settings file.
+            /// Maintains the extra inventory slot and sends only changed host decisions.
             void UpdateSession()
             {
-                if (!rewards)
-                    return;
-                if (!lastRule && !rules.IsActive())
-                {
-                    rewards->ApplyAmmo();
-                    return;
-                }
-                const auto policy = rules.Update(insane && insane->run.IsActive(), rewards->HasLocalInfiniteAmmo(), rewards->HasPlayerGold());
-                if (policy != lastRule)
-                {
-                    rewards->SetSessionAmmo(policy);
-                    lastRule = policy;
-                    if (policy)
-                        foundry::Logger::Info("gameplay: host infinite ammo {}", *policy);
-                    else
-                        foundry::Logger::Info("gameplay: local ammo rules restored");
-                }
-                rewards->ApplyAmmo();
+                if (insane && insane->slot)
+                    insane->slot->FillVacancy();
+                if (rewards)
+                    rewards->Update();
             }
 
             /// @return Whether any feature is installed.
@@ -540,24 +517,22 @@ namespace gameplay
                 });
             }
 
-            std::unique_ptr<foundry::I18n::Source> texts;    ///< The mod's translations.
-            std::optional<Lean> lean;                        ///< Manual peeking using the shared first-person view.
-            WeaponSettings controls;                         ///< Shared by all weapon options.
-            std::atomic<bool> mounted = false;               ///< Verified P90 models from the streaming thread.
-            IronSights sights;                               ///< Local attachment reference while aiming.
-            FireCycle cycle;                                 ///< Phase of the active first-person firing animation.
-            WeaponMotion motion;                             ///< First-person animation only.
-            std::optional<ProjectileTable> table;            ///< The weapons' speeds and calibres, where the table reads.
-            std::optional<MuzzleFlash> flash;                ///< Weapon flashes where the renderer and draw sites are available.
-            std::optional<Insane> insane;                    ///< INSANE, where its code matches.
-            network::CampaignRules rules;                    ///< Policies scoped to matching host missions.
-            foundry::events::EventBus::Subscription joining; ///< Captures the host decisions before the title loads.
-            std::optional<bool> lastRule;                    ///< Previously applied host override.
-            std::optional<WeaponRewards> rewards;            ///< Independent weapon finish and reserve choices.
-            std::optional<ProjectileSpeed> projectiles;      ///< Projectile speeds, where their code matches and the table reads.
-            std::optional<SoundTravel> sound;                ///< Sounds heard once they travelled, where their code matches.
-            std::optional<AirAbsorption> air;                ///< The air's absorption of placed voices, where their code matches.
-            std::optional<SupersonicCrack> crack;            ///< Supersonic cracks, where their code matches and the table reads.
+            std::unique_ptr<foundry::I18n::Source> texts; ///< The mod's translations.
+            std::optional<Lean> lean;                     ///< Manual peeking using the shared first-person view.
+            WeaponSettings controls;                      ///< Shared by all weapon options.
+            std::atomic<bool> mounted = false;            ///< Verified P90 models from the streaming thread.
+            IronSights sights;                            ///< Local attachment reference while aiming.
+            FireCycle cycle;                              ///< Phase of the active first-person firing animation.
+            WeaponMotion motion;                          ///< First-person animation only.
+            std::optional<ProjectileTable> table;         ///< The weapons' speeds and calibres, where the table reads.
+            std::optional<MuzzleFlash> flash;             ///< Weapon flashes where the renderer and draw sites are available.
+            std::optional<Insane> insane;                 ///< INSANE, where its code matches.
+            network::CampaignRules rules;                 ///< Policies scoped to matching host missions.
+            std::optional<WeaponRewards> rewards;         ///< Independent weapon finish and reserve choices.
+            std::optional<ProjectileSpeed> projectiles;   ///< Projectile speeds, where their code matches and the table reads.
+            std::optional<SoundTravel> sound;             ///< Sounds heard once they travelled, where their code matches.
+            std::optional<AirAbsorption> air;             ///< The air's absorption of placed voices, where their code matches.
+            std::optional<SupersonicCrack> crack;         ///< Supersonic cracks, where their code matches and the table reads.
         };
 
         /// Exists between the loader's Start and Stop callbacks.
@@ -574,18 +549,12 @@ namespace gameplay
             foundry::Mod::Initialize(context);
             try
             {
-                auto* service = MultiplayerQueryAPI(multiplayer::ABIVersion);
-                if (!service)
-                {
-                    foundry::Logger::Error("gameplay: incompatible bMultiplayer API");
-                    return false;
-                }
-                auto gameplay = std::make_unique<Gameplay>(context, foundry::game::CodeSearch(*context.Runner.Machine), *service);
+                auto gameplay = std::make_unique<Gameplay>(context, foundry::game::CodeSearch(*context.Runner.Machine));
                 if (!gameplay->IsActive())
                 {
                     return false;
                 }
-                if (!foundry::GetRuntime().GetFrameEnd().Add("gameplay multiplayer", []
+                if (!foundry::GetRuntime().GetFrameEnd().Add("gameplay inventory", []
                 {
                     if (Active)
                         Active->UpdateSession();
@@ -604,7 +573,6 @@ namespace gameplay
         /// Ends the subscriptions; the hooks go with the mod's hook group.
         void Stop()
         {
-            MultiplayerSetReserveDefaults(multiplayer::RuleMode::Campaign, multiplayer::RuleMode::Campaign);
             Active.reset();
         }
     }
