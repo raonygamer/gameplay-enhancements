@@ -8,11 +8,11 @@ Gameplay+ runs on its own with bFoundry. Solo play opens no sockets. To play co-
 
 The host chooses the finish, weapon stats, M16A2 and default ammo rule. The finish and starting weapon apply when BLACK loads the mission. The ammo rule can change in play. An explicit server override takes precedence. Your local settings stay saved and take effect again when you leave.
 
-On INSANE, each eligible player records the result separately from Black Ops. Players who have yet to unlock the mission can join for practice without earning a clear. The campaign server still controls remote inventory, damage and healing.
+On INSANE, each eligible player records the result separately from Black Ops. Players who have yet to unlock the mission can join for practice without earning a clear. The host applies INSANE damage to enemy hits on the squad before BLACK dispatches the impact. The campaign server still controls remote inventory, damage and healing.
 
 ### Network interface
 
-Gameplay+ discovers the unique `foundry:campaign` service through bFoundry. It uses the provider’s admission, membership and direct connection properties. The [packets](include/gameplay/network/Loadout.hpp) belong to Gameplay+. A guest sends a fresh `gameplay:request_loadout` ticket for each load. Only the admitted server can answer with `gameplay:loadout` for that ticket, level and difficulty. Both packets use the existing ordered TCP connection. The loader yields to BLACK while it waits. If the server does not answer within ten seconds, the guest starts with rewards disabled.
+Gameplay+ discovers the unique `foundry:campaign` service through bFoundry. It uses the provider’s admission, membership and direct connection properties. The [packets](include/gameplay/network/Loadout.hpp) belong to Gameplay+. A guest sends a fresh `gameplay:request_loadout` ticket for each load. Only the admitted server can answer with `gameplay:loadout` for that ticket, level and difficulty. Both packets use the existing ordered TCP connection. The loader yields to BLACK while it waits. While admission settles, the guest retries an unanswered request twice per second. If the server does not answer within ten seconds, the guest starts with rewards disabled.
 
 ### Live tests
 
@@ -26,7 +26,9 @@ Run `python3 -B tests/session.py --mods /path/to/staged/mods --case silver`. Use
 | `finite`, `silver`, `silver-finite`, `unlimited` | Compare all 17 definitions, the starting weapon, finish and independent ammo defaults, then leave the session. |
 | `reserve-gap` | Interrupt the network feed and verify finite reloads and recovery. |
 | `dedicated` | Join a headless server with a starting weapon override. |
-| `insane`, `gold` | Play INSANE or join a host that has already earned Gold. |
+| `incoming` | Check a live patrol's starting health and AK hits against both operators on INSANE. |
+| `insane` | Cycle three guns, drop and recover one, compare every magazine with the server and check both mission results. |
+| `gold` | Join a host that has already earned Gold. |
 | `campaign` | Trigger the last objective in all eight INSANE missions, compare both saves and restart with a fresh guest to check Gold. This skips combat and needs a first-slot profile with every INSANE mission open and Black Ops initially selected. Pass `--difficulty-focus normal` if your profile starts on Normal. |
 
 ## INSANE
@@ -206,7 +208,7 @@ A save without this file loads with INSANE unplayed, and the next save writes it
 
 ## Install
 
-Gameplay+ 0.8.82 targets bRunner 1.1.4 and requires bFoundry 1.4.17 or a compatible 1.x release. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Place the package in `mods/` or choose **Mods → Installed → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
+Gameplay+ 0.8.83 targets bRunner 1.1.4 and requires bFoundry 1.4.17 or a compatible 1.x release. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Place the package in `mods/` or choose **Mods → Installed → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
 
 ## Build
 

@@ -59,6 +59,73 @@ def results(client):
     return [struct.unpack_from("<i", data, 8 + 32 * i)[0] for i in range(8)]
 
 
+def arsenal(host, guest):
+    """Cycle all three INSANE slots and compare every magazine with the server after a drop and pickup."""
+    from inventory import contents, landed, take
+    assert host.call("enemy", action="freeze_all", enabled=True)["ok"]
+    seat = guest.probe("lobby")["slot"]
+
+    def carried():
+        return sorted(slot for slot in contents(guest)["slots"] if slot[0] >= 0)
+
+    def balance():
+        return sorted(slot[:2] for slot in host.probe("balance", slot=seat)["slots"])
+
+    def collect(weapon, expected):
+        drop = landed(host, guest, 2)
+        assert drop["variant"] == weapon, drop
+        take(guest, drop["position"])
+        guest.wait(lambda: carried() == expected == balance(), "agree on the guns and their magazines", 9)
+        guest.wait(lambda: guest.probe("rewards")["weapon"] == weapon and not guest.probe()["animation"],
+                   "raise the recovered weapon", 6)
+
+    # Two clear floor patches in Veblensk. Only place guns resident in the first unit.
+    assert len(contents(guest)["slots"]) == 3 and carried() == [[0, 20]]
+    for weapon, rounds in ((5, 80), (1, 10)):
+        x, z = -40.82 + len(carried()) * .8, 36.848
+        floor = host.probe("surface", **{"from": [x, 0., z], "to": [x, -15., z]})
+        assert not floor["clear"] and not floor["prop"]
+        point = [x, floor["point"][1] + 1., z]
+        assert host.probe("loose", variant=weapon, point=point, velocity=[0., -1., 0.])["ok"]
+        collect(weapon, sorted([*carried(), [weapon, rounds]]))
+
+    original = balance()
+    sequence = [guest.probe("rewards")["weapon"]]
+    for _ in range(3):
+        guest.key("e", .21)
+        guest.wait(lambda: guest.probe("rewards").get("weapon", -1) not in (-1, sequence[-1])
+                   and not guest.probe()["animation"], "finish switching weapons", 6)
+        sequence.append(guest.probe("rewards")["weapon"])
+        assert carried() == original == balance()
+    assert sequence == [1, 5, 0, 1], sequence
+    guest.key("b", .12)
+    remaining = [slot for slot in original if slot[0] != sequence[0]]
+    guest.wait(lambda: carried() == remaining == balance(), "remove the dropped weapon", 9)
+    guest.wait(lambda: contents(guest)["slots"][2][0] == -1, "move the waiting gun into the vacant slot", 5)
+    collect(sequence[0], original)
+    print(f"Three-slot cycle {sequence}, drop and recovery matched {original}", flush=True)
+
+
+def incoming(host, guest):
+    """Observe the same AK patrol firing at both operators on INSANE."""
+    from targeting import engage, freeze, watch_shooter
+    target, shooter, _, _, _, home, _ = watch_shooter(host, guest)
+    assert shooter["health"] == 67 and shooter["drawn"] == "BG1_AK1", shooter
+    near = [-72.4, -3.698, 33.92]
+    far = [-69.34, -3.698, 35.15]
+    for victim in (guest, host):
+        assert victim.call("player", action="invulnerable", enabled=False)["ok"]
+        start = victim.probe()["health"]
+        assert start == 750, start
+        engage(host, guest, home, *((near, far) if victim is host else (far, near)))
+        victim.wait(lambda: victim.probe()["health"] < start, "take fire from the patrol", 18)
+        freeze(host, True)
+        # More than one hit can be delivered in a single health update.
+        damage = start - victim.probe()["health"]
+        assert target()["weapon"] == 5 and damage > 0 and damage % 39 == 0, damage
+        print(f"{victim.name} lost {damage:g} HP to the AK ({int(damage / 39)} × 39)", flush=True)
+
+
 def finish(host, guest):
     from progression import page, save, title
     host.probe("victory")
@@ -156,6 +223,7 @@ def dedicated(party):
 
 def run(party, case, host_profiles=None):
     from campaign import ready
+    insane = case in ("insane", "incoming")
     if case == "dedicated":
         dedicated(party)
         return
@@ -168,7 +236,7 @@ def run(party, case, host_profiles=None):
     host = party.add("Host", host=True, settings=None if case == "mismatch" else local, solo=case == "solo")
     party.profiles = original
     host.boot()
-    time.sleep(3.5 if case in ("insane", "campaign") else 2)
+    time.sleep(3.5 if insane or case == "campaign" else 2)
     if case == "solo":
         assert not (host.root / "mods/bmultiplayer").exists()
         host.enter(3)
@@ -187,7 +255,7 @@ def run(party, case, host_profiles=None):
     if case == "campaign":
         campaign(party, host)
         return
-    if case == "insane":
+    if insane:
         start_insane(host, 0)
     else:
         host.enter(3)
@@ -204,18 +272,22 @@ def run(party, case, host_profiles=None):
     for field in ("level", "difficulty", "bonus", "silver", "weapon", "settings"):
         assert left[field] == right[field], (field, left[field], right[field])
     assert bool(right["silver"]) == (not finite)
-    finish_name = {"finite": "standard", "unlimited": "standard", "silver-finite": "silver"}.get(case, case)
+    finish_name = {"finite": "standard", "unlimited": "standard", "silver-finite": "silver", "incoming": "insane"}.get(case, case)
     for role, client in (("local", host), ("guest", guest)):
         client.logged(f"gameplay: {role} loadout level={left['level']} finish={finish_name}", 5)
         assert "no host loadout" not in client.lines()
     for key, value in settings(not finite).items():
         assert preferences(guest)[key] == value
-    if case == "insane":
+    if insane:
         assert left["difficulty"] == 3
         for client in (host, guest):
             client.logged("insane: weapon slots=3", 5)
         guest.logged("recording=true", 5)
         assert [row[1] for row in right["settings"]][14:16] == [15, 110]
+        if case == "incoming":
+            incoming(host, guest)
+        else:
+            arsenal(host, guest)
         finish(host, guest)
     elif case == "gold":
         assert right["settings"][14][1] == 15, "Gold requires a host profile with all eight INSANE missions complete"
@@ -224,7 +296,7 @@ def run(party, case, host_profiles=None):
         guest.wait(lambda: sum(guest.probe("rewards")["ammo"]) < sum(right["ammo"]), "spend the host's finite reserves", 7)
     else:
         assert right["settings"][14][1] == 12
-    if case != "insane":
+    if not insane:
         leave(guest, finite)
     print(f"{case} passed for all 17 weapon definitions and local preferences", flush=True)
 
@@ -240,7 +312,7 @@ def main():
     parser.add_argument("--host-profiles", type=Path, help="use different initial storage for the host")
     difficulties = ("easy", "normal", "hard", "black-ops")
     parser.add_argument("--difficulty-focus", choices=difficulties, default="black-ops", help="initially selected difficulty in this profile")
-    parser.add_argument("--case", choices=("solo", "finite", "gold", "silver", "insane", "mismatch",
+    parser.add_argument("--case", choices=("solo", "finite", "gold", "silver", "insane", "incoming", "mismatch",
                                            "campaign", "reserve-gap", "dedicated", "silver-finite", "unlimited"), required=True)
     args = parser.parse_args()
     if not __debug__:

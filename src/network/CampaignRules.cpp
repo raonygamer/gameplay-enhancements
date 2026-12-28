@@ -13,9 +13,11 @@ namespace gameplay::network
 
     namespace
     {
-        constexpr foundry::Identifier Service{ "foundry:campaign" };   ///< Independent of the providing mod.
-        constexpr auto LoadingLimit = std::chrono::seconds(10);        ///< Never strand the loader on a vanished authority.
-        constexpr auto ReplyInterval = std::chrono::milliseconds(100); ///< Bound replies even to a noisy client.
+        constexpr foundry::Identifier Service{ "foundry:campaign" };     ///< Independent of the providing mod.
+        constexpr auto LoadingLimit = std::chrono::seconds(10);          ///< Never strand the loader on a vanished authority.
+        constexpr auto RequestInterval = std::chrono::milliseconds(500); ///< The two ends can publish admission on different frames.
+        constexpr auto RequestLimit = LoadingLimit / RequestInterval;    ///< Keep the same bound during an in-game reconnect.
+        constexpr auto ReplyInterval = std::chrono::milliseconds(100);   ///< Bound replies even to a noisy client.
 
         /// @param properties Active provider's snapshot.
         /// @param space Namespace of the provider, obtained from the registered name.
@@ -202,6 +204,7 @@ namespace gameplay::network
     void CampaignRules::Request(Mission mission) noexcept
     {
         requested = mission;
+        attempts = 0;
         received.reset();
         queued = false;
         if (!++ticket)
@@ -244,11 +247,16 @@ namespace gameplay::network
     {
         if (following)
         {
-            if (server && requested && !queued && server->IsConnected())
+            if (!received && requested && server && attempts < RequestLimit && (!attempts || now >= nextRequest) &&
+                (!deadline || now < *deadline) && server->IsConnected())
             {
                 LoadoutRequest request;
                 request.Ticket = ticket;
-                queued = server->Send(request, net::Transport::TCP).has_value();
+                // A prior send can still be answered if the transport is full on this attempt.
+                if (server->Send(request, net::Transport::TCP))
+                    queued = true;
+                nextRequest = now + RequestInterval;
+                ++attempts;
             }
             if (received && !deadline && equipped)
                 return received->Unlimited;

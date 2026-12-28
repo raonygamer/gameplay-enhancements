@@ -208,6 +208,19 @@ namespace
         }) ||
             guest.Rules->Prepare(Destination, start))
             return 13;
+        // The guest can receive its seat before the server publishes the matching route.
+        // A request rejected during that gap must recover without another client-side event.
+        host.Publish(true, slot, guestID, true, dedicated);
+        if (!until([&]
+        {
+            exchange(unlimited);
+            return guest.Rules->Prepare(Destination, start + 2s);
+        }) ||
+            guest.Rules->Commit(Destination) != unlimited)
+            return 25;
+        host.Publish(true, slot, guestID + 1, true, dedicated);
+        if (guest.Rules->Prepare(Destination, start))
+            return 26;
         // Repeated admission changes cannot move a stalled load's deadline forward.
         guest.Publish(false, slot, serverID, false, dedicated);
         if (guest.Rules->Prepare(Destination, start + 9s))

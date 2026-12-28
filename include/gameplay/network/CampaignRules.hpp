@@ -99,7 +99,9 @@ namespace gameplay::network
         std::optional<Mission> requested;                                     ///< Mission scoped to the current ticket.
         std::optional<Loadout> received;                                      ///< Validated host decision for this ticket.
         std::optional<Clock::time_point> deadline;                            ///< Active only while polling the weapon loader.
-        std::uint32_t ticket = 0;                                             ///< Guest serial, never reused on a retry.
+        Clock::time_point nextRequest{};                                      ///< Earliest retry if the server did not have the seat yet.
+        std::uint32_t attempts = 0;                                           ///< Bounded even when reconnecting outside the loader.
+        std::uint32_t ticket = 0;                                             ///< Guest serial, fresh for each load and connection.
         bool queued = false;                                                  ///< TCP accepted the current request.
         foundry::network::Subscription requests;                              ///< Typed request listener.
         foundry::network::Subscription replies;                               ///< Typed response listener.

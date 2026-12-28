@@ -237,7 +237,7 @@ namespace gameplay
                     insane.emplace(context);
                     if (IsInsaneCombatSupported(code))
                     {
-                        insane->combat.emplace(context.Hooks, insane->run);
+                        insane->combat.emplace(context.Hooks, insane->run, rules);
                     }
                     if (IsThirdSlotSupported(code))
                     {
@@ -526,8 +526,8 @@ namespace gameplay
             WeaponMotion motion;                          ///< First-person animation only.
             std::optional<ProjectileTable> table;         ///< The weapons' speeds and calibres, where the table reads.
             std::optional<MuzzleFlash> flash;             ///< Weapon flashes where the renderer and draw sites are available.
-            std::optional<Insane> insane;                 ///< INSANE, where its code matches.
             network::CampaignRules rules;                 ///< Policies scoped to matching host missions.
+            std::optional<Insane> insane;                 ///< INSANE, where its code matches.
             std::optional<WeaponRewards> rewards;         ///< Independent weapon finish and reserve choices.
             std::optional<ProjectileSpeed> projectiles;   ///< Projectile speeds, where their code matches and the table reads.
             std::optional<SoundTravel> sound;             ///< Sounds heard once they travelled, where their code matches.
