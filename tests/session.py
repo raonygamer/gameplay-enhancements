@@ -109,8 +109,13 @@ def arsenal(host, guest):
 def incoming(host, guest):
     """Observe the same AK patrol firing at both operators on INSANE."""
     from targeting import engage, freeze, watch_shooter
+    # The squad can wound the chosen soldier in the opening firefight. Check the patrol before isolating him.
+    patrol = [actor["health"] for actor in host.probe("actors", targets=True)["actors"]
+              if actor["type"] >= 0x24 and actor["health"] > 0]
+    assert patrol and max(patrol) == 67, patrol
     target, shooter, _, _, _, home, _ = watch_shooter(host, guest)
-    assert shooter["health"] == 67 and shooter["drawn"] == "BG1_AK1", shooter
+    # Read the equipped gun even when the shooter was outside the camera.
+    assert shooter["weapon"] == 5, shooter
     near = [-72.4, -3.698, 33.92]
     far = [-69.34, -3.698, 35.15]
     for victim in (guest, host):
@@ -221,9 +226,43 @@ def dedicated(party):
     print("Guest followed the dedicated campaign and its starting weapon override", flush=True)
 
 
+def seats(party, host):
+    """Keep one guest playing while another leaves and a fresh connection claims the free seat."""
+    from campaign import ready
+    assert host.call("enemy", action="freeze_all", enabled=True)["ok"]
+
+    def check(client):
+        owner, visitor = (peer.probe("rewards") for peer in (host, client))
+        assert owner["difficulty"] == 3 and len(owner["settings"]) == 17
+        for field in ("level", "difficulty", "silver", "bonus", "settings"):
+            assert visitor[field] == owner[field], (client.name, field, visitor[field], owner[field])
+        client.logged("gameplay: guest loadout level=0 finish=insane", 5)
+        client.logged("insane: weapon slots=3", 5)
+        assert "no host loadout" not in client.lines()
+        return client.probe("lobby")["slot"]
+
+    first = party.add("First", settings=settings(False))
+    staying = party.add("Staying", settings=settings(True))
+    for client in (first, staying):
+        client.join()
+    for client in (first, staying):
+        ready(host, client)
+    host.wait(lambda: host.probe()["members"] == 7, "admit both guests", 6)
+    vacated, occupied = check(first), check(staying)
+    assert {vacated, occupied} == {1, 2}
+    first.close()
+    host.wait(lambda: host.probe()["members"] == (1 | (1 << occupied)), "free just the departed seat", 18)
+    replacement = party.add("Replacement", settings=settings(False))
+    replacement.join()
+    ready(host, replacement)
+    assert check(staying) == occupied and check(replacement) == vacated
+    assert host.probe()["members"] == 7 and preferences(replacement)["infinite_ammo_insane"]
+    print(f"Seat {vacated} reused, seat {occupied} stayed. All three players agreed on 17 weapons.", flush=True)
+
+
 def run(party, case, host_profiles=None):
     from campaign import ready
-    insane = case in ("insane", "incoming")
+    insane = case in ("insane", "incoming", "seats")
     if case == "dedicated":
         dedicated(party)
         return
@@ -260,6 +299,9 @@ def run(party, case, host_profiles=None):
     else:
         host.enter(3)
 
+    if case == "seats":
+        seats(party, host)
+        return
     if case == "reserve-gap":
         reserve_gap(party, host)
         return
@@ -313,7 +355,7 @@ def main():
     difficulties = ("easy", "normal", "hard", "black-ops")
     parser.add_argument("--difficulty-focus", choices=difficulties, default="black-ops", help="initially selected difficulty in this profile")
     parser.add_argument("--case", choices=("solo", "finite", "gold", "silver", "insane", "incoming", "mismatch",
-                                           "campaign", "reserve-gap", "dedicated", "silver-finite", "unlimited"), required=True)
+                                           "campaign", "seats", "reserve-gap", "dedicated", "silver-finite", "unlimited"), required=True)
     args = parser.parse_args()
     if not __debug__:
         parser.error("run with Python assertions enabled")

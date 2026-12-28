@@ -26,6 +26,7 @@ Run `python3 -B tests/session.py --mods /path/to/staged/mods --case silver`. Use
 | `finite`, `silver`, `silver-finite`, `unlimited` | Compare all 17 definitions, the starting weapon, finish and independent ammo defaults, then leave the session. |
 | `reserve-gap` | Interrupt the network feed and verify finite reloads and recovery. |
 | `dedicated` | Join a headless server with a starting weapon override. |
+| `seats` | Join with two guests, replace one in the same mission and check the loadout on both connections. |
 | `incoming` | Check a live patrol's starting health and AK hits against both operators on INSANE. |
 | `insane` | Cycle three guns, drop and recover one, compare every magazine with the server and check both mission results. |
 | `gold` | Join a host that has already earned Gold. |
