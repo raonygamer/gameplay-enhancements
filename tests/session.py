@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import math
 from pathlib import Path
 import struct
 import sys
@@ -129,6 +130,57 @@ def incoming(host, guest):
         damage = start - victim.probe()["health"]
         assert target()["weapon"] == 5 and damage > 0 and damage % 39 == 0, damage
         print(f"{victim.name} lost {damage:g} HP to the AK ({int(damage / 39)} × 39)", flush=True)
+
+
+def treatment(host, guest):
+    """Use a carried pack and field dressing from identical wounds on both operators."""
+    from inventory import approach_kit, full_pouch
+    from lobby import press
+
+    assert host.call("enemy", action="freeze_all", enabled=True)["ok"]
+    slot = guest.probe("lobby")["slot"]
+
+    def pickup(client, variant):
+        point = client.probe()["position"][:3]
+        point[0] += 2 if client is guest else -2
+        available, offered = approach_kit(host, client, point, variant)
+        host.wait(lambda: not available() and not offered(), "consume the same kit on both sides", 6)
+
+    def injure(client, current):
+        if client is guest:
+            assert host.probe("hurt", slot=slot, amount=current - 262.5)["ok"]
+        else:
+            assert host.call("player", action="health", fraction=.35)["ok"]
+        client.wait(lambda: abs(client.probe()["health"] - 262.5) < .001, "apply the server wound", 5)
+
+    for client, other in ((guest, host), (host, guest)):
+        before = other.probe()
+        start = client.probe()
+        assert start["health"] == 750
+        pickup(client, 0)
+        assert client.probe()["health_packs"] == 1
+        if client is guest:
+            assert host.probe("balance", slot=slot)["packs"] == 1
+        injure(client, 750)
+        press(client, "h")
+        client.wait(lambda: not client.probe()["health_packs"], "consume one carried pack", 6)
+        if client is guest:
+            host.wait(lambda: not host.probe("balance", slot=slot)["packs"], "debit the guest once", 6)
+        # BLACK heals to 591.74 HP from this wound. INSANE grants one quarter of that gain.
+        client.wait(lambda: abs(client.probe()["health"] - 344.81) < .001, "quarter the carried gain", 5)
+        carried = client.probe()["health"]
+        injure(client, carried)
+        pickup(client, 1)
+        small = math.hypot(262.5, 375)
+        client.wait(lambda: abs(client.probe()["health"] - small) < .001, "keep native first aid", 6)
+        assert not client.probe()["health_packs"]
+        after = other.probe()
+        assert all(before[key] == after[key] for key in ("health", "health_packs"))
+        # Stay out of the other injured operator’s next pickup volume.
+        client.move(start["position"][:3])
+        print(f"{client.name} carried {carried:.2f} HP, contact {small:.2f} HP, partner unchanged", flush=True)
+
+    full_pouch(host, guest, 1)
 
 
 def finish(host, guest):
@@ -262,7 +314,7 @@ def seats(party, host):
 
 def run(party, case, host_profiles=None):
     from campaign import ready
-    insane = case in ("insane", "incoming", "seats")
+    insane = case in ("insane", "incoming", "seats", "treatment")
     if case == "dedicated":
         dedicated(party)
         return
@@ -314,7 +366,7 @@ def run(party, case, host_profiles=None):
     for field in ("level", "difficulty", "bonus", "silver", "weapon", "settings"):
         assert left[field] == right[field], (field, left[field], right[field])
     assert bool(right["silver"]) == (not finite)
-    finish_name = {"finite": "standard", "unlimited": "standard", "silver-finite": "silver", "incoming": "insane"}.get(case, case)
+    finish_name = {"finite": "standard", "unlimited": "standard", "silver-finite": "silver", "incoming": "insane", "treatment": "insane"}.get(case, case)
     for role, client in (("local", host), ("guest", guest)):
         client.logged(f"gameplay: {role} loadout level={left['level']} finish={finish_name}", 5)
         assert "no host loadout" not in client.lines()
@@ -328,6 +380,8 @@ def run(party, case, host_profiles=None):
         assert [row[1] for row in right["settings"]][14:16] == [15, 110]
         if case == "incoming":
             incoming(host, guest)
+        elif case == "treatment":
+            treatment(host, guest)
         else:
             arsenal(host, guest)
         finish(host, guest)
@@ -354,7 +408,7 @@ def main():
     parser.add_argument("--host-profiles", type=Path, help="use different initial storage for the host")
     difficulties = ("easy", "normal", "hard", "black-ops")
     parser.add_argument("--difficulty-focus", choices=difficulties, default="black-ops", help="initially selected difficulty in this profile")
-    parser.add_argument("--case", choices=("solo", "finite", "gold", "silver", "insane", "incoming", "mismatch",
+    parser.add_argument("--case", choices=("solo", "finite", "gold", "silver", "insane", "incoming", "treatment", "mismatch",
                                            "campaign", "seats", "reserve-gap", "dedicated", "silver-finite", "unlimited"), required=True)
     args = parser.parse_args()
     if not __debug__:

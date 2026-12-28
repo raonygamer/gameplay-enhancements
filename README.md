@@ -4,11 +4,11 @@ Gameplay+ adds the **INSANE** difficulty to BLACK's campaign and counts it on th
 
 ## Campaign networking
 
-Gameplay+ runs on its own with bFoundry. Solo play opens no sockets. To play co-op, enable [bMultiplayer](https://github.com/raonygamer/bMultiplayer/tree/dev#running) on every machine and use matching mod versions. A dedicated server also needs the same mods as its players.
+Gameplay+ runs on its own with bFoundry. Solo play opens no sockets. To play co-op, enable [bMultiplayer](https://github.com/raonygamer/bMultiplayer/tree/dev#running) 0.3.46 or later on every machine for server-side kit handling. Match all mod versions across the room, including dedicated servers.
 
 The host chooses the finish, weapon stats, M16A2 and default ammo rule. The finish and starting weapon apply when BLACK loads the mission. The ammo rule can change in play. An explicit server override takes precedence. Your local settings stay saved and take effect again when you leave.
 
-On INSANE, each eligible player records the result separately from Black Ops. Players who have yet to unlock the mission can join for practice without earning a clear. The host applies INSANE damage to enemy hits on the squad before BLACK dispatches the impact. The campaign server still controls remote inventory, damage and healing.
+On INSANE, each eligible player records the result separately from Black Ops. Players who have yet to unlock the mission can join for practice without earning a clear. The host applies INSANE damage to enemy hits on the squad before BLACK dispatches the impact. The server also runs BLACK’s health pack handler for each guest. The same INSANE hook reduces carried healing for every player and leaves small packs at full strength.
 
 ### Network interface
 
@@ -27,6 +27,7 @@ Run `python3 -B tests/session.py --mods /path/to/staged/mods --case silver`. Use
 | `reserve-gap` | Interrupt the network feed and verify finite reloads and recovery. |
 | `dedicated` | Join a headless server with a starting weapon override. |
 | `seats` | Join with two guests, replace one in the same mission and check the loadout on both connections. |
+| `treatment` | Compare host and guest healing from the same wound, verify the other player is unaffected and attempt to exceed the one-kit limit by clearing only the guest's count. |
 | `incoming` | Check a live patrol's starting health and AK hits against both operators on INSANE. |
 | `insane` | Cycle three guns, drop and recover one, compare every magazine with the server and check both mission results. |
 | `gold` | Join a host that has already earned Gold. |
