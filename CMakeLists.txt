@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.8.85 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.8.86 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
@@ -58,6 +58,9 @@ add_library(GameplayEnhancements SHARED
     src/InsaneRun.cpp
     src/InsaneMenu.cpp
     src/InsaneCombat.cpp
+    src/encounters/Veblensk.cpp
+    src/encounters/Museum.cpp
+    src/encounters/Soldiers.cpp
     src/RankStar.cpp
     src/ProjectileSpeed.cpp
     src/SoundTravel.cpp
@@ -140,6 +143,7 @@ if(GAMEPLAY_BUILD_TESTS)
     brunner_add_test(gameplay-crack-sound tests/CrackSoundTest.cpp LIBRARIES GameplayEnhancements::SDK)
     brunner_add_test(gameplay-sniper-shot tests/SniperShotTest.cpp LIBRARIES GameplayEnhancements::SDK)
     brunner_add_test(gameplay-slot-order tests/SlotOrderTest.cpp LIBRARIES GameplayEnhancements::SDK)
+    brunner_add_test(gameplay-museum tests/MuseumTest.cpp LIBRARIES GameplayEnhancements::SDK)
     add_executable(GameplayMuzzlePreview EXCLUDE_FROM_ALL tools/MuzzlePreview.cpp)
     target_link_libraries(GameplayMuzzlePreview PRIVATE GameplayEnhancements::SDK)
     if(WIN32)

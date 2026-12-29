@@ -42,7 +42,7 @@ Run `python3 -B tests/session.py --mods /path/to/staged/mods --case silver`. Use
 
 INSANE appears on the difficulty page below **Black Ops**. A mission opens on INSANE once its Hard play has met the objective target, which fills Hard's completion mark. Black Ops' own unlocks do not apply.
 
-INSANE plays the Black Ops mission with the same objectives, targets and enemies, and fights harder:
+INSANE keeps the Black Ops objectives and targets. These rules apply throughout the campaign.
 
 - Enemies' bullets do 50 % more damage, and enemies enter the level with a third less health.
 - You carry one health pack at most, and it heals a quarter of what it heals on Black Ops. The small packs that heal you as you pick them up heal as much as on Black Ops.
@@ -52,6 +52,8 @@ INSANE plays the Black Ops mission with the same objectives, targets and enemies
 - A WA2000 bullet fired from at least 50 m away and from above, its shooter's feet at least 1° up from yours, kills you outright, even from a burst the game fires to do no damage. Nothing else does more than its damage.
 
 The difficulty page sums these up in INSANE's description.
+
+In Veblensk City Street, the soldier in the upper window carries a WA2000. His rifle falls into the street. Four more soldiers join the original attackers at the museum breach. The armored soldier carries a Magnum and a breakable shield, the shotgunner carries a SPAS-12, and two riot shield soldiers carry MAC-10s. All four drop their guns.
 
 It keeps its own results beside Black Ops'. Black Ops progress and rewards stay unchanged. Completing all eight INSANE missions unlocks Golden Textures across all difficulties. The mission information, results and briefing name the difficulty INSANE. Career totals such as play time and headshots count INSANE missions, as they count every other mission.
 
