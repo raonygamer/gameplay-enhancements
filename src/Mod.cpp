@@ -238,7 +238,7 @@ namespace gameplay
                     insane.emplace(context);
                     if (IsInsaneCombatSupported(code))
                     {
-                        insane->combat.emplace(context.Hooks, insane->run, rules);
+                        insane->combat.emplace(context.Hooks, insane->run);
                     }
                     if (IsThirdSlotSupported(code))
                     {

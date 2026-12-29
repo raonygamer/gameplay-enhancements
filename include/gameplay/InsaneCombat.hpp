@@ -12,11 +12,6 @@
 
 namespace gameplay
 {
-    namespace network
-    {
-        class CampaignRules;
-    }
-
     /// How INSANE fights: harder than Black Ops, whose missions it plays.
     ///
     /// While an INSANE run is played, enemies' bullets do half again their damage, and enemies come with two thirds of
@@ -41,14 +36,13 @@ namespace gameplay
         /// What the player's and the enemies' shots' spread is multiplied by.
         static constexpr float SpreadShare = 0.5f;
         /// The instructions it hooks, and those it goes on at, in the order Sites lists them.
-        static const std::array<foundry::game::CodeSite, 9> Sites;
+        static const std::array<foundry::game::CodeSite, 8> Sites;
 
         /// Changes the fighting through its hooks while a run is played.
         ///
         /// @param hooks The mod's hooks, which outlive this.
         /// @param insane The runs it changes the fighting of, which outlive this.
-        /// @param rules Identifies the authority for squad hits and outlives this.
-        InsaneCombat(foundry::HookGroup& hooks, const InsaneRun& insane, const network::CampaignRules& rules);
+        InsaneCombat(foundry::HookGroup& hooks, const InsaneRun& insane);
 
         /// Keeps one owner of the hooks.
         InsaneCombat(const InsaneCombat&) = delete;

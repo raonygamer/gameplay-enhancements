@@ -1,7 +1,6 @@
 #include <gameplay/InsaneCombat.hpp>
 
 #include <gameplay/SniperShot.hpp>
-#include <gameplay/network/CampaignRules.hpp>
 
 #include <foundry/Logger.hpp>
 #include <foundry/black/AI.hpp>
@@ -29,7 +28,6 @@ namespace gameplay
         /// Sites, by what each is.
         enum Site : std::size_t
         {
-            SquadHit,     ///< Damage after falloff, before immediate and accumulated hits diverge.
             BulletHit,    ///< The player's bullet handler past reading the shooter into ESI, the hit at EBP + 8.
             BulletDamage, ///< Where the handler deals the hit's damage, past the shooter's blank gate.
             Spawn,        ///< The AI's spawn past giving the character in EAX its health.
@@ -43,12 +41,6 @@ namespace gameplay
 
         /// Where the hit is in the player's bullet handler's frame: its arguments.
         constexpr std::uint32_t HitArgument = 0x8;
-        /// Dispatch checks Type for a soldier at 0x1D89F0, and the soldier's group at 0x1D89F9.
-        constexpr std::uint32_t Soldier = 1;
-        /// The dispatcher's local at ESP + 8 holds this hit's damage (0x1D8AA8).
-        constexpr std::uint32_t ImpactDamage = 0x8;
-        /// BLACK's full health on Black Ops, the underlying difficulty of INSANE (0x13F10).
-        constexpr float FullHealth = 750.f;
         /// The largest share of its spread a shot strays by on each of its two axes: the spread's random factor
         /// r² − ½, for r from 0 to 1 (0x1CF1F9).
         constexpr float AxisStray = 0.5f;
@@ -99,10 +91,7 @@ namespace gameplay
                 const auto at = ToVector3(target.Position);
                 if (SniperShot::IsLethal(from, at))
                 {
-                    // A squad soldier's native health can be invulnerable. Only the local player
-                    // stores their current campaign health in this object.
-                    const float health = target.Type == black::Character::Player ? target.Health : FullHealth;
-                    damage = std::max(damage, health);
+                    damage = std::max(damage, target.Health);
                     foundry::Logger::Info("insane: sniper strike distance={:.1f} height={:.1f}", std::hypot(from[0] - at[0], from[1] - at[1], from[2] - at[2]), from[1] - at[1]);
                     return true;
                 }
@@ -152,9 +141,7 @@ namespace gameplay
         }
     }
 
-    /// @note The dispatcher (0x1D89E0) keeps the impact in ESI and the firing mode in EDI. It passes the same
-    ///       damage to the victim at 0x1D8B31 or to the pellet list at 0x1D8B54. Squad members use the soldier
-    ///       handler, so only their authority changes those impacts here. The local player keeps its own handler.
+    /// @note All human players enter the native player handler, including remote server records.
     ///       The player's bullet handler (0x1ED990, the player in EBX) reads the shooter into ESI and its brain at
     ///       0x1ED9E9, and deals the hit's damage from 0x1EDA02, past the brain's blank gate (0x1ED9F7): the player
     ///       dies where the damage is at least the health (0x1EDA86). The AI's spawn (0x1AF880) gives the character
@@ -163,8 +150,7 @@ namespace gameplay
     ///       of ESI. The spread's scaling (0x1CF260) multiplies the stray in EDI by the weapon's SpreadScale. The
     ///       sniping behaviour's aiming at the player (0x1A26A0) stores its aim at 0x1A27A5 and goes on at
     ///       0x1A27A9, the stack as at 0x1A26A0.
-    constinit const std::array<foundry::game::CodeSite, 9> InsaneCombat::Sites = { {
-        { { 0x001D8B00 }, "8A 44 24 20 84 C0 74 32 8B 47 04 8B 7C 24 24 8B 4E 24" },
+    constinit const std::array<foundry::game::CodeSite, 8> InsaneCombat::Sites = { {
         { { 0x001ED9E9 }, "8B 86 24 03 00 00 85 C0 0F 84 ? ? ? ? 8A 48 4D" },
         { { 0x001EDA02 }, "8D 86 A0 00 00 00 8B 08 8B 50 04 89" },
         { { 0x001AF996 }, "8B C6 5E 5B 8B E5 5D C2 30 00" },
@@ -177,34 +163,9 @@ namespace gameplay
 
     static_assert(Site::Count == std::tuple_size_v<decltype(InsaneCombat::Sites)>);
 
-    InsaneCombat::InsaneCombat(foundry::HookGroup& hooks, const InsaneRun& insane, const network::CampaignRules& rules) :
+    InsaneCombat::InsaneCombat(foundry::HookGroup& hooks, const InsaneRun& insane) :
         run(insane)
     {
-        hooks.HookInstruction(Sites[SquadHit].Address, [this, &rules](bjit::hook::InstructionContext& cpu)
-        {
-            if (!run.IsActive() || !rules.IsHost())
-            {
-                return;
-            }
-            const foundry::GPointer<const black::WorldHit> impact(cpu.GetRegister(Register::ESI));
-            const foundry::GPointer<const black::Character> target(impact->Entity.GetAddress());
-            if (!target || target->Type != Soldier)
-            {
-                return;
-            }
-            const auto* world = black::World::Get();
-            if (!world || target->Group != world->Local.Group)
-            {
-                return;
-            }
-            const foundry::GPointer<const black::FireMode> mode(cpu.GetRegister(Register::EDI));
-            const auto* weapon = mode->Weapon.Get();
-            if (weapon && weapon->Owner && IsEnemy(*weapon->Owner))
-            {
-                const foundry::GPointer<float> damage(cpu.GetRegister(Register::ESP) + ImpactDamage);
-                ApplyEnemyHit(*weapon->Owner, *target, weapon->ID, *damage);
-            }
-        });
         hooks.HookInstruction(Sites[BulletHit].Address, [this](bjit::hook::InstructionContext& cpu)
         {
             if (!run.IsActive())
