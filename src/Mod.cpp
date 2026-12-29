@@ -17,6 +17,7 @@
 #include <gameplay/WeaponMotion.hpp>
 #include <gameplay/WeaponRewards.hpp>
 #include <gameplay/WeaponSettings.hpp>
+#include <gameplay/encounters/Veblensk.hpp>
 #include <gameplay/network/CampaignRules.hpp>
 
 #include <foundry/I18n.hpp>
@@ -81,6 +82,7 @@ namespace gameplay
             InsaneMenu menu;         ///< INSANE on the front end's pages.
             /// How INSANE fights, where its code matches; without it, INSANE fights as Black Ops.
             std::optional<InsaneCombat> combat;
+            std::optional<encounters::Veblensk> veblensk; ///< Additional INSANE encounters.
             /// The player's third weapon, where its code matches; without it, INSANE has Black Ops' two.
             std::optional<ThirdSlot> slot;
         };
@@ -238,7 +240,9 @@ namespace gameplay
                     insane.emplace(context);
                     if (IsInsaneCombatSupported(code))
                     {
-                        insane->combat.emplace(context.Hooks, insane->run, rules);
+                        insane->combat.emplace(context.Hooks, insane->run);
+                        if (encounters::Veblensk::Supported(code))
+                            insane->veblensk.emplace(context.Hooks, insane->run);
                     }
                     if (IsThirdSlotSupported(code))
                     {
