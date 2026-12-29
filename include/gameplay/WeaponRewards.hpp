@@ -1,7 +1,10 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <gameplay/Completion.hpp>
 #include <gameplay/WeaponSettings.hpp>
+#include <gameplay/network/Loadout.hpp>
 
 #include <foundry/HookGroup.hpp>
 #include <foundry/black/Profile.hpp>
@@ -26,18 +29,18 @@ namespace gameplay
     class WeaponMaterials;
 
     /// Controls the mission's starting weapon, finishes and ammunition rewards independently.
-    class WeaponRewards
+    class GAMEPLAY_API WeaponRewards
     {
     public:
         /// The reward decisions and weapon setup.
-        static const std::array<foundry::game::CodeSite, 2> Sites;
+        static const std::array<foundry::game::CodeSite, 14> Sites;
 
         /// @param hooks Title hooks owned by the mod.
         /// @param settings Weapon settings shared with the other options pages.
         /// @param run The custom difficulty, absent if its game code did not match.
         /// @param materials First-person material selection, absent without the recording observer.
-        /// @param rules Loadout prepared for a multiplayer guest.
-        WeaponRewards(foundry::HookGroup& hooks, WeaponSettings& settings, InsaneRun* run, WeaponMaterials* materials, const network::CampaignRules& rules);
+        /// @param campaign Optional campaign transport for this mod.
+        WeaponRewards(foundry::HookGroup& hooks, WeaponSettings& settings, InsaneRun* run, WeaponMaterials* materials, network::CampaignRules& campaign);
 
         /// The finish switch only affects eligible player models. INSANE upgrades the entire weapon set.
         enum class Gold : std::uint8_t
@@ -146,24 +149,21 @@ namespace gameplay
             return weapon.Optics.Get() == &upgraded->Settings[weapon.ID] ? GoldPercent / 100.f : 1.f;
         }
 
-        /// Publish the selected defaults to the shared refill and HUD hooks.
-        void ApplyAmmo() const noexcept;
+        /// Reconciles profile changes and host reserve rules after the current frame.
+        void Update();
 
-        /// @return Whether the host selected gold outside INSANE.
-        bool HasPlayerGold() const noexcept
+        /// @param carried Inventory that owns the reserve.
+        /// @param mode Active weapon settings.
+        /// @return Whether a magazine refill would increase a valid pool without truncation.
+        static constexpr bool NeedsRefill(const black::Inventory& carried, const black::WeaponOptics& mode) noexcept
         {
-            return gold == Gold::Player;
+            return mode.AmmoKind < carried.Ammo.size() && mode.MagazineSize <= std::numeric_limits<std::uint16_t>::max() &&
+                   carried.Ammo[mode.AmmoKind] < mode.MagazineSize;
         }
 
+    private:
         /// @return This profile's reserve rule before session overrides.
         bool HasLocalInfiniteAmmo() const noexcept;
-
-        /// @param rule Host policy or no value to restore local decisions.
-        void SetSessionAmmo(std::optional<bool> rule) noexcept;
-
-    private:
-        /// @return Whether BLACK should supply unlimited reserves for this mission's player.
-        bool HasInfiniteAmmo() const noexcept;
 
         static constexpr std::uint32_t GoldPercent = 133; ///< Magazine and fire rate relative to the standard definition.
 
@@ -188,7 +188,9 @@ namespace gameplay
         const WeaponSettings& options;                                                 ///< The live difficulty toggles.
         static constexpr std::size_t Locked = std::numeric_limits<std::size_t>::max(); ///< No reserve reward this mission.
         std::atomic<std::size_t> ammo = Locked;                                        ///< Eligible row for the loaded mission, independent of the user's switch.
-        std::atomic<int> sessionAmmo = -1;                                             ///< Negative uses the profile, otherwise the host decides.
+        network::CampaignRules& rules;                                                 ///< Non-owning reference to this mod's network state.
+        std::optional<network::Loadout> loadout;                                       ///< Active weapon decisions until the next mission.
+        std::atomic<bool> silver = false;                                              ///< Resource key bit, independent of reserve ammunition.
         std::atomic<bool> original = false;                                            ///< Original mission rule for other characters.
     };
 }

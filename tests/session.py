@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import math
 from pathlib import Path
 import struct
 import sys
@@ -22,7 +23,7 @@ def preferences(client):
 
 
 def start_insane(host, mission=None):
-    """Use a profile with INSANE unlocked and NORMAL focused in Difficulty Select."""
+    """Select INSANE from the saved difficulty. Subsequent missions retain this choice."""
     from lobby import press
     from progression import page
     if not mission:
@@ -39,7 +40,7 @@ def start_insane(host, mission=None):
     host.wait(lambda: page(host) == "Difficulty", "show difficulty select")
     time.sleep(2.7)
     if not mission:
-        press(host, "Down", "Down", "Down")
+        press(host, *(["Down"] * (4 - host.party.difficulty_focus)))
     press(host, "Return")
     host.logged("insane: start mission=" + (str(mission) if mission is not None else ""), 6)
     for _ in range(20):
@@ -57,6 +58,129 @@ def results(client):
     data = path.read_bytes()
     assert struct.unpack_from("<4sI", data) == (b"GPL+", 1)
     return [struct.unpack_from("<i", data, 8 + 32 * i)[0] for i in range(8)]
+
+
+def arsenal(host, guest):
+    """Cycle all three INSANE slots and compare every magazine with the server after a drop and pickup."""
+    from inventory import contents, landed, take
+    assert host.call("enemy", action="freeze_all", enabled=True)["ok"]
+    seat = guest.probe("lobby")["slot"]
+
+    def carried():
+        return sorted(slot for slot in contents(guest)["slots"] if slot[0] >= 0)
+
+    def balance():
+        return sorted(slot[:2] for slot in host.probe("balance", slot=seat)["slots"])
+
+    def collect(weapon, expected):
+        drop = landed(host, guest, 2)
+        assert drop["variant"] == weapon, drop
+        take(guest, drop["position"])
+        guest.wait(lambda: carried() == expected == balance(), "agree on the guns and their magazines", 9)
+        guest.wait(lambda: guest.probe("rewards")["weapon"] == weapon and not guest.probe()["animation"],
+                   "raise the recovered weapon", 6)
+
+    # Two clear floor patches in Veblensk. Only place guns resident in the first unit.
+    assert len(contents(guest)["slots"]) == 3 and carried() == [[0, 20]]
+    for weapon, rounds in ((5, 80), (1, 10)):
+        x, z = -40.82 + len(carried()) * .8, 36.848
+        floor = host.probe("surface", **{"from": [x, 0., z], "to": [x, -15., z]})
+        assert not floor["clear"] and not floor["prop"]
+        point = [x, floor["point"][1] + 1., z]
+        assert host.probe("loose", variant=weapon, point=point, velocity=[0., -1., 0.])["ok"]
+        collect(weapon, sorted([*carried(), [weapon, rounds]]))
+
+    original = balance()
+    sequence = [guest.probe("rewards")["weapon"]]
+    for _ in range(3):
+        guest.key("e", .21)
+        guest.wait(lambda: guest.probe("rewards").get("weapon", -1) not in (-1, sequence[-1])
+                   and not guest.probe()["animation"], "finish switching weapons", 6)
+        sequence.append(guest.probe("rewards")["weapon"])
+        assert carried() == original == balance()
+    assert sequence == [1, 5, 0, 1], sequence
+    guest.key("b", .12)
+    remaining = [slot for slot in original if slot[0] != sequence[0]]
+    guest.wait(lambda: carried() == remaining == balance(), "remove the dropped weapon", 9)
+    guest.wait(lambda: contents(guest)["slots"][2][0] == -1, "move the waiting gun into the vacant slot", 5)
+    collect(sequence[0], original)
+    print(f"Three-slot cycle {sequence}, drop and recovery matched {original}", flush=True)
+
+
+def incoming(host, guest):
+    """Observe the same AK patrol firing at both operators on INSANE."""
+    from targeting import engage, freeze, watch_shooter
+    # The squad can wound the chosen soldier in the opening firefight. Check the patrol before isolating him.
+    patrol = [actor["health"] for actor in host.probe("actors", targets=True)["actors"]
+              if actor["type"] >= 0x24 and actor["health"] > 0]
+    assert patrol and max(patrol) == 67, patrol
+    target, shooter, _, _, _, home, _ = watch_shooter(host, guest)
+    # Read the equipped gun even when the shooter was outside the camera.
+    assert shooter["weapon"] == 5, shooter
+    near = [-72.4, -3.698, 33.92]
+    far = [-69.34, -3.698, 35.15]
+    for victim in (guest, host):
+        assert victim.call("player", action="invulnerable", enabled=False)["ok"]
+        start = victim.probe()["health"]
+        assert start == 750, start
+        engage(host, guest, home, *((near, far) if victim is host else (far, near)))
+        victim.wait(lambda: victim.probe()["health"] < start, "take fire from the patrol", 18)
+        freeze(host, True)
+        # More than one hit can be delivered in a single health update.
+        damage = start - victim.probe()["health"]
+        assert target()["weapon"] == 5 and damage > 0 and damage % 39 == 0, damage
+        print(f"{victim.name} lost {damage:g} HP to the AK ({int(damage / 39)} × 39)", flush=True)
+
+
+def treatment(host, guest):
+    """Use a carried pack and field dressing from identical wounds on both operators."""
+    from inventory import approach_kit, full_pouch
+    from lobby import press
+
+    assert host.call("enemy", action="freeze_all", enabled=True)["ok"]
+    slot = guest.probe("lobby")["slot"]
+
+    def pickup(client, variant):
+        point = client.probe()["position"][:3]
+        point[0] += 2 if client is guest else -2
+        available, offered = approach_kit(host, client, point, variant)
+        host.wait(lambda: not available() and not offered(), "consume the same kit on both sides", 6)
+
+    def injure(client, current):
+        if client is guest:
+            assert host.probe("hurt", slot=slot, amount=current - 262.5)["ok"]
+        else:
+            assert host.call("player", action="health", fraction=.35)["ok"]
+        client.wait(lambda: abs(client.probe()["health"] - 262.5) < .001, "apply the server wound", 5)
+
+    for client, other in ((guest, host), (host, guest)):
+        before = other.probe()
+        start = client.probe()
+        assert start["health"] == 750
+        pickup(client, 0)
+        assert client.probe()["health_packs"] == 1
+        if client is guest:
+            assert host.probe("balance", slot=slot)["packs"] == 1
+        injure(client, 750)
+        press(client, "h")
+        client.wait(lambda: not client.probe()["health_packs"], "consume one carried pack", 6)
+        if client is guest:
+            host.wait(lambda: not host.probe("balance", slot=slot)["packs"], "debit the guest once", 6)
+        # BLACK heals to 591.74 HP from this wound. INSANE grants one quarter of that gain.
+        client.wait(lambda: abs(client.probe()["health"] - 344.81) < .001, "quarter the carried gain", 5)
+        carried = client.probe()["health"]
+        injure(client, carried)
+        pickup(client, 1)
+        small = math.hypot(262.5, 375)
+        client.wait(lambda: abs(client.probe()["health"] - small) < .001, "keep native first aid", 6)
+        assert not client.probe()["health_packs"]
+        after = other.probe()
+        assert all(before[key] == after[key] for key in ("health", "health_packs"))
+        # Stay out of the other injured operator’s next pickup volume.
+        client.move(start["position"][:3])
+        print(f"{client.name} carried {carried:.2f} HP, contact {small:.2f} HP, partner unchanged", flush=True)
+
+    full_pouch(host, guest, 1)
 
 
 def finish(host, guest):
@@ -99,6 +223,13 @@ def campaign(party, host):
     run(party, "gold", host.root / "storage")
 
 
+def leave(guest, unlimited):
+    """Dropping the campaign must restore the guest's own settings."""
+    guest.probe("stop")
+    guest.wait(lambda: bool(guest.probe("rewards")["silver"]) == unlimited, "restore local reserves", 5)
+    assert preferences(guest)["infinite_ammo_easy"] == unlimited
+
+
 def reserve_gap(party, host):
     """A temporary network gap cannot turn the host's finite ammunition into unlimited reserves."""
     from campaign import ready
@@ -107,74 +238,152 @@ def reserve_gap(party, host):
         guest = party.add("Guest", port=link.port, settings=settings(False))
         guest.join()
         ready(host, guest)
-        guest.logged("host infinite ammo false", 5)
+        guest.logged("gameplay: guest loadout level=3 finish=standard")
         assert preferences(guest)["infinite_ammo_easy"]
-        restores = guest.lines().count("local ammo rules restored")
-        for stream in ("value", "down"):
+        for stream in ("npc", "down"):
             packets = link.filtered
             link.block = stream
             time.sleep(2.6)
+            assert not guest.probe("rewards")["silver"]
+            assert link.filtered > packets
+            link.block = None
             before = sum(guest.probe("rewards")["ammo"])
             rounds = guest.probe()["rounds"]
             guest.key("Mouse1", .45)
-            assert guest.probe()["rounds"] < rounds
+            guest.wait(lambda: guest.probe()["rounds"] < rounds, "spend rounds after the gap", 3)
             guest.key("r")
             guest.wait(lambda: sum(guest.probe("rewards")["ammo"]) < before,
-                       "spend finite reserves while packets are missing", 6)
-            assert guest.lines().count("local ammo rules restored") == restores
-            assert link.filtered > packets
-            link.block = None
+                       "spend finite reserves on reload", 6)
             guest.wait(lambda: guest.probe()["animation"] == 0, "complete reload", 6)
             time.sleep(1)
             print(f"Host reserves held through {stream} loss", flush=True)
-        guest.probe("stop")
-        guest.wait(lambda: guest.lines().count("local ammo rules restored") > restores,
-                   "restore local ammunition on disconnect", 4)
-        assert preferences(guest)["infinite_ammo_easy"]
+        leave(guest, True)
+
+
+def dedicated(party):
+    """A dedicated campaign has no playing host. Its explicit starting weapon must still win."""
+    server = party.add("Server", host=True, settings=settings(True),
+                       rules={"role": "dedicated", "start_mode": "automatic", "level": 3,
+                              "difficulty": 0, "m16a2": True})
+    server.logged("multiplayer: dedicated 127.")
+    guest = party.add("Guest", settings=settings(False))
+    guest.join()
+    guest.wait(lambda: guest.probe().get("control"), "enter the unattended campaign", 30)
+    server.logged("gameplay: local loadout level=3 finish=standard m16a2=true unlimited=false")
+    guest.logged("gameplay: guest loadout level=3 finish=standard m16a2=true unlimited=false")
+    owner, visitor = (client.probe("rewards") for client in (server, guest))
+    assert owner["settings"] == visitor["settings"] and len(visitor["settings"]) == 17
+    assert owner["bonus"] and visitor["bonus"] and not visitor["silver"]
+    assert preferences(guest)["infinite_ammo_easy"]
+    print("Guest followed the dedicated campaign and its starting weapon override", flush=True)
+
+
+def seats(party, host):
+    """Keep one guest playing while another leaves and a fresh connection claims the free seat."""
+    from campaign import ready
+    assert host.call("enemy", action="freeze_all", enabled=True)["ok"]
+
+    def check(client):
+        owner, visitor = (peer.probe("rewards") for peer in (host, client))
+        assert owner["difficulty"] == 3 and len(owner["settings"]) == 17
+        for field in ("level", "difficulty", "silver", "bonus", "settings"):
+            assert visitor[field] == owner[field], (client.name, field, visitor[field], owner[field])
+        client.logged("gameplay: guest loadout level=0 finish=insane", 5)
+        client.logged("insane: weapon slots=3", 5)
+        assert "no host loadout" not in client.lines()
+        return client.probe("lobby")["slot"]
+
+    first = party.add("First", settings=settings(False))
+    staying = party.add("Staying", settings=settings(True))
+    for client in (first, staying):
+        client.join()
+    for client in (first, staying):
+        ready(host, client)
+    host.wait(lambda: host.probe()["members"] == 7, "admit both guests", 6)
+    vacated, occupied = check(first), check(staying)
+    assert {vacated, occupied} == {1, 2}
+    first.close()
+    host.wait(lambda: host.probe()["members"] == (1 | (1 << occupied)), "free just the departed seat", 18)
+    replacement = party.add("Replacement", settings=settings(False))
+    replacement.join()
+    ready(host, replacement)
+    assert check(staying) == occupied and check(replacement) == vacated
+    assert host.probe()["members"] == 7 and preferences(replacement)["infinite_ammo_insane"]
+    print(f"Seat {vacated} reused, seat {occupied} stayed. All three players agreed on 17 weapons.", flush=True)
 
 
 def run(party, case, host_profiles=None):
     from campaign import ready
-    gold = case != "silver"
+    insane = case in ("insane", "incoming", "seats", "treatment")
+    if case == "dedicated":
+        dedicated(party)
+        return
+    finite = case not in ("silver", "unlimited")
+    local = settings(finite)
+    local["golden_textures"] = case == "gold"
+    local["silver_textures"] = case in ("silver", "silver-finite")
     original = party.profiles
     party.profiles = host_profiles or original
-    party.gameplay = case != "retail"
-    host = party.add("Host", host=True, settings=settings(gold) if party.gameplay else None)
-    party.gameplay = True
+    host = party.add("Host", host=True, settings=None if case == "mismatch" else local, solo=case == "solo")
     party.profiles = original
     host.boot()
-    time.sleep(3.5 if case in ("insane", "campaign") else 2)
+    time.sleep(3.5 if insane or case == "campaign" else 2)
+    if case == "solo":
+        assert not (host.root / "mods/bmultiplayer").exists()
+        host.enter(3)
+        host.logged("gameplay: local loadout level=3 finish=standard")
+        assert not preferences(host)["infinite_ammo_easy"]
+        print("Gameplay+ started a solo mission without a multiplayer mod", flush=True)
+        return
+    if case == "mismatch":
+        guest = party.add("Guest", settings=settings(False))
+        guest.boot()
+        guest.wait(lambda: guest.probe("lobby").get("admission") == "DIFFERENT MODS",
+                   "reject unlike mod lists", 12)
+        assert "gameplay: guest loadout" not in guest.lines()
+        print("Host rejected an unmatched installation", flush=True)
+        return
     if case == "campaign":
         campaign(party, host)
         return
-    if case == "insane":
-        start_insane(host)
+    if insane:
+        start_insane(host, 0)
     else:
         host.enter(3)
 
+    if case == "seats":
+        seats(party, host)
+        return
     if case == "reserve-gap":
         reserve_gap(party, host)
         return
 
-    guest = party.add("Guest", settings=settings(not gold))
+    guest = party.add("Guest", settings=settings(not finite))
     guest.join()
     ready(host, guest)
     left, right = (client.probe("rewards") for client in (host, guest))
     assert len(left["settings"]) == len(right["settings"]) == 17
     for field in ("level", "difficulty", "bonus", "silver", "weapon", "settings"):
         assert left[field] == right[field], (field, left[field], right[field])
-    if case != "retail":
-        assert right["silver"] == (not gold)
-    reserves = bool(left["silver"]) if case == "retail" else not gold
-    guest.logged(f"host infinite ammo {str(reserves).lower()}", 5)
-    for key, value in settings(not gold).items():
+    assert bool(right["silver"]) == (not finite)
+    finish_name = {"finite": "standard", "unlimited": "standard", "silver-finite": "silver", "incoming": "insane", "treatment": "insane"}.get(case, case)
+    for role, client in (("local", host), ("guest", guest)):
+        client.logged(f"gameplay: {role} loadout level={left['level']} finish={finish_name}", 5)
+        assert "no host loadout" not in client.lines()
+    for key, value in settings(not finite).items():
         assert preferences(guest)[key] == value
-    if case == "insane":
+    if insane:
         assert left["difficulty"] == 3
         for client in (host, guest):
             client.logged("insane: weapon slots=3", 5)
         guest.logged("recording=true", 5)
         assert [row[1] for row in right["settings"]][14:16] == [15, 110]
+        if case == "incoming":
+            incoming(host, guest)
+        elif case == "treatment":
+            treatment(host, guest)
+        else:
+            arsenal(host, guest)
         finish(host, guest)
     elif case == "gold":
         assert right["settings"][14][1] == 15, "Gold requires a host profile with all eight INSANE missions complete"
@@ -183,8 +392,8 @@ def run(party, case, host_profiles=None):
         guest.wait(lambda: sum(guest.probe("rewards")["ammo"]) < sum(right["ammo"]), "spend the host's finite reserves", 7)
     else:
         assert right["settings"][14][1] == 12
-    guest.probe("stop")
-    guest.logged("local ammo rules restored", 4)
+    if not insane:
+        leave(guest, finite)
     print(f"{case} passed for all 17 weapon definitions and local preferences", flush=True)
 
 
@@ -197,17 +406,51 @@ def main():
     parser.add_argument("--game", type=Path)
     parser.add_argument("--profiles", type=Path)
     parser.add_argument("--host-profiles", type=Path, help="use different initial storage for the host")
-    parser.add_argument("--case", choices=("gold", "silver", "insane", "retail", "campaign", "reserve-gap"), required=True)
+    difficulties = ("easy", "normal", "hard", "black-ops")
+    parser.add_argument("--difficulty-focus", choices=difficulties, default="black-ops", help="initially selected difficulty in this profile")
+    parser.add_argument("--case", choices=("solo", "finite", "gold", "silver", "insane", "incoming", "treatment", "mismatch",
+                                           "campaign", "seats", "reserve-gap", "dedicated", "silver-finite", "unlimited"), required=True)
     args = parser.parse_args()
     if not __debug__:
         parser.error("run with Python assertions enabled")
     sys.path.insert(0, str(args.multiplayer.resolve() / "tests/coop"))
-    from party import Party
+    from party import Client, Party
+
+    class GameplayClient(Client):
+        """Seed isolated settings before BLACK boots. Never write into the source profile."""
+
+        def prepare(self, host, lobby, port, bindings, rules=None):
+            super().prepare(host, lobby, port, bindings, rules)
+            if self.settings is not None:
+                path = self.root / "mods/data/gameplay-enhancements/settings.json"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(json.dumps({"gameplay-enhancements": self.settings}))
+
+    class GameplayParty(Party):
+        """Choose each process's mod set independently of the campaign test harness."""
+
+        def add(self, name, host=False, settings=None, port=None, solo=False, rules=None):
+            self.check_stop()
+            client = GameplayClient(self, name)
+            client.settings = settings
+            self.clients.append(client)
+            packages = self.manifests
+            try:
+                self.manifests = {} if solo else packages.copy()
+                if settings is not None:
+                    manifest = self.folder / "gameplay-enhancements/mod.json"
+                    self.manifests["gameplay-enhancements"] = json.loads(manifest.read_text())
+                client.start(host, solo, self.port if port is None else port, self.disc, None, rules, False)
+            finally:
+                self.manifests = packages
+            return client
+
     runner = args.runner.resolve()
     disc = (args.game or runner / "run/game.iso").resolve()
     profiles = (args.profiles or runner / "run/storage").resolve()
     with tempfile.TemporaryDirectory(prefix="gameplay-guest-") as directory:
-        with Party(Path(directory), runner, args.mods.resolve(), disc, profiles) as party:
+        with GameplayParty(Path(directory), runner, args.mods.resolve(), disc, profiles) as party:
+            party.difficulty_focus = difficulties.index(args.difficulty_focus)
             run(party, args.case, args.host_profiles.resolve() if args.host_profiles else None)
 
 

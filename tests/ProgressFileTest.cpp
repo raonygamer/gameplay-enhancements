@@ -1,4 +1,5 @@
 #include <gameplay/ProgressFile.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <cstdio>
 
@@ -18,7 +19,7 @@ namespace
     }
 }
 
-int main()
+static int Run()
 {
     gameplay::InsaneSlots slots;
     slots.fill(gameplay::UnplayedMissions());
@@ -50,3 +51,5 @@ int main()
     Check(!other.Read(), "another version is refused");
     return failures == 0 ? 0 : 1;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

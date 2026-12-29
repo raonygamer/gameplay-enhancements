@@ -8,10 +8,10 @@
 #include <foundry/black/ResourceKey.hpp>
 #include <foundry/black/Weapon.hpp>
 
-#include <runner/d3d/Direct3D.hpp>
-#include <runner/nv2a/GPUThread.hpp>
-#include <runner/render/Backend.hpp>
-#include <runner/render/Renderer.hpp>
+#include <foundry/host/d3d/Direct3D.hpp>
+#include <foundry/host/nv2a/GPUThread.hpp>
+#include <foundry/host/render/Backend.hpp>
+#include <foundry/host/render/Renderer.hpp>
 
 #include <bjit/hook/Manager.hpp>
 
@@ -145,9 +145,9 @@ namespace gameplay
     } };
 
     MuzzleFlash::MuzzleFlash(foundry::ModContext& context, bool actors) :
-        host(context.Runner)
+        host(context.Host)
     {
-        using namespace runner::render;
+        using namespace foundry::host::render;
         constexpr unsigned Side = 128;
         std::vector<std::uint32_t> tile(Side * Side);
         for (unsigned i = 0; i < tile.size(); ++i)
@@ -380,7 +380,7 @@ namespace gameplay
         return data;
     }
 
-    void MuzzleFlash::CaptureSight(const runner::nv2a::Kelvin& registers, const runner::render::DrawCall& call) noexcept
+    void MuzzleFlash::CaptureSight(const foundry::host::nv2a::Kelvin& registers, const foundry::host::render::DrawCall& call) noexcept
     {
         if (!HasRingSight() || call.Pipeline.Bindings[0].Stride != 36 || call.WideIndices ||
             call.Indices.size() != SightMesh::Equipped * 2 || !call.Pipeline.Blend.WriteMask)
@@ -394,12 +394,12 @@ namespace gameplay
             sightFrame = host.Renderer->GetFrameIndex();
     }
 
-    void MuzzleFlash::SceneDraw(const runner::nv2a::Kelvin& registers, const runner::shader::nv2a::FragmentShaderKey& fragmentKey, runner::render::DrawCall& call) noexcept
+    void MuzzleFlash::SceneDraw(const foundry::host::nv2a::Kelvin& registers, const foundry::host::shader::nv2a::FragmentShaderKey& fragmentKey, foundry::host::render::DrawCall& call) noexcept
     {
-        using runner::render::BlendFactor;
+        using foundry::host::render::BlendFactor;
         if (call.Count == SightMesh::Equipped)
             CaptureSight(registers, call);
-        if (call.Count == GlockMesh::OriginalCount && materials && fragmentKey.Textures[2] == runner::shader::nv2a::TextureKind::None)
+        if (call.Count == GlockMesh::OriginalCount && materials && fragmentKey.Textures[2] == foundry::host::shader::nv2a::TextureKind::None)
             materials->Apply(call);
         // The two BG1_GK1_LOD batches have 89 and 206 indices in the USA and EU world dictionaries.
         if ((call.Count == 89 || call.Count == 206) && materials && host.GPU && call.Pipeline.Bindings[0].Stride == 24)
@@ -413,7 +413,7 @@ namespace gameplay
         // MZ_A's six-point sprite. The smoke, sparks and warm bloom are separate textures.
         // Preserve the original binding, vertices and tint for any scene lighting observer.
         constexpr std::uint64_t Star = 0x6f953c2a1dfbc79dULL;
-        const auto stage = runner::nv2a::TextureStageState::Capture(registers, 0);
+        const auto stage = foundry::host::nv2a::TextureStageState::Capture(registers, 0);
         if (host.GPU->GetTextureCache().FindFingerprint(stage) == Star)
         {
             call.Pipeline.Blend.WriteMask = 0;
@@ -445,15 +445,15 @@ namespace gameplay
         renderer.DestroyShader(vertex);
     }
 
-    void MuzzleFlash::BeforeInterface(runner::render::Backend&, const runner::render::SceneInfo& scene)
+    void MuzzleFlash::BeforeInterface(foundry::host::render::Backend&, const foundry::host::render::SceneInfo& scene)
     {
         if (markings)
             markings->Ready = scene.Frame == markings->Frame && scene.Source == markings->Source;
     }
 
-    void MuzzleFlash::PassBegin(runner::render::Backend& backend, const runner::render::PassInfo& pass)
+    void MuzzleFlash::PassBegin(foundry::host::render::Backend& backend, const foundry::host::render::PassInfo& pass)
     {
-        using namespace runner::render;
+        using namespace foundry::host::render;
         if (!markings || !pass.BackBuffer)
             return;
         if (markings->Frame != pass.Frame)
@@ -488,14 +488,14 @@ namespace gameplay
         markings.reset();
     }
 
-    void MuzzleFlash::PassEnd(runner::render::Backend&, const runner::render::PassInfo& pass)
+    void MuzzleFlash::PassEnd(foundry::host::render::Backend&, const foundry::host::render::PassInfo& pass)
     {
         surface.Observe(pass);
     }
 
-    void MuzzleFlash::CollectLight(runner::render::Backend& backend, const runner::render::PassInfo& pass) const
+    void MuzzleFlash::CollectLight(foundry::host::render::Backend& backend, const foundry::host::render::PassInfo& pass) const
     {
-        using namespace runner::render;
+        using namespace foundry::host::render;
         // Read the finished scene before opening it again for the lens.
         // Sampling the active attachment would copy the entire frame.
         const PassInfo meter = { .Frame = pass.Frame, .Index = pass.Index, .Color = collector, .Size = { 1, 1 } };
@@ -512,9 +512,9 @@ namespace gameplay
         backend.EndPass(meter);
     }
 
-    void MuzzleFlash::MarkedPass(runner::render::Backend& backend, const runner::render::PassInfo& pass, std::span<const std::byte> data)
+    void MuzzleFlash::MarkedPass(foundry::host::render::Backend& backend, const foundry::host::render::PassInfo& pass, std::span<const std::byte> data)
     {
-        using namespace runner::render;
+        using namespace foundry::host::render;
         const auto target = surface.Resolve(pass);
         const bool vented = data.size() == sizeof(VentedFlash);
         static_assert(sizeof(SightShot) == sizeof(FlashProjection) + sizeof(RingSight) && sizeof(SightShot) != sizeof(VentedFlash));

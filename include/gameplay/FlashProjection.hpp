@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <foundry/black/Camera.hpp>
 #include <foundry/black/Muzzle.hpp>
 
@@ -10,7 +12,7 @@
 namespace gameplay
 {
     /// Parameters shared by the flash vertex program and the game's first-person draw.
-    struct FlashProjection
+    struct GAMEPLAY_API FlashProjection
     {
         /// Four rows of the title's transposed constants, beginning at c112.
         using Transform = std::array<std::array<float, 4>, 4>;
@@ -37,7 +39,7 @@ namespace gameplay
     };
 
     /// A light source inside the first-person weapon, projected against its depth.
-    struct VentProjection
+    struct GAMEPLAY_API VentProjection
     {
         /// Opening measured relative to the unsuppressed muzzle in millimetres.
         struct Opening

@@ -1,12 +1,14 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <foundry/Mod.hpp>
 #include <foundry/ui/options/ModSettingsPage.hpp>
 
 namespace gameplay
 {
     /// Shared settings file for weapon controls across the options pages.
-    struct WeaponSettings
+    struct GAMEPLAY_API WeaponSettings
     {
         /// Row indices in Page.
         enum Row : std::size_t

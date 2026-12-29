@@ -2,6 +2,7 @@
   "schema_version": 1,
   "api_version": @MOD_API_VERSION@,
   "id": "@MOD_ID@",
+  "namespace": "gameplay",
   "uuid": "@MOD_UUID@",
   "name": "@MOD_NAME@",
   "version": "@MOD_VERSION@",
@@ -9,9 +10,9 @@
   "description": "@MOD_DESCRIPTION@",
   "executables": @MOD_EXECUTABLES@,
   "dependencies": [
-    { "id": "bfoundry", "version": "^1.1.364" },
-    { "id": "bmultiplayer", "version": "^0.1.62" }
+    { "id": "bfoundry", "version": "^1.4.17" }
   ],
+  "declared_dependencies": ["nlohmann/json"],
   "default_enabled": true,
   "reloadable": false
 }

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -8,7 +10,7 @@
 namespace gameplay
 {
     /// Refines supported weapon meshes as their model files stream in.
-    class SightMesh
+    class GAMEPLAY_API SightMesh
     {
     public:
         /// Centre of the MP5 rear aperture in bind space, in metres.

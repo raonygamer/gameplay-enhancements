@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <foundry/black/Profile.hpp>
 
 #include <array>
@@ -28,7 +30,7 @@ namespace gameplay
     /// @note SetupOperatorProfileStrings skips a mission that is locked, unplayed or only attempted (0x11C4D2).
     /// @param progress The mission's progress on one difficulty.
     /// @return Whether it is unlocked and completed.
-    bool Counts(const black::MissionProgress& progress) noexcept;
+    GAMEPLAY_API bool Counts(const black::MissionProgress& progress) noexcept;
 
     /// Tests whether INSANE is open on a mission: its Hard play met the objective target, which the difficulty page
     /// marks as Hard's completion.
@@ -36,7 +38,7 @@ namespace gameplay
     /// @param game The live profile.
     /// @param mission Position in Mission::Levels.
     /// @return Whether the mission's Hard result is TargetMet.
-    bool IsInsaneOpen(const black::CampaignProgress& game, std::size_t mission) noexcept;
+    GAMEPLAY_API bool IsInsaneOpen(const black::CampaignProgress& game, std::size_t mission) noexcept;
 
     /// Tests whether an INSANE mission counts toward the completion: open and completed.
     ///
@@ -44,7 +46,7 @@ namespace gameplay
     /// @param insane The profile's INSANE missions.
     /// @param mission Position in Mission::Levels.
     /// @return Whether the mission adds its share.
-    bool CountsInsane(const black::CampaignProgress& game, const InsaneMissions& insane, std::size_t mission) noexcept;
+    GAMEPLAY_API bool CountsInsane(const black::CampaignProgress& game, const InsaneMissions& insane, std::size_t mission) noexcept;
 
     /// Recalculates the completion with INSANE's missions weighted as Black Ops', and the game's own rank.
     ///
@@ -53,5 +55,5 @@ namespace gameplay
     /// @param weights The game's completion weights.
     /// @param rankScale The game's ranks per percent.
     /// @return The percent of all shares, the game's rank and the stars it earns.
-    CompletionScore Score(const black::CampaignProgress& game, const InsaneMissions& insane, const CompletionWeights& weights, float rankScale) noexcept;
+    GAMEPLAY_API CompletionScore Score(const black::CampaignProgress& game, const InsaneMissions& insane, const CompletionWeights& weights, float rankScale) noexcept;
 }

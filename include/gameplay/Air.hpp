@@ -1,12 +1,14 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 namespace gameplay
 {
     /// The air a sound travels through, by what sets how much of each frequency it absorbs.
     ///
     /// The defaults are the air SoundTravel's speed of sound assumes, at 20 °C, with a moderate humidity and the
     /// standard atmosphere's pressure.
-    struct Air
+    struct GAMEPLAY_API Air
     {
         float Temperature = 20.f;      ///< In degrees Celsius.
         float RelativeHumidity = 50.f; ///< In percent.

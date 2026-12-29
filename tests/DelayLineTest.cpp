@@ -1,4 +1,5 @@
 #include <gameplay/DelayLine.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <cstdint>
 #include <cstdio>
@@ -25,7 +26,7 @@ namespace
 }
 
 /// @return The number of failed checks.
-int main()
+static int Run()
 {
     gameplay::DelayLine<int> line(4);
     Check(line.IsEmpty() && line.GetCapacity() == 4, "a new line holds nothing");
@@ -73,3 +74,5 @@ int main()
     }
     return failures;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

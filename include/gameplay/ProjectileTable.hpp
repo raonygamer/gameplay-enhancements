@@ -1,5 +1,9 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
+#include <runner/package/Path.hpp>
+
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -17,9 +21,21 @@ namespace gameplay
     /// The table is a JSON object whose "weapons" object maps a weapon's name in the game, as BG1_PST, to an
     /// object with its "speed" in metres per second, optionally the bullet's "diameter" and "length" in millimetres,
     /// both or neither, an optional "round" for muzzle audio and an optional human-readable "name".
-    class ProjectileTable
+    class GAMEPLAY_API ProjectileTable
     {
     public:
+        /// Starts without projectile records.
+        ProjectileTable() = default;
+        /// Transfers the table and its per-weapon logging state.
+        ProjectileTable(ProjectileTable&&) = default;
+        /// Replaces the table with another owner's records.
+        /// @return This table after the transfer.
+        ProjectileTable& operator=(ProjectileTable&&) = default;
+        /// Per-weapon atomic flags cannot be copied.
+        ProjectileTable(const ProjectileTable&) = delete;
+        /// Each weapon's logging state has one owner.
+        ProjectileTable& operator=(const ProjectileTable&) = delete;
+
         /// Where the table is in the mod's folder.
         static constexpr std::string_view Asset = "assets/projectiles.json";
 
@@ -58,13 +74,13 @@ namespace gameplay
         ///
         /// @param file The table's file.
         /// @return The table, or why the file cannot be read or used.
-        static std::expected<ProjectileTable, std::string> Read(const std::filesystem::path& file);
+        static std::expected<ProjectileTable, std::string> Read(const runner::package::Path& file);
 
         /// Joins the optional muzzle catalog at startup before any shot hooks run.
         ///
         /// @param file The baked gun measurements and round-specific levels.
         /// @return Number of matched profiles or an error leaving the table unchanged.
-        std::expected<std::size_t, std::string> LoadMuzzles(const std::filesystem::path& file);
+        std::expected<std::size_t, std::string> LoadMuzzles(const runner::package::Path& file);
 
         /// @param weapon A weapon's name as the game keys it (black::WeaponDefinition::Name).
         /// @return Its projectiles, or null for a weapon the table leaves out.

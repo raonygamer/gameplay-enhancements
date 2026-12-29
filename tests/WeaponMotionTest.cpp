@@ -1,4 +1,5 @@
 #include <gameplay/WeaponMotion.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <cmath>
 
@@ -29,7 +30,7 @@ namespace
 }
 
 /// @return Zero for rigid, time-based motion cleared on weapon switch, level reset and rest.
-int main()
+static int Run()
 {
     const auto slow = Sample(1, 1);
     const auto fast = Sample(8, 1);
@@ -70,3 +71,5 @@ int main()
     motion.Apply(1.5f, 1, pose);
     return motion.Active() ? 9 : 0;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

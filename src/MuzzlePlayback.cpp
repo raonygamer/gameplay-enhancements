@@ -10,7 +10,7 @@
 #include <foundry/black/Game.hpp>
 #include <foundry/debug/MissionTools.hpp>
 
-#include <runner/dsound/DirectSound.hpp>
+#include <foundry/host/dsound/DirectSound.hpp>
 
 #include <bjit/hook/Manager.hpp>
 
@@ -150,7 +150,7 @@ namespace gameplay
             black::Wave::Destroy(foundry::GPointer<black::Wave>::Of(&bank.Get()[--made].Wave));
         }
         black::SoundSystem* const system = black::SoundSystem::Get();
-        if (!mission || !system || !system->Device || !foundry::GetRunner().DirectSound)
+        if (!mission || !system || !system->Device || !foundry::GetHost().DirectSound)
         {
             return;
         }
@@ -173,7 +173,7 @@ namespace gameplay
         if (!memory)
         {
             constexpr std::uint32_t Bytes = Count * MuzzleBlast::Samples * sizeof(std::int16_t);
-            memory = foundry::GPointer<std::int16_t>(foundry::GetRunner().DirectSound->AllocateSampleBank(Bytes));
+            memory = foundry::GPointer<std::int16_t>(foundry::GetHost().DirectSound->AllocateSampleBank(Bytes));
         }
         if (!memory)
         {

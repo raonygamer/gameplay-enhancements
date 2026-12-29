@@ -1,6 +1,10 @@
 #pragma once
 
-#include <runner/render/DrawTypes.hpp>
+#include <gameplay/Export.hpp>
+
+#include <runner/package/Path.hpp>
+
+#include <foundry/host/render/DrawTypes.hpp>
 
 #include <array>
 #include <cstdint>
@@ -11,7 +15,7 @@
 namespace gameplay
 {
     /// Subdivision instructions for the live first-person Glock. No player or model data is held in the package.
-    class GlockMesh
+    class GAMEPLAY_API GlockMesh
     {
     public:
         /// @param pixel Decoded BGRA8 world atlas texel.
@@ -26,12 +30,12 @@ namespace gameplay
         static constexpr unsigned StripCount = 92124;
         /// @param file Authored refinement recipe.
         /// @return Whether the UV layout and refined strip are complete and usable.
-        bool Read(const std::filesystem::path& file);
+        bool Read(const runner::package::Path& file);
 
         /// @param draw Candidate first-person draw.
         /// @return Whether the draw matches the verified strip and has usable refined vertices.
         /// @note On first match, copy the animation rows from the live draw, then reuse the same local geometry.
-        bool Prepare(const runner::render::DrawCall& draw) noexcept;
+        bool Prepare(const foundry::host::render::DrawCall& draw) noexcept;
 
         /// @return Refined vertices valid for the lifetime of this mesh.
         std::span<const std::byte> Vertices() const noexcept

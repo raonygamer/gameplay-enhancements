@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <gameplay/ProgressFile.hpp>
 
 #include <foundry/GPointer.hpp>
@@ -15,7 +17,7 @@ namespace gameplay
     /// of the profile save, which follow the game's own slots through its resets, loads and saves.
     ///
     /// @note Runs on the title's thread, which updates the profile manager and the front end.
-    class InsaneProgress
+    class GAMEPLAY_API InsaneProgress
     {
     public:
         /// The instructions it hooks, in the order Sites lists them: the live profile's reset, the image's apply

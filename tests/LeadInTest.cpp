@@ -1,4 +1,5 @@
 #include <gameplay/LeadIn.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <cmath>
 #include <cstdint>
@@ -35,7 +36,7 @@ namespace
 }
 
 /// @return The number of failed checks.
-int main()
+static int Run()
 {
     using gameplay::LeadIn;
 
@@ -61,3 +62,5 @@ int main()
     Check(Lasts(LeadIn::Measure(lowest, Rate), 50), "a peak at the lowest sample is found");
     return failures;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

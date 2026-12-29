@@ -1,4 +1,5 @@
 #include <gameplay/Lean.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <cmath>
 #include <cstdio>
@@ -15,7 +16,7 @@ namespace
         if (!condition)
         {
             std::fprintf(stderr, "lean: %s\n", message);
-            std::exit(EXIT_FAILURE);
+            throw runner::tests::Failure{};
         }
     }
 
@@ -32,7 +33,7 @@ namespace
 /// Tests frame-rate independence, wall alignment, roll, obstruction and return to centre.
 ///
 /// @return Success after every pose passes.
-int main()
+static int Run()
 {
     using gameplay::LeanPose;
     for (const float side : { -1.f, 1.f })
@@ -76,3 +77,5 @@ int main()
     }
     return EXIT_SUCCESS;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

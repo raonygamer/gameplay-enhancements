@@ -1,15 +1,16 @@
 #include <gameplay/PumpGrip.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <cstring>
 
 /// @return Zero when the hand follows the pump, releases it and leaves the shared palette intact.
-int main()
+static int Run()
 {
+    using foundry::host::shader::nv2a::VertexConstants;
     using gameplay::PumpGrip;
-    using runner::shader::nv2a::VertexConstants;
 
     PumpGrip grip;
-    runner::render::DrawCall call{};
+    foundry::host::render::DrawCall call{};
     call.Count = PumpGrip::Count;
     call.Pipeline.Bindings[0].Stride = 36;
     std::array<std::uint16_t, PumpGrip::Count> indices = { 726, 729, 867, 855 };
@@ -48,3 +49,5 @@ int main()
         return 5;
     return 0;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

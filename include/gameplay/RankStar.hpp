@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <foundry/ui/scene/Geometry.hpp>
 #include <foundry/ui/scene/NodeBlueprint.hpp>
 #include <foundry/ui/screens/MovieStage.hpp>
@@ -15,7 +17,7 @@ namespace foundry::ui::scene
 namespace gameplay
 {
     /// Draws a rank's five-pointed stars in a row, from the slot's left edge after a lead, centred down it.
-    struct RankStars
+    struct GAMEPLAY_API RankStars
     {
         static constexpr float Size = 11.f; ///< Each star's outer diameter, about the capitals' height of a menu row.
         static constexpr float Gap = 2.f;   ///< Space between two stars.
@@ -41,7 +43,7 @@ namespace gameplay
     };
 
     /// A node drawing a rank's stars, for the operator profile's rank row.
-    class RankStarBlueprint final : public foundry::ui::scene::NodeBlueprint
+    class GAMEPLAY_API RankStarBlueprint final : public foundry::ui::scene::NodeBlueprint
     {
     public:
         /// @param stars Stars to draw.

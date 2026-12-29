@@ -1,4 +1,5 @@
 #include <gameplay/NWave.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <algorithm>
 #include <array>
@@ -39,7 +40,7 @@ namespace
 }
 
 /// @return The number of failed checks.
-int main()
+static int Run()
 {
     // A 7.62 mm bullet 25.4 mm long at Mach 2, 10 m from the listener: 209.1 Pa over 0.2386 ms, worked by hand.
     const gameplay::NWave wave = gameplay::NWave::Find(2.f, 10.f, 0.00762f, 0.0254f, 101325.f, 343.f);
@@ -104,3 +105,5 @@ int main()
           "no wave adds nothing");
     return failures;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

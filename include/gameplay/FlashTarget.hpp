@@ -1,6 +1,6 @@
 #pragma once
 
-#include <runner/render/PassObserver.hpp>
+#include <foundry/host/render/PassObserver.hpp>
 
 #include <optional>
 
@@ -13,7 +13,7 @@ namespace gameplay
     public:
         /// Keeps the most recent back buffer with depth across intervening effects.
         /// @param pass Completed title pass.
-        void Observe(const runner::render::PassInfo& pass)
+        void Observe(const foundry::host::render::PassInfo& pass)
         {
             if (pass.BackBuffer && pass.Depth)
                 scene = pass;
@@ -21,7 +21,7 @@ namespace gameplay
 
         /// @param pass Last pass before the flash marker.
         /// @return The matching colour and depth without a material output, or none if the weapon cannot mask the flash.
-        std::optional<runner::render::PassInfo> Resolve(const runner::render::PassInfo& pass) const
+        std::optional<foundry::host::render::PassInfo> Resolve(const foundry::host::render::PassInfo& pass) const
         {
             if (!pass.BackBuffer || !pass.Color || !pass.Size.Width || !pass.Size.Height || !scene.Depth ||
                 scene.Frame != pass.Frame || scene.Color != pass.Color || scene.Size != pass.Size)
@@ -33,6 +33,6 @@ namespace gameplay
         }
 
     private:
-        runner::render::PassInfo scene = {}; ///< Borrowed attachments and sample offset for this frame.
+        foundry::host::render::PassInfo scene = {}; ///< Borrowed attachments and sample offset for this frame.
     };
 }

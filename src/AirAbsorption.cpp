@@ -4,7 +4,7 @@
 
 #include <bjit/hook/Manager.hpp>
 
-#include <runner/apu/Placement.hpp>
+#include <foundry/host/apu/Placement.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -14,7 +14,7 @@ namespace gameplay
     namespace
     {
         using bjit::guest::Register;
-        using Buffer3D = runner::dsound::layout::Buffer3D; ///< A voice's DS3DBUFFER, for its modes.
+        using Buffer3D = foundry::host::dsound::layout::Buffer3D; ///< A voice's DS3DBUFFER, for its modes.
 
         constexpr float Centibels = 100.f; ///< Hundredths of a decibel in a decibel.
     }
@@ -26,9 +26,9 @@ namespace gameplay
         { { 0x0008F69C }, "A9 00 00 00 01 0F 84 ? ? ? ? 8B 44 24 7C 55 8D 4C 24 38" },
     } };
 
-    AirAbsorption::AirAbsorption(foundry::HookGroup& hooks, runner::apu::Mixer& audio, const Air& air) :
+    AirAbsorption::AirAbsorption(foundry::HookGroup& hooks, foundry::host::apu::Mixer& audio, const Air& air) :
         mixer(audio),
-        reference(runner::apu::PathLoss{}.HFReference),
+        reference(foundry::host::apu::PathLoss{}.HFReference),
         lossPerMetre(static_cast<float>(air.GetAbsorption(reference)) * Centibels)
     {
         hooks.HookInstruction(Sites[0].Address, [this](bjit::hook::InstructionContext& cpu)
@@ -39,7 +39,7 @@ namespace gameplay
                 return;
             }
             const auto lock = mixer.Lock();
-            const runner::apu::Listener3D& listener = mixer.GetListener();
+            const foundry::host::apu::Listener3D& listener = mixer.GetListener();
             const bool relative = voice.Placement.Mode == Buffer3D::HeadRelative;
             float offset[3];
             for (int axis = 0; axis < 3; ++axis)

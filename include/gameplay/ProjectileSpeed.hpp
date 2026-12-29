@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <gameplay/ProjectileTable.hpp>
 
 #include <foundry/HookGroup.hpp>
@@ -18,7 +20,7 @@ namespace gameplay
     /// wait their distance over it; an unlisted weapon's keep the game's.
     ///
     /// @note Runs on the title's threads; the table does not change after construction.
-    class ProjectileSpeed
+    class GAMEPLAY_API ProjectileSpeed
     {
     public:
         /// The instructions it hooks, in the order its sites list them.

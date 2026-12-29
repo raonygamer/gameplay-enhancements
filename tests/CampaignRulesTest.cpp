@@ -1,92 +1,89 @@
-#include <gameplay/multiplayer/CampaignRules.hpp>
+#include <gameplay/network/Loadout.hpp>
 
-/// @return Zero if only matching host policies reach a guest.
-int main()
+#include <runner/tests/Suite.hpp>
+
+#include <array>
+#include <cstdint>
+#include <span>
+
+namespace
 {
-    using gameplay::network::CampaignRules;
-    multiplayer::Player host = {};
-    host.Ready = host.InMission = 1;
-    host.Load = 7;
-    host.Level = 5;
-    host.Stage = 1;
-    host.Unit = 1;
-    host.Difficulty = 3;
-    auto guest = host;
-    guest.Load = 8;
-    std::array<std::uint8_t, 7> data = { 1, 7, 5, 1, 3, 1, 1 };
-    if (CampaignRules::Match(data, host, guest, true) != true || CampaignRules::Match(data, host, guest, false))
-        return 1;
-    data[6] = 0;
-    if (CampaignRules::Match(data, host, guest, true) != false)
-        return 2;
-    for (std::size_t length = 0; length < data.size(); ++length)
-        if (CampaignRules::Match(multiplayer::Bytes(data).first(length), host, guest, true))
+    using namespace gameplay::network;
+    using foundry::network::Packet;
+    using foundry::network::PacketView;
+
+    /// @param packet Typed message to decode.
+    /// @param bytes Entire packet, including bFoundry's name and revision.
+    /// @return Whether the complete packet was accepted.
+    bool Decode(Packet& packet, std::span<const std::uint8_t> bytes)
+    {
+        const auto view = PacketView::Parse(bytes);
+        return view && packet.Read(*view);
+    }
+
+    /// @return Zero when all fields are bounded and only valid combinations round-trip.
+    int Run()
+    {
+        static_assert(LoadoutRequest::GetID() != LoadoutReply::GetID());
+        static_assert(!Mission{ 2, 1 }.IsValid() && !Mission{ 9, 0 }.IsValid() && !Mission{ 1, 4 }.IsValid());
+        static_assert(Mission{ 0, 0 }.IsValid() && Mission{ 8, 3 }.IsValid());
+        static_assert(!Loadout{ { 0, 2 }, Finish::Insane }.IsValid());
+        std::array<std::uint8_t, 32> buffer = {};
+        auto stream = foundry::io::MemoryStream::Writable(buffer);
+        Packet::Writer writer(stream);
+        LoadoutRequest request;
+        if (request.Write(writer))
+            return 1;
+        stream.Reset();
+        request.Ticket = 120;
+        LoadoutRequest copy;
+        if (!request.Write(writer) || !Decode(copy, stream.GetBytes()) || copy.Ticket != request.Ticket)
+            return 2;
+        LoadoutReply reply;
+        if (Decode(reply, stream.GetBytes()))
             return 3;
-    for (auto& field : data)
-    {
-        const auto value = field;
-        field = 255;
-        if (CampaignRules::Match(data, host, guest, true))
+        buffer[PacketView::HeaderSize] = 0;
+        if (Decode(copy, stream.GetBytes()))
             return 4;
-        field = value;
+
+        for (const auto finish : { Finish::Standard, Finish::Silver, Finish::Gold, Finish::Insane })
+        {
+            for (const bool bonus : { false, true })
+            {
+                for (const bool unlimited : { false, true })
+                {
+                    stream.Reset();
+                    LoadoutReply sent;
+                    sent.Ticket = 0x78563412;
+                    sent.Rules = { { 5, 3 }, finish, bonus, unlimited };
+                    if (!sent.Write(writer) || !Decode(reply, stream.GetBytes()) || reply.Ticket != sent.Ticket || reply.Rules != sent.Rules)
+                        return 5;
+                }
+            }
+        }
+        const auto bytes = stream.GetBytes();
+        if (bytes.size() != PacketView::HeaderSize + 9)
+            return 6;
+        for (std::size_t size = 0; size < bytes.size(); ++size)
+            if (Decode(reply, bytes.first(size)))
+                return 7;
+        if (Decode(reply, std::span(buffer).first(bytes.size() + 1)))
+            return 8;
+
+        const auto rejects = [&](std::size_t offset, std::uint8_t value)
+        {
+            const auto saved = buffer[offset];
+            buffer[offset] = value;
+            const bool accepted = Decode(reply, bytes);
+            buffer[offset] = saved;
+            return !accepted;
+        };
+        constexpr auto Start = PacketView::HeaderSize + sizeof(std::uint32_t);
+        if (!rejects(0, buffer[0] ^ 1) || !rejects(8, 2) || !rejects(Start, 2) || !rejects(Start, 255) ||
+            !rejects(Start + 1, 0) || !rejects(Start + 1, 4) || !rejects(Start + 2, 4) || !rejects(Start + 3, 2) || !rejects(Start + 4, 255))
+            return 9;
+        return 0;
     }
-    guest.Level = 1;
-    if (CampaignRules::Match(data, host, guest, true))
-        return 5;
-    guest = host;
-    guest.Difficulty = 0;
-    if (CampaignRules::Match(data, host, guest, true))
-        return 6;
-    guest = host;
-    guest.Ready = 0;
-    if (CampaignRules::Match(data, host, guest, true))
-        return 7;
-    guest = host;
-    // A guest joining in unit two starts there, even if the host started in unit one.
-    host.Unit = 2;
-    if (CampaignRules::Match(data, host, guest, true) != false)
-        return 8;
-    guest.Unit = guest.Stage = 2;
-    if (CampaignRules::Match(data, host, guest, true) != false)
-        return 9;
-    host.Unit = guest.Unit = 0;
-    if (CampaignRules::Match(data, host, guest, true))
-        return 10;
-    host.Unit = guest.Unit = 2;
-    ++host.Load;
-    if (CampaignRules::Match(data, host, guest, true))
-        return 11;
-    std::array<std::uint8_t, 8> policy = { 2, 8, 5, 1, 3, 0, 1, 1 };
-    auto loadout = CampaignRules::Decode(policy, host);
-    if (!loadout || !loadout->Gold || loadout->Insane || loadout->Silver || !CampaignRules::Match(policy, host, guest, false).value_or(false))
-        return 12;
-    for (std::size_t size = 0; size < policy.size(); ++size)
-        if (CampaignRules::Decode(multiplayer::Bytes(policy).first(size), host))
-            return 13;
-    for (auto& field : policy)
-    {
-        const auto saved = field;
-        field = 255;
-        if (CampaignRules::Decode(policy, host))
-            return 14;
-        field = saved;
-    }
-    host.Variant = 1;
-    if (CampaignRules::Decode(policy, host))
-        return 15;
-    policy[7] = 0;
-    loadout = CampaignRules::Decode(policy, host);
-    if (!loadout || !loadout->Silver || loadout->Gold)
-        return 16;
-    host.Variant = 0;
-    policy[5] = 1;
-    loadout = CampaignRules::Decode(policy, host);
-    if (!loadout || !loadout->Insane || loadout->Gold || loadout->Silver)
-        return 17;
-    policy[7] = 1;
-    if (CampaignRules::Decode(policy, host))
-        return 18;
-    policy[7] = 0;
-    host.Difficulty = policy[4] = 1;
-    return CampaignRules::Decode(policy, host) ? 19 : 0;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

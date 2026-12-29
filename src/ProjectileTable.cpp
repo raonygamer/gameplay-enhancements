@@ -5,9 +5,9 @@
 #include <nlohmann/json.hpp>
 
 #include <format>
-#include <fstream>
 #include <limits>
 #include <optional>
+#include <runner/package/Input.hpp>
 #include <sstream>
 
 namespace gameplay
@@ -105,9 +105,9 @@ namespace gameplay
         return table;
     }
 
-    std::expected<ProjectileTable, std::string> ProjectileTable::Read(const std::filesystem::path& file)
+    std::expected<ProjectileTable, std::string> ProjectileTable::Read(const runner::package::Path& file)
     {
-        std::ifstream stream(file, std::ios::binary);
+        runner::package::Input stream(file, std::ios::binary);
         if (!stream)
         {
             return std::unexpected("cannot open");
@@ -121,9 +121,9 @@ namespace gameplay
         return Parse(text.view());
     }
 
-    std::expected<std::size_t, std::string> ProjectileTable::LoadMuzzles(const std::filesystem::path& file)
+    std::expected<std::size_t, std::string> ProjectileTable::LoadMuzzles(const runner::package::Path& file)
     {
-        std::ifstream stream(file, std::ios::binary);
+        runner::package::Input stream(file, std::ios::binary);
         if (!stream)
         {
             return std::unexpected("cannot open");

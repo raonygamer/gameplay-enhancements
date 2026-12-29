@@ -1,4 +1,5 @@
 #include <gameplay/SightMesh.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <foundry/black/ResourceKey.hpp>
 
@@ -275,7 +276,7 @@ namespace
 /// @param count Argument count including the executable.
 /// @param arguments Optional paths to local first-person models.
 /// @return Zero if unknown files are preserved and all supplied models pass.
-int main(int count, char** arguments)
+static int Run(int count, char** arguments)
 {
     std::vector<std::byte> bytes;
     if (!Untouched(bytes))
@@ -298,3 +299,5 @@ int main(int count, char** arguments)
             return 3;
     return 0;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

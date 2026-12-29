@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <gameplay/ProjectileTable.hpp>
 
 #include <cstddef>
@@ -9,7 +11,7 @@
 namespace gameplay
 {
     /// A dry mono muzzle report. Travel, room reverb and the bullet crack are separate.
-    struct MuzzleBlast
+    struct GAMEPLAY_API MuzzleBlast
     {
         static constexpr std::size_t Rate = 48000;            ///< Mono samples per second.
         static constexpr std::size_t Samples = Rate * 9 / 10; ///< Full report, 900 ms.

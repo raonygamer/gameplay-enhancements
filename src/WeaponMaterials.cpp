@@ -2,10 +2,10 @@
 
 #include <foundry/GPointer.hpp>
 #include <foundry/Logger.hpp>
-#include <runner/nv2a/TextureFormat.hpp>
+#include <foundry/host/nv2a/TextureFormat.hpp>
 
 #include <cstring>
-#include <fstream>
+#include <runner/package/Input.hpp>
 #include <stdexcept>
 
 namespace gameplay
@@ -21,9 +21,9 @@ namespace gameplay
         /// @param compressed Whether BC3 uploads are supported.
         /// @param images Output chains, with one map for colour and another for reflection data.
         /// @note The offline bake deduplicates each run of 16 BC3 blocks, including the common frame and grip.
-        void ReadMaps(const std::filesystem::path& path, WeaponFinish finish, bool compressed, std::array<std::vector<std::byte>, 2>& images)
+        void ReadMaps(const runner::package::Path& path, WeaponFinish finish, bool compressed, std::array<std::vector<std::byte>, 2>& images)
         {
-            std::ifstream file(path, std::ios::binary);
+            runner::package::Input file(path, std::ios::binary);
             file.exceptions(std::ios::badbit | std::ios::failbit);
             std::array<std::uint32_t, 4> header;
             file.read(reinterpret_cast<char*>(header.data()), sizeof(header));
@@ -51,7 +51,7 @@ namespace gameplay
                 }
                 if (!compressed)
                 {
-                    using namespace runner::nv2a;
+                    using namespace foundry::host::nv2a;
                     constexpr TextureFormatInfo Format = { TextureLayout::Compressed, TexelEncoding::DXT5, 16 };
                     const auto chain = std::move(bytes);
                     auto input = std::span(chain);
@@ -70,7 +70,7 @@ namespace gameplay
         }
     }
 
-    WeaponMaterials::WeaponMaterials(runner::render::Renderer& recorder, const std::filesystem::path& directory) :
+    WeaponMaterials::WeaponMaterials(foundry::host::render::Renderer& recorder, const runner::package::Path& directory) :
         renderer(recorder),
         compressed(recorder.GetCapabilities().BlockCompression),
         reader([this, path = directory / "assets" / "textures"]
@@ -97,12 +97,12 @@ namespace gameplay
             requested.notify_one();
     }
 
-    void WeaponMaterials::ApplyWorld(runner::render::DrawCall& draw, const runner::nv2a::Kelvin& registers, const runner::nv2a::TextureCache& cache) noexcept
+    void WeaponMaterials::ApplyWorld(foundry::host::render::DrawCall& draw, const foundry::host::nv2a::Kelvin& registers, const foundry::host::nv2a::TextureCache& cache) noexcept
     {
         if (!worldGold.load(std::memory_order_relaxed) || !draw.Textures[0].Texture)
             return;
         // The world Glock uses its own 64 by 128 DXT3 atlas, unrelated to the first-person UVs.
-        using namespace runner::nv2a;
+        using namespace foundry::host::nv2a;
         constexpr std::uint64_t Glock = 0x25DB3BF90CB58879ULL;
         const auto stage = TextureStageState::Capture(registers, 0);
         if (cache.FindFingerprint(stage) != Glock)
@@ -119,7 +119,7 @@ namespace gameplay
                 for (unsigned y = 0; y < Height; ++y)
                     for (unsigned x = 0; x < Width; ++x)
                         GlockMesh::PlateSlide(pixels[y * Width + x], x, y);
-                world = renderer.CreateTexture({ .Size = { Width, Height }, .PixelFormat = runner::render::Format::BGRA8 });
+                world = renderer.CreateTexture({ .Size = { Width, Height }, .PixelFormat = foundry::host::render::Format::BGRA8 });
                 if (!world)
                     return;
                 renderer.UpdateTexture(world, 0, 0, std::as_bytes(std::span(pixels)), Width * 4);
@@ -136,7 +136,7 @@ namespace gameplay
         draw.Textures[0].Texture = world;
     }
 
-    void WeaponMaterials::Load(const std::filesystem::path& directory) noexcept
+    void WeaponMaterials::Load(const runner::package::Path& directory) noexcept
     {
         try
         {
@@ -172,7 +172,7 @@ namespace gameplay
 
     bool WeaponMaterials::Upload(const Maps& maps)
     {
-        using namespace runner::render;
+        using namespace foundry::host::render;
         const unsigned side = compressed ? Side : Side / 2;
         const TextureDescription description = { .Size = { side, side }, .Levels = compressed ? 11u : 10u, .PixelFormat = compressed ? Format::BC3 : Format::BGRA8 };
         if (!vertices)
@@ -199,7 +199,7 @@ namespace gameplay
         return true;
     }
 
-    void WeaponMaterials::Apply(runner::render::DrawCall& draw) noexcept
+    void WeaponMaterials::Apply(foundry::host::render::DrawCall& draw) noexcept
     {
         const auto choice = requested.load(std::memory_order_relaxed);
         if (choice == WeaponFinish::None || choice == Stop || !draw.Textures[0].Texture)
@@ -241,7 +241,7 @@ namespace gameplay
         draw.Count = GlockMesh::StripCount;
         auto& base = draw.Textures[0];
         base.Texture = textures[0];
-        base.Sampler.Mipmap = runner::render::MipmapMode::Linear;
+        base.Sampler.Mipmap = foundry::host::render::MipmapMode::Linear;
         base.Sampler.LevelBias = 0;
         // A prepared model may supply reflection detail in the unreferenced third stage.
         draw.Textures[2] = { .Texture = textures[1], .Sampler = base.Sampler };

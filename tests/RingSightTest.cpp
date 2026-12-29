@@ -1,15 +1,16 @@
 #include <gameplay/RingSight.hpp>
 #include <gameplay/SightMesh.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <cmath>
 
 /// @return Zero when the reticle follows the sight axis and the visible pane survives culling.
-int main()
+static int Run()
 {
     using gameplay::RingSight;
     using gameplay::SightMesh;
     RingSight lens;
-    std::array<RingSight::Vector, runner::shader::nv2a::ConstantRegisters> rows{};
+    std::array<RingSight::Vector, foundry::host::shader::nv2a::ConstantRegisters> rows{};
     if (lens.Project(rows))
         return 1;
     rows[10][0] = -1.5f;
@@ -86,3 +87,5 @@ int main()
         return 7;
     return 0;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

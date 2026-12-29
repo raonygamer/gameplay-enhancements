@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <foundry/black/Muzzle.hpp>
 
 #include <array>
@@ -8,7 +10,7 @@
 namespace gameplay
 {
     /// Damped kick of the first-person model, independent of the player's aim.
-    class WeaponMotion
+    class GAMEPLAY_API WeaponMotion
     {
     public:
         /// @param time Level time in seconds.

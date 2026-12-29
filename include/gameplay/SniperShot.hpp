@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <foundry/black/Physics.hpp>
 
 #include <numbers>
@@ -15,7 +17,7 @@ namespace gameplay
     /// player sees it strike. The marks lie at a few distances and bearings around the view's horizontal forward. A
     /// mark serves where the view takes it in and the shot's path, from the muzzle through the mark and on past it,
     /// keeps clear of the player by the body, a margin and as far as the shot may stray on its way.
-    struct SniperShot
+    struct GAMEPLAY_API SniperShot
     {
         /// How far above a sniper's feet its shot leaves the rifle, in metres.
         static constexpr float MuzzleHeight = 1.5f;

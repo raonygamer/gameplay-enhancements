@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <foundry/GPointer.hpp>
 #include <foundry/black/Inventory.hpp>
 
@@ -16,7 +18,7 @@ namespace gameplay
     ///
     /// @note The game's switch draws slot 1 − Inventory::Slot (0x1BAB17, 0x1F06C7, 0x1F0817), and its first-person
     ///       animator has room for two slots, as Inventory::Slot tells.
-    class SlotOrder
+    class GAMEPLAY_API SlotOrder
     {
     public:
         /// The slots the order is of.
