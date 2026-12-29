@@ -227,10 +227,11 @@ namespace gameplay
                     flash.emplace(context, actors);
                     ObserveWeapon(context, code);
                 }
-                if (black::Camera::Current && black::Display::Current && black::World::Current && black::WorldHit::Trace &&
-                    foundry::GetRuntime().GetFeatures().GetControls() && foundry::game::Present(code, "lean", Lean::Sites))
+                if (black::World::Current && black::WorldHit::Trace)
                 {
-                    lean.emplace(context);
+                    const bool local = black::Camera::Current && black::Display::Current &&
+                                       foundry::GetRuntime().GetFeatures().GetControls() && foundry::game::Present(code, "lean", Lean::Sites);
+                    lean.emplace(context, rules, local);
                 }
                 if (IsInsaneSupported(code))
                 {
@@ -518,7 +519,6 @@ namespace gameplay
             }
 
             std::unique_ptr<foundry::I18n::Source> texts; ///< The mod's translations.
-            std::optional<Lean> lean;                     ///< Manual peeking using the shared first-person view.
             WeaponSettings controls;                      ///< Shared by all weapon options.
             std::atomic<bool> mounted = false;            ///< Verified P90 models from the streaming thread.
             IronSights sights;                            ///< Local attachment reference while aiming.
@@ -527,6 +527,7 @@ namespace gameplay
             std::optional<ProjectileTable> table;         ///< The weapons' speeds and calibres, where the table reads.
             std::optional<MuzzleFlash> flash;             ///< Weapon flashes where the renderer and draw sites are available.
             network::CampaignRules rules;                 ///< Policies scoped to matching host missions.
+            std::optional<Lean> lean;                     ///< Server view control and local first-person prediction.
             std::optional<Insane> insane;                 ///< INSANE, where its code matches.
             std::optional<WeaponRewards> rewards;         ///< Independent weapon finish and reserve choices.
             std::optional<ProjectileSpeed> projectiles;   ///< Projectile speeds, where their code matches and the table reads.

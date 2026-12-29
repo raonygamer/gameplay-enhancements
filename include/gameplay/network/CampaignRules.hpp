@@ -1,6 +1,7 @@
 #pragma once
 
 #include <gameplay/Export.hpp>
+#include <gameplay/network/LeanInput.hpp>
 #include <gameplay/network/Loadout.hpp>
 
 #include <foundry/Network.hpp>
@@ -59,6 +60,16 @@ namespace gameplay::network
         /// @return Current guest reserve rule, independent of local preferences.
         std::optional<bool> Update(std::optional<Loadout> local, Clock::time_point now);
 
+        /// Sends changes immediately and refreshes a held direction while admitted.
+        /// @param side Signed local input, zero for release.
+        /// @param now Monotonic time for pacing.
+        void SendLean(std::int8_t side, Clock::time_point now);
+
+        /// @param source Context issuing a view callback.
+        /// @param connection Direct sender serial in that context.
+        /// @return Borrowed server state for this simulation step or null outside an admitted mission.
+        RemoteLean* GetLean(foundry::Identifier source, std::uint64_t connection) noexcept;
+
     private:
         /// A reply is bound to a live transport, never a reusable player slot.
         struct Recipient
@@ -67,6 +78,7 @@ namespace gameplay::network
             std::uint32_t Ticket = 0;          ///< Last requested load, zero before the first request.
             bool Pending = false;              ///< Waiting to queue a reply.
             Clock::time_point Next;            ///< Earliest reply under repeated requests.
+            RemoteLean Lean;                   ///< Cleared with this admission and on a fresh load.
         };
 
         /// Rebinds if exactly one campaign is present, including after name reuse.
@@ -86,6 +98,10 @@ namespace gameplay::network
         /// @param peer Direct sender for this packet.
         void Receive(const LoadoutReply& reply, const foundry::network::Connection& peer);
 
+        /// @param input Validated button state, never a position or an angle.
+        /// @param peer Direct sender on the current campaign.
+        void Receive(const LeanInput& input, const foundry::network::Connection& peer);
+
         const foundry::ModIdentity& owner;                                    ///< Original loader identity.
         foundry::network::NetworkContextRegistry& directory;                  ///< Borrowed from the runtime.
         foundry::network::NetworkContext context;                             ///< Weak view of the unique campaign.
@@ -103,6 +119,11 @@ namespace gameplay::network
         std::uint32_t attempts = 0;                                           ///< Bounded even when reconnecting outside the loader.
         std::uint32_t ticket = 0;                                             ///< Guest serial, fresh for each load and connection.
         bool queued = false;                                                  ///< TCP accepted the current request.
+        Clock::time_point nextLean{};                                         ///< Next heartbeat while held or retransmitting a release.
+        std::uint32_t leanSerial = 0;                                         ///< Per-request sequence for the input stream.
+        std::int8_t lastLean = 0;                                             ///< Last direction submitted for send.
+        std::uint8_t releases = 0;                                            ///< Remaining redundant neutral samples after letting go.
+        foundry::network::Subscription inputs;                                ///< Guest view control packets.
         foundry::network::Subscription requests;                              ///< Typed request listener.
         foundry::network::Subscription replies;                               ///< Typed response listener.
         foundry::events::EventBus::Subscription created;                      ///< Provider registration.
