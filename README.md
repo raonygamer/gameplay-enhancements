@@ -217,7 +217,7 @@ A save without this file loads with INSANE unplayed, and the next save writes it
 
 ## Install
 
-Gameplay+ 0.8.83 targets bRunner 1.1.4 and requires bFoundry 1.4.17 or a compatible 1.x release. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Place the package in `mods/` or choose **Mods → Installed → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
+Use bFoundry 1.4.28 or a later 1.x release. bRunner 1.1.5 includes bFoundry 1.4.31. Gameplay+ works on its own. For co-op, install bMultiplayer on every machine and match the active mods and versions. The `.bmod` includes Linux and Windows AMD64 and Android ARM64 libraries. Place the package in `mods/` or choose **Mods → Installed → Import**, select the file and restart. On Android you can also place it in `Android/media/dev.raony.brunner/mods/` before starting bRunner.
 
 ## Build
 
