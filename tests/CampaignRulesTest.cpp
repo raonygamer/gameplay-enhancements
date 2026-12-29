@@ -1,3 +1,4 @@
+#include <gameplay/network/LeanInput.hpp>
 #include <gameplay/network/Loadout.hpp>
 
 #include <runner/tests/Suite.hpp>
@@ -82,6 +83,53 @@ namespace
         if (!rejects(0, buffer[0] ^ 1) || !rejects(8, 2) || !rejects(Start, 2) || !rejects(Start, 255) ||
             !rejects(Start + 1, 0) || !rejects(Start + 1, 4) || !rejects(Start + 2, 4) || !rejects(Start + 3, 2) || !rejects(Start + 4, 255))
             return 9;
+        LeanInput command;
+        LeanInput decoded;
+        command.Ticket = 2;
+        command.Serial = 0xfffffffe;
+        for (int side = -2; side <= 2; ++side)
+        {
+            stream.Reset();
+            command.Side = static_cast<std::int8_t>(side);
+            if (command.Write(writer) != (side >= -1 && side <= 1))
+                return 10;
+            if (command.IsValid())
+            {
+                const auto payload = stream.GetBytes();
+                if (payload.size() != PacketView::HeaderSize + 9 || !Decode(decoded, payload) || decoded.Side != side ||
+                    decoded.Ticket != 2 || decoded.Serial != command.Serial || Decode(decoded, payload.first(payload.size() - 1)))
+                    return 11;
+                buffer[payload.size() - 1] = 127;
+                if (Decode(decoded, payload))
+                    return 12;
+            }
+        }
+
+        using namespace std::chrono_literals;
+        RemoteLean remote;
+        const auto now = RemoteLean::Clock::now();
+        command.Side = 1;
+        remote.Receive(command, now);
+        if (remote.Direction(1, true, now + 30ms) != 1)
+            return 13;
+        command.Serial = 1;
+        command.Side = -1;
+        remote.Receive(command, now + 50ms);
+        command.Side = 1;
+        remote.Receive(command, now + 80ms);
+        command.Serial = 0xffffffff;
+        remote.Receive(command, now + 90ms);
+        if (remote.Direction(1, true, now + 100ms) != -1 || remote.Direction(1, true, now + 250ms))
+            return 14;
+        command.Serial = 2;
+        remote.Receive(command, now + 260ms);
+        remote.Pose.Amount = 1.f;
+        if (remote.Direction(2, true, now + 270ms) || remote.Pose.Amount != 0.f)
+            return 15;
+        command.Serial = 3;
+        remote.Receive(command, now + 290ms);
+        if (remote.Direction(2, false, now + 300ms) || remote.Direction(2, true, now + 310ms))
+            return 16;
         return 0;
     }
 }

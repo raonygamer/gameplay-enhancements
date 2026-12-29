@@ -74,18 +74,19 @@ namespace
         }
     };
 
+    /// @param paths Negotiated transports for control delivery.
     /// @param dedicated Run with no local player and the highest current seat.
     /// @return Zero when a client follows only the admitted authority for the current attempt.
-    int Exercise(bool dedicated)
+    int Exercise(bool dedicated, net::Transport paths)
     {
         Machine host(true);
         Machine guest(false);
         const auto start = CampaignRules::Clock::now();
         if (host.Rules->IsHost() || guest.Rules->IsGuest() || !guest.Rules->Prepare(Destination, start) || guest.Rules->Commit(Destination))
             return 1;
-        host.Session.Listen({}, net::Transport::Both, dedicated).value();
+        host.Session.Listen({}, paths, dedicated).value();
         auto local = host.Room().GetLocalServer();
-        guest.Session.Connect(local->GetEndpoint(), net::Transport::Both).value();
+        guest.Session.Connect(local->GetEndpoint(), paths).value();
         const auto until = [&](auto done)
         {
             const auto expires = CampaignRules::Clock::now() + 3s;
@@ -138,6 +139,33 @@ namespace
             return 6;
         if (exchange(Initial) != false)
             return 7;
+
+        const auto input = [&]()
+        {
+            return host.Rules->GetLean(host.Room().GetID(), guestID);
+        };
+        if (!input() || host.Rules->GetLean({}, guestID) || host.Rules->GetLean(host.Room().GetID(), guestID + 1) ||
+            guest.Rules->GetLean(guest.Room().GetID(), serverID))
+            return 40;
+        const auto held = [&](std::int8_t side)
+        {
+            guest.Rules->SendLean(side, CampaignRules::Clock::now());
+            return input()->Direction(7, true, CampaignRules::Clock::now()) == side;
+        };
+        if (!until([&]
+        {
+            return held(-1);
+        }) ||
+            !until([&]
+        {
+            return held(1);
+        }) ||
+            !until([&]
+        {
+            return held(0);
+        }))
+            return 41;
+        input()->Pose.Amount = 1.f;
         auto unlimited = Initial;
         unlimited.Unlimited = true;
         if (!until([&]
@@ -155,7 +183,8 @@ namespace
         stale.Rules = unlimited;
         visitor->Send(stale, net::Transport::TCP).value();
         stale.Ticket = 2;
-        visitor->Send(stale, net::Transport::UDP).value();
+        if (net::Supports(paths, net::Transport::UDP))
+            visitor->Send(stale, net::Transport::UDP).value();
         client->Send(stale, net::Transport::TCP).value();
         stale.Rules.Destination.Level = 6;
         visitor->Send(stale, net::Transport::TCP).value();
@@ -173,6 +202,8 @@ namespace
         }) ||
             guest.Rules->Commit(Destination) != Initial)
             return 11;
+        if (!input() || input()->Pose.Amount != 0.f)
+            return 42;
 
         // Reauthorizing the same socket gets a fresh ticket. A response for a different
         // weapon table cannot change the current reserve policy, even after reconnection.
@@ -252,10 +283,12 @@ namespace
     /// @return Failure code with separate ranges for listen and dedicated sessions.
     int Run()
     {
-        if (const auto result = Exercise(false))
+        if (const auto result = Exercise(false, net::Transport::Both))
             return result;
-        const auto result = Exercise(true);
-        return result ? 100 + result : 0;
+        if (const auto result = Exercise(true, net::Transport::Both))
+            return 100 + result;
+        const auto result = Exercise(false, net::Transport::TCP);
+        return result ? 200 + result : 0;
     }
 }
 

@@ -1,10 +1,13 @@
 #include <gameplay/Lean.hpp>
 
+#include <gameplay/network/CampaignRules.hpp>
+
 #include <foundry/GAllocator.hpp>
 #include <foundry/Runtime.hpp>
 #include <foundry/black/Display.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/Weapon.hpp>
+#include <foundry/game/PlayerView.hpp>
 
 #include <bjit/hook/Manager.hpp>
 
@@ -20,13 +23,28 @@ namespace gameplay
         { { 0x001E605E }, "8D BC 24 D0 00 00 00 8B F3 C7 05 ? ? ? ? 00 00 00 00" },
     } };
 
-    Lean::Lean(foundry::ModContext& context) :
-        left(foundry::GetRuntime().GetFeatures().GetSettings(), context.ID, "lean_left", { "gameplay-enhancements/lean_left", foundry::input::DesktopKeys::Code("Q"), 10 }),
-        right(foundry::GetRuntime().GetFeatures().GetSettings(), context.ID, "lean_right", { "gameplay-enhancements/lean_right", foundry::input::DesktopKeys::Code("E"), 11 })
+    Lean::Actions::Actions(foundry::ModContext& context) :
+        Left(foundry::GetRuntime().GetFeatures().GetSettings(), context.ID, "lean_left", { "gameplay-enhancements/lean_left", foundry::input::DesktopKeys::Code("Q"), 10 }),
+        Right(foundry::GetRuntime().GetFeatures().GetSettings(), context.ID, "lean_right", { "gameplay-enhancements/lean_right", foundry::input::DesktopKeys::Code("E"), 11 })
     {
-        left.SetActive(false);
-        right.SetActive(false);
-        context.Hooks.HookInstruction(Sites[0].Address, [this](bjit::hook::InstructionContext& cpu)
+        Left.SetActive(false);
+        Right.SetActive(false);
+    }
+
+    Lean::Lean(foundry::ModContext& context, network::CampaignRules& campaign, bool local)
+    {
+        views = foundry::GetRuntime().GetEvents().Subscribe<foundry::game::PlayerViewBuilding>([this, &campaign](auto& view)
+        {
+            if (auto* player = campaign.GetLean(view.Context, view.Connection))
+            {
+                const auto direction = player->Direction(view.Placement, view.Aiming, network::CampaignRules::Clock::now());
+                Apply(player->Pose, view.Frame, view.Delta, direction);
+            }
+        });
+        if (!local)
+            return;
+        actions.emplace(context);
+        context.Hooks.HookInstruction(Sites[0].Address, [this, &campaign](bjit::hook::InstructionContext& cpu)
         {
             auto* world = black::World::Get();
             const GPointer<black::Character> player(cpu.GetRegister(bjit::guest::Register::EBX));
@@ -38,12 +56,19 @@ namespace gameplay
             if (!camera || !camera->Active || !display || display->Camera.Target.Get() != &camera->View ||
                 player->LifeState != black::Character::Alive || !(player->Health > 0.f) || !weapon)
             {
-                left.SetActive(false);
-                right.SetActive(false);
-                pose = {};
+                actions->Left.SetActive(false);
+                actions->Right.SetActive(false);
+                actions->Pose = {};
+                if (campaign.IsGuest())
+                    campaign.SendLean(0, network::CampaignRules::Clock::now());
                 return;
             }
-            Update(player->View, world->Timer.Delta, weapon->Aiming != 0);
+            actions->Left.SetActive(weapon->Aiming != 0);
+            actions->Right.SetActive(weapon->Aiming != 0);
+            const auto direction = static_cast<std::int8_t>(actions->Right.IsHeld() - actions->Left.IsHeld());
+            if (campaign.IsGuest())
+                campaign.SendLean(direction, network::CampaignRules::Clock::now());
+            Apply(actions->Pose, player->View, world->Timer.Delta, direction);
         });
     }
 
@@ -69,12 +94,8 @@ namespace gameplay
         return &probe->Hit;
     }
 
-    void Lean::Update(black::CameraMatrix& view, float delta, bool aiming)
+    void Lean::Apply(LeanPose& pose, black::CameraMatrix& view, float delta, float direction)
     {
-        left.SetActive(aiming);
-        right.SetActive(aiming);
-        const float direction = float(right.IsHeld()) - float(left.IsHeld());
-
         pose.Step(pose.IsFacingCover(view) ? direction : 0.f, delta);
         if (pose.Amount == 0.f)
             return;

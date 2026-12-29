@@ -260,7 +260,61 @@ def reserve_gap(party, host):
         leave(guest, True)
 
 
-def dedicated(party):
+def lean(host, guest):
+    """The same two rays meet cover at centre and go past its edges when leaning."""
+    from combat import equip
+    assert host.call("enemy", action="freeze_all", enabled=True)["ok"]
+    slot = guest.probe("lobby")["slot"]
+    guest.move([201.18228, 18.74834, -7.23554])
+    equip(guest, "BG1_AK1", 30)
+    guest.wait(lambda: not guest.call("mission")["player"].get("switching", True), "draw the AK", 7)
+
+    def state():
+        return host.probe("locomotion", slot=slot)
+
+    def view():
+        return guest.probe("weapon_pose")["eye"]
+
+    def stable():
+        current = state()
+        eye = current["view"]
+        return abs(eye[0][1]) < .002 and math.dist(eye[3], view()[3]) < .01 and current["recovered"]
+
+    def fire(eye):
+        serial = state()["bullet"]["sequence"]
+        guest.key("Mouse1", .068)
+        host.wait(lambda: state()["bullet"]["sequence"] > serial, "fire on server", 4)
+        bullet = state()["bullet"]
+        assert math.dist(bullet["origin"][:3], eye[3]) < .012, (eye, bullet)
+        time.sleep(.5)
+        return bullet
+
+    for key, yaw, sign in (("q", .306, -1), ("e", -.743, 1)):
+        guest.look(yaw)
+        with guest.holding("Mouse3"):
+            guest.wait(lambda: guest.probe("weapon_pose")["aiming"] and stable(), "raise sights", 6)
+            time.sleep(.3)
+            start = state()
+            wall = fire(start["view"])
+            guest.look(yaw)
+            time.sleep(.22)
+            with guest.holding(key):
+                host.wait(lambda: state()["view"][0][1] * sign > .145, f"resolve {key} on server", 3)
+                host.wait(lambda: math.dist(state()["view"][3], view()[3]) < .01, "agree on eye", 2)
+                player = state()
+                assert math.dist(start["position"], player["position"]) < .01, player
+                eye = player["view"]
+                assert .41 < math.dist(eye[3], start["view"][3]) < .44 and abs(view()[0][1] - eye[0][1]) < .005, eye
+                clear = fire(eye)
+                assert math.dist(wall["direction"][:3], clear["direction"][:3]) < .015, (wall, clear)
+                assert 0 < wall["reach"] < 9 and clear["reach"] > wall["reach"] + 3, (wall, clear)
+                print(f"{key} server impact {wall['reach']:.2f} to {clear['reach']:.2f} m", flush=True)
+            host.wait(stable, "release the offset on both players", 3)
+            assert math.dist(start["view"][3], state()["view"][3]) < .01
+        time.sleep(.2)
+
+
+def dedicated(party, sights=False):
     """A dedicated campaign has no playing host. Its explicit starting weapon must still win."""
     server = party.add("Server", host=True, settings=settings(True),
                        rules={"role": "dedicated", "start_mode": "automatic", "level": 3,
@@ -275,6 +329,10 @@ def dedicated(party):
     assert owner["settings"] == visitor["settings"] and len(visitor["settings"]) == 17
     assert owner["bonus"] and visitor["bonus"] and not visitor["silver"]
     assert preferences(guest)["infinite_ammo_easy"]
+    if sights:
+        from campaign import ready
+        ready(server, guest)
+        lean(server, guest)
     print("Guest followed the dedicated campaign and its starting weapon override", flush=True)
 
 
@@ -315,8 +373,8 @@ def seats(party, host):
 def run(party, case, host_profiles=None):
     from campaign import ready
     insane = case in ("insane", "incoming", "seats", "treatment")
-    if case == "dedicated":
-        dedicated(party)
+    if case in ("dedicated", "dedicated-lean"):
+        dedicated(party, case == "dedicated-lean")
         return
     finite = case not in ("silver", "unlimited")
     local = settings(finite)
@@ -361,6 +419,9 @@ def run(party, case, host_profiles=None):
     guest = party.add("Guest", settings=settings(not finite))
     guest.join()
     ready(host, guest)
+    if case == "lean":
+        lean(host, guest)
+        return
     left, right = (client.probe("rewards") for client in (host, guest))
     assert len(left["settings"]) == len(right["settings"]) == 17
     for field in ("level", "difficulty", "bonus", "silver", "weapon", "settings"):
@@ -409,7 +470,7 @@ def main():
     difficulties = ("easy", "normal", "hard", "black-ops")
     parser.add_argument("--difficulty-focus", choices=difficulties, default="black-ops", help="initially selected difficulty in this profile")
     parser.add_argument("--case", choices=("solo", "finite", "gold", "silver", "insane", "incoming", "treatment", "mismatch",
-                                           "campaign", "seats", "reserve-gap", "dedicated", "silver-finite", "unlimited"), required=True)
+                                           "campaign", "seats", "reserve-gap", "dedicated", "lean", "dedicated-lean", "silver-finite", "unlimited"), required=True)
     args = parser.parse_args()
     if not __debug__:
         parser.error("run with Python assertions enabled")

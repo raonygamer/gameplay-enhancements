@@ -1,67 +1,22 @@
 #pragma once
 
-#include <gameplay/Export.hpp>
+#include <gameplay/LeanPose.hpp>
 
 #include <foundry/Mod.hpp>
-#include <foundry/black/Camera.hpp>
-#include <foundry/black/Collision.hpp>
+#include <foundry/events/EventBus.hpp>
 #include <foundry/game/CodeSite.hpp>
 #include <foundry/input/controls/ModAction.hpp>
 
+#include <optional>
+
 namespace gameplay
 {
-    /// Lateral travel of the first-person eye, positive to screen right.
-    struct GAMEPLAY_API LeanPose
+    namespace network
     {
-        static constexpr float Reach = .42f;  ///< Maximum sideways travel in metres.
-        static constexpr float Margin = .10f; ///< Clearance between the eye and the first obstruction.
-        float Amount = 0.f;                   ///< Signed fraction of full travel.
+        class CampaignRules;
+    }
 
-        /// Moves toward the held side or back to centre.
-        ///
-        /// @param direction Signed input, zero for neither or both.
-        /// @param delta Simulation seconds.
-        void Step(float direction, float delta) noexcept;
-
-        /// Detects turns past the plane of cover, where left and right would invert.
-        ///
-        /// @param view Unmodified eye transform.
-        /// @return Whether the anchored side still agrees with the current heading.
-        bool IsFacingCover(const black::CameraMatrix& view) const noexcept;
-
-        /// Checks whether to look for cover at the current stance.
-        ///
-        /// @param view Unmodified eye transform.
-        /// @return True on starting a lean or moving away from the last probe.
-        bool NeedsWall(const black::CameraMatrix& view) const noexcept;
-
-        /// Locks sideways travel to a nearby wall while the player pans across its edge.
-        ///
-        /// @param view Unmodified eye transform.
-        /// @param normal First surface normal or zero in open space.
-        void Align(const black::CameraMatrix& view, const black::Vector3& normal) noexcept;
-
-        /// Computes a lateral sweep including room for the near plane.
-        ///
-        /// @param view Unmodified eye transform.
-        /// @return Signed displacement to probe, including clearance.
-        black::Vector3 Sweep(const black::CameraMatrix& view) const noexcept;
-
-        /// Shortens the pose against cover and rolls around the optical axis.
-        ///
-        /// @param view Current eye and weapon basis, updated in place.
-        /// @param sweep Vector returned by Sweep.
-        /// @param fraction First contact fraction along the probe, one if clear.
-        void Apply(black::CameraMatrix& view, const black::Vector3& sweep, float fraction) noexcept;
-
-    private:
-        black::Vector3 anchor = {};  ///< Unleaned position at the last cover query.
-        black::Vector3 tangent = {}; ///< Horizontal wall direction toward screen right.
-        bool probed = false;         ///< The current stance has been checked for cover.
-        bool aligned = false;        ///< Use the wall instead of following the player's heading.
-    };
-
-    /// Leans the local player's shared sight and weapon frame while leaving the body behind cover.
+    /// Resolves the same first-person eye locally and for each player under server control.
     class GAMEPLAY_API Lean
     {
     public:
@@ -71,9 +26,22 @@ namespace gameplay
         /// Registers both directions and installs the view hook for the lifetime of the mod.
         ///
         /// @param context Borrowed loader services.
-        explicit Lean(foundry::ModContext& context);
+        /// @param campaign Current admission and input routes.
+        /// @param local Whether this title has a controllable local view.
+        Lean(foundry::ModContext& context, network::CampaignRules& campaign, bool local);
 
     private:
+        /// Registered only for a playable local camera.
+        struct Actions
+        {
+            /// @param context Borrowed loader services.
+            explicit Actions(foundry::ModContext& context);
+
+            foundry::input::ModAction Left;  ///< Hold to look around the left edge.
+            foundry::input::ModAction Right; ///< Hold to look around the right edge.
+            LeanPose Pose;                   ///< Local prediction.
+        };
+
         /// Aligned inputs and output for BLACK's world collision query.
         struct Probe
         {
@@ -82,12 +50,12 @@ namespace gameplay
             black::Vector4 End;   ///< Extended sweep endpoint.
         };
 
-        /// Applies one collision-constrained pose after BLACK has placed the player's eye.
-        ///
+        /// Applies one collision-constrained pose after placing the player's eye.
+        /// @param pose Independent state for this player.
         /// @param view Unmodified world transform shared by aiming and the weapon rig.
         /// @param delta Simulation seconds.
-        /// @param aiming Whether this weapon is currently aimed.
-        void Update(black::CameraMatrix& view, float delta, bool aiming);
+        /// @param direction Held input or zero to centre.
+        void Apply(LeanPose& pose, black::CameraMatrix& view, float delta, float direction);
 
         /// Probes scenery and props with aligned arguments in title memory.
         ///
@@ -96,9 +64,8 @@ namespace gameplay
         /// @return Borrowed result valid until the next probe, null on allocation failure.
         const black::WorldHit* Trace(const black::Vector3& eye, const black::Vector3& sweep);
 
-        foundry::input::ModAction left;  ///< Hold to look around the left edge.
-        foundry::input::ModAction right; ///< Hold to look around the right edge.
-        foundry::GPointer<Probe> probe;  ///< One aligned scratch block for the lifetime of the title.
-        LeanPose pose;                   ///< Motion and cover orientation carried between simulation steps.
+        std::optional<Actions> actions;                ///< Absent on a headless authority.
+        foundry::GPointer<Probe> probe;                ///< Aligned title scratch shared by sequential title-thread traces.
+        foundry::events::EventBus::Subscription views; ///< Authority view callbacks withdrawn before teardown.
     };
 }

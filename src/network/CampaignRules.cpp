@@ -19,6 +19,13 @@ namespace gameplay::network
         constexpr auto RequestLimit = LoadingLimit / RequestInterval;    ///< Keep the same bound during an in-game reconnect.
         constexpr auto ReplyInterval = std::chrono::milliseconds(100);   ///< Bound replies even to a noisy client.
 
+        /// @param route Admitted connection supporting at least the loadout exchange.
+        /// @return The low-latency path, or the ordered path on a TCP-only provider.
+        net::Transport InputPath(const net::Connection& route) noexcept
+        {
+            return net::Supports(route.GetTransports(), net::Transport::UDP) ? net::Transport::UDP : net::Transport::TCP;
+        }
+
         /// @param properties Active provider's snapshot.
         /// @param space Namespace of the provider, obtained from the registered name.
         /// @param name Property local to the provider.
@@ -57,6 +64,7 @@ namespace gameplay::network
         auto next = directory.FindService(Service);
         if (context && next && context.GetID() == next.GetID())
             return;
+        inputs.Reset();
         requests.Reset();
         replies.Reset();
         ResetGuest();
@@ -75,14 +83,23 @@ namespace gameplay::network
                 Refresh();
             Receive(message, peer);
         };
+        auto input = context.GetPacketListener().Register<LeanInput>(owner, [this](const LeanInput& message, const net::Connection& peer, net::Transport via)
+        {
+            if (peer.IsLocal() || !peer.IsConnected() || via != InputPath(peer))
+                return;
+            if (context.GetProperties() != admission)
+                Refresh();
+            Receive(message, peer);
+        });
         auto request = context.GetPacketListener().Register<LoadoutRequest>(owner, listen);
         auto reply = context.GetPacketListener().Register<LoadoutReply>(owner, listen);
-        if (!request || !reply)
+        if (!request || !reply || !input)
         {
-            foundry::Logger::Error("gameplay: cannot register the campaign loadout packets");
+            foundry::Logger::Error("gameplay: cannot register the campaign packets");
             context = {};
             return;
         }
+        inputs = std::move(*input);
         requests = std::move(*request);
         replies = std::move(*reply);
         Refresh();
@@ -184,6 +201,8 @@ namespace gameplay::network
         {
             if (recipient.Peer.GetID() == peer.GetID())
             {
+                if (recipient.Ticket != request.Ticket)
+                    recipient.Lean = {};
                 recipient.Ticket = request.Ticket;
                 recipient.Pending = true;
                 return;
@@ -201,8 +220,55 @@ namespace gameplay::network
         received = reply.Rules;
     }
 
+    void CampaignRules::Receive(const LeanInput& input, const foundry::network::Connection& peer)
+    {
+        if (!hosting || !published)
+            return;
+        for (auto& recipient : recipients)
+        {
+            if (recipient.Peer.GetID() == peer.GetID() && recipient.Ticket == input.Ticket)
+            {
+                recipient.Lean.Receive(input, Clock::now());
+                return;
+            }
+        }
+    }
+
+    void CampaignRules::SendLean(std::int8_t side, Clock::time_point now)
+    {
+        if (!server || !received || !equipped || deadline || !queued || (side == lastLean && ((!side && !releases) || now < nextLean)))
+            return;
+        LeanInput input;
+        input.Ticket = ticket;
+        if (!++leanSerial)
+            ++leanSerial;
+        input.Serial = leanSerial;
+        input.Side = side;
+        const auto via = InputPath(*server);
+        const bool sent = server->Send(input, via).has_value();
+        if (side)
+            releases = via == net::Transport::UDP ? 2 : 1;
+        else if (sent && releases)
+            --releases;
+        lastLean = side;
+        nextLean = now + RemoteLean::Interval;
+    }
+
+    RemoteLean* CampaignRules::GetLean(foundry::Identifier source, std::uint64_t connection) noexcept
+    {
+        if (hosting && published && context.GetID() == source)
+            for (auto& recipient : recipients)
+                if (recipient.Peer.GetID() == connection && recipient.Ticket)
+                    return &recipient.Lean;
+        return nullptr;
+    }
+
     void CampaignRules::Request(Mission mission) noexcept
     {
+        leanSerial = 0;
+        nextLean = {};
+        releases = 0;
+        lastLean = 0;
         requested = mission;
         attempts = 0;
         received.reset();
@@ -269,7 +335,12 @@ namespace gameplay::network
         const bool changed = published != local;
         published = local;
         if (!published)
+        {
+            if (changed)
+                for (auto& recipient : recipients)
+                    recipient.Lean = {};
             return {};
+        }
         for (auto& recipient : recipients)
         {
             if (!recipient.Ticket)
