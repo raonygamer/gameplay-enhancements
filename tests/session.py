@@ -140,12 +140,10 @@ def tactics(host, guest):
     _, _, _, local, remote, home, _ = watch_shooter(host, guest)
     assert local != remote
     # watch_shooter moved the allies away. Release all controllers so waiting paths can finish.
-    for body in host.probe("actors")["actors"]:
-        if body["partner"] == 15 and not body["state"] and body["health"] > 0:
+    for body in host.call("enemies")["actors"]:
+        if body["frozen"]:
             assert host.call("enemy", action="freeze", slot=body["slot"], enabled=False)["ok"]
     before = len(host.lines())
-    # The host stays out of sight. No forced targeting, enemy movement or extra fire.
-    engage(host, guest, home, home, [-69.34, -3.698, 35.15])
     trace = re.compile(rf"insane tactics: (hold|peek) soldier (\d+) partner -?\d+ target {remote} "
                        r"from ([-.0-9]+),([-.0-9]+) to ([-.0-9]+),([-.0-9]+)")
     previous, fired = {}, set()
@@ -178,11 +176,20 @@ def tactics(host, guest):
                 return reason, math.dist(origin, current), math.dist(origin, mirrored)
         return False
 
-    try:
-        reason, travelled, replicated = host.wait(reached, "see both copies change the patrol's firing angle", 20)
-    except TimeoutError:
-        print(f"Guest {remote}, shooters {fired}, best shared advance {best:.2f} m", flush=True)
-        raise
+    # The patrol can stop at different posts. Give the guest time to draw a reaction at each open patch.
+    # The host stays out of sight. No forced targeting, enemy movement or extra fire.
+    positions = ([-69.34, -3.698, 35.15], [-72.4, -3.698, 33.92], [-75.35, -3.698, 36.8])
+    for point in positions:
+        engage(host, guest, home, home, point)
+        try:
+            reason, travelled, replicated = host.wait(reached, "see both copies change the patrol's firing angle", 8)
+            break
+        except TimeoutError:
+            state = guest.probe()
+            print(f"Guest {remote} at {point}, health {state['health']}, shooters {fired}, "
+                  f"best shared advance {best:.2f} m", flush=True)
+            if point == positions[-1] or state["state"] in (2, 3):
+                raise
     freeze(host, True)
     assert "insane tactics:" not in guest.lines()
     print(f"Patrol changed angle against guest ({reason}), host {travelled:.2f} m, guest {replicated:.2f} m", flush=True)
