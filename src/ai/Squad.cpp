@@ -219,7 +219,8 @@ namespace gameplay::ai
         auto& self = Get(soldier, now);
         const auto delta = Difference(step.Destination, self.State.Position);
         self.Reserved = now + std::clamp(.75f + std::sqrt(Dot(delta, delta)) / 1.65f, 1.8f, 2.8f);
-        self.Retain = std::max(self.Retain, self.Reserved);
+        // A sighting at any point during the move expires before this reservation loses priority.
+        self.Retain = self.Reserved + Contact::Pursuit;
         self.Opponent = self.State.Selected;
         self.Destination = step.Destination;
         self.Consider = now + 4.5f;
@@ -306,9 +307,11 @@ namespace gameplay::ai
                 nearest = range;
             }
             const bool shield = ally.Shield && IsFacing(ally, point);
+            // During a burst only tuck in if the shield bearer can keep up the fire.
+            const bool wait = (soldier.Firing && !covering) || habit == Habit::Route || habit == Habit::Peek || now < self.Exit;
             if (ally.Moving || range > 4.5f * 4.5f || std::abs(ally.Position[1] - from[1]) > .45f ||
                 (!shield && (!soldier.Exposed || !covering)) || (ally.Shield && !shield) ||
-                (!soldier.Exposed && (soldier.Firing || habit == Habit::Route || habit == Habit::Peek || now < self.Exit)))
+                (!soldier.Exposed && wait))
                 continue;
 
             // Line up behind the chest or shield, never through the ally. Prefer an intact shield.

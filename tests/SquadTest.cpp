@@ -236,6 +236,25 @@ namespace
         RUNNER_CHECK(screen->Destination[2] < ordinary.Position[2]);
     }
 
+    /// Keep a gun on the target when the other shooter steps behind a shield during a burst.
+    void ShieldFire()
+    {
+        Squad squad;
+        auto shooter = Rifleman(50, 0.f, 0.f);
+        auto riot = Rifleman(54, 1.5f, 1.2f);
+        shooter.Firing = true;
+        riot.Shield = true;
+        squad.See(shooter.Self, Player, Corner, 1.f);
+        squad.See(riot.Self, Player, Corner, 1.f);
+        RUNNER_CHECK(!squad.Update(riot, 1.f));
+        RUNNER_CHECK(!squad.Update(shooter, 1.f));
+        riot.Firing = true;
+        RUNNER_CHECK(!squad.Update(riot, 1.3f));
+        const auto move = squad.Update(shooter, 1.3f);
+        RUNNER_CHECK(move && move->Reason == Tactic::Shield && move->Partner == riot.Self);
+        RUNNER_CHECK(move->Destination[2] < riot.Position[2] - 1.f);
+    }
+
     /// No marching through a friend, borrowing another team's shield or peeling a scripted arrival away.
     void Restrictions()
     {
@@ -374,6 +393,22 @@ namespace
             for (int n = 1; n <= 12; ++n)
                 squad.See(stale.Self, { n, 0 }, Corner, now + n * .02f);
         }
+
+        // Fresh sightings elsewhere must not evict a committed approach to cover in mid-step.
+        squad.Reset();
+        auto shield = Rifleman(54, 1.5f, 1.2f);
+        shield.Shield = true;
+        squad.See(stale.Self, Player, Corner, 0.f);
+        squad.See(shield.Self, Player, Corner, 0.f);
+        RUNNER_CHECK(!squad.Update(shield, 0.f));
+        const auto cover = squad.Update(stale, 0.f);
+        RUNNER_CHECK(cover && cover->Reason == Tactic::Shield);
+        squad.Accepted(stale.Self, *cover, 0.f);
+        const black::Vector4 end = { cover->Destination[0], cover->Destination[1], cover->Destination[2], 0.f };
+        for (int i = 1000; i < 1200; ++i)
+            squad.See(Rifleman(i, 40.f, 0.f).Self, Player, Corner, 1.f);
+        RUNNER_CHECK(squad.IsAdvancing(stale.Self, Player.ID, end, 1.1f));
+        RUNNER_CHECK(!squad.IsAdvancing(stale.Self, Player.ID, end, 3.f));
     }
 
     const Suite Sight(BRUNNER_TEST_NAME, "sight", Evidence);         ///< Confirmed visual evidence only.
@@ -382,6 +417,7 @@ namespace
     const Suite Flank(BRUNNER_TEST_NAME, "support", Support);        ///< Cooperative firing and movement.
     const Suite Strafe(BRUNNER_TEST_NAME, "moving", MovingFire);     ///< Active fire during movement.
     const Suite Cover(BRUNNER_TEST_NAME, "cover", Shields);          ///< Prefer a facing shield and resume combat.
+    const Suite Fire(BRUNNER_TEST_NAME, "shield", ShieldFire);       ///< Shield bearer covers a firing soldier.
     const Suite Geometry(BRUNNER_TEST_NAME, "limits", Restrictions); ///< Safety constraints.
     const Suite Habits(BRUNNER_TEST_NAME, "responses", Adapt);       ///< Learned patterns influence real decisions.
     const Suite Identity(BRUNNER_TEST_NAME, "lifetime", Lifetime);   ///< Pool pressure, deaths and reused slots.
