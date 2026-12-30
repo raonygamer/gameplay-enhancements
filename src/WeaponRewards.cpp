@@ -90,7 +90,7 @@ namespace gameplay
         const auto& shared = pages::Gameplay;
         const auto page = foundry::GetRuntime().GetOptions().Page(shared.ID, std::string(shared.Title), shared.Order);
         page->Add(settings.Page.MakeRow(WeaponSettings::Silver), 100);
-        if (run && materials)
+        if (run)
             page->Add(settings.Page.MakeRow(WeaponSettings::Golden), 105);
         const auto end = run ? WeaponSettings::Sights : WeaponSettings::AmmoInsane;
         auto link = settings.Page.MakeLink("gameplay-enhancements/infinite_ammo", WeaponSettings::AmmoEasy, end);
@@ -152,10 +152,7 @@ namespace gameplay
             const bool useSilver = finish == network::Finish::Silver;
             silver.store(useSilver, std::memory_order_relaxed);
             if (materials)
-            {
-                const auto fallback = useSilver ? WeaponFinish::Silver : WeaponFinish::Standard;
-                materials->Select(mode == Gold::Off ? fallback : WeaponFinish::Gold, mode == Gold::Everyone);
-            }
+                materials->Select(useSilver ? WeaponFinish::Silver : WeaponFinish::Standard);
             loadout = network::Loadout{ mission, finish, world->BonusM16A2 != 0, host ? host->Unlimited : HasLocalInfiniteAmmo() };
         });
 
@@ -224,20 +221,12 @@ namespace gameplay
 
         // Outside INSANE the HUD and player use the selected table. Give AI instances their original
         // definition before BLACK constructs the two fire modes at 0x1C9AE0.
-        hooks.HookInstruction(Sites[Equip].Address, [this, materials](bjit::hook::InstructionContext& cpu)
+        hooks.HookInstruction(Sites[Equip].Address, [this](bjit::hook::InstructionContext& cpu)
         {
-            if (gold == Gold::Off)
+            if (gold != Gold::Player)
                 return;
             const foundry::GPointer<black::WeaponInstance> weapon(cpu.GetRegister(Register::ESI));
-            if (!weapon || !weapon->Owner)
-                return;
-            if (weapon->Owner->Type == black::Character::Player)
-            {
-                if (materials && weapon->Definition)
-                    materials->Equip(weapon->Definition->Name);
-                return;
-            }
-            if (gold != Gold::Player || weapon->ID >= standard->Count)
+            if (!weapon || !weapon->Owner || weapon->Owner->Type == black::Character::Player || weapon->ID >= standard->Count)
                 return;
             weapon->Definition = standard->Definitions + weapon->ID;
             cpu.GetRegister(Register::EAX) = weapon->Definition->Optics.GetAddress();

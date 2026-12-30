@@ -13,7 +13,7 @@ namespace gameplay::network
     {
         Standard, ///< Retail weapons.
         Silver,   ///< Retail silver resources.
-        Gold,     ///< Earned gold replacements for the player.
+        Gold,     ///< Earned Gold bonuses for the player.
         Insane,   ///< Gold bonuses for all weapons and the extra inventory slot.
     };
 

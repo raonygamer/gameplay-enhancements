@@ -47,7 +47,7 @@ namespace gameplay
         enum class Gold : std::uint8_t
         {
             Off,      ///< Use the original settings.
-            Player,   ///< Only the player, and only weapons with a gold finish.
+            Player,   ///< Only the player, for weapons in the reward table.
             Everyone, ///< Every weapon, including those with standard visuals.
         };
 

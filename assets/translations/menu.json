@@ -16,7 +16,7 @@
     "gameplay-enhancements/maximum_zoom": "MAXIMUM ZOOM",
     "gameplay-enhancements/global": "GLOBAL",
     "gameplay-enhancements/silver_textures": "SILVER TEXTURES",
-    "gameplay-enhancements/golden_textures": "GOLDEN TEXTURES",
+    "gameplay-enhancements/golden_textures": "GOLD BONUSES",
     "gameplay-enhancements/infinite_ammo": "INFINITE AMMO"
   },
   "translations": {
@@ -37,7 +37,7 @@
       "gameplay-enhancements/maximum_zoom": "ZOOM MAXIMAL",
       "gameplay-enhancements/global": "GLOBAL",
       "gameplay-enhancements/silver_textures": "TEXTURES ARGENTÉES",
-      "gameplay-enhancements/golden_textures": "TEXTURES DORÉES",
+      "gameplay-enhancements/golden_textures": "BONUS OR",
       "gameplay-enhancements/infinite_ammo": "MUNITIONS INFINIES"
     },
     "de": {
@@ -57,7 +57,7 @@
       "gameplay-enhancements/maximum_zoom": "MAXIMALER ZOOM",
       "gameplay-enhancements/global": "GLOBAL",
       "gameplay-enhancements/silver_textures": "SILBERTEXTUREN",
-      "gameplay-enhancements/golden_textures": "GOLDTEXTUREN",
+      "gameplay-enhancements/golden_textures": "GOLDBONI",
       "gameplay-enhancements/infinite_ammo": "UNENDLICHE MUNITION"
     },
     "it": {
@@ -77,7 +77,7 @@
       "gameplay-enhancements/maximum_zoom": "ZOOM MASSIMO",
       "gameplay-enhancements/global": "GLOBALE",
       "gameplay-enhancements/silver_textures": "TEXTURE ARGENTATE",
-      "gameplay-enhancements/golden_textures": "TEXTURE DORATE",
+      "gameplay-enhancements/golden_textures": "BONUS ORO",
       "gameplay-enhancements/infinite_ammo": "MUNIZIONI INFINITE"
     },
     "es": {
@@ -97,7 +97,7 @@
       "gameplay-enhancements/maximum_zoom": "ZOOM MÁXIMO",
       "gameplay-enhancements/global": "GLOBAL",
       "gameplay-enhancements/silver_textures": "TEXTURAS PLATEADAS",
-      "gameplay-enhancements/golden_textures": "TEXTURAS DORADAS",
+      "gameplay-enhancements/golden_textures": "BONIFICACIONES DE ORO",
       "gameplay-enhancements/infinite_ammo": "MUNICIÓN INFINITA"
     }
   }

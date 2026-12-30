@@ -55,7 +55,7 @@ The difficulty page sums these up in INSANE's description.
 
 In Veblensk City Street, the soldier in the upper window carries a WA2000. His rifle falls into the street. Four more soldiers join the original attackers at the museum breach. The armored soldier carries a Magnum and a breakable shield, the shotgunner carries a SPAS-12, and two riot shield soldiers carry MAC-10s. All four drop their guns.
 
-It keeps its own results beside Black Ops'. Black Ops progress and rewards stay unchanged. Completing all eight INSANE missions unlocks Golden Textures across all difficulties. The mission information, results and briefing name the difficulty INSANE. Career totals such as play time and headshots count INSANE missions, as they count every other mission.
+It keeps its own results beside Black Ops'. Black Ops progress and rewards stay unchanged. Completing all eight INSANE missions unlocks Gold Bonuses across all difficulties. The mission information, results and briefing name the difficulty INSANE. Career totals such as play time and headshots count INSANE missions, as they count every other mission.
 
 ## Operator Profile
 
@@ -99,15 +99,15 @@ The player’s feet stay put. The eye and weapon move together by up to 42 cm. A
 
 **Gameplay → Silver Textures** selects the silver finish for weapons that have one on difficulties where the profile has earned it. The change takes effect the next time a mission loads.
 
-**Insane** gives every player, squad member and enemy the Gold finish and bonuses on all 17 weapons, regardless of the texture switches. Dropped weapons use the matching world finish.
+**Insane** gives every player, squad member and enemy the Gold bonuses on all 17 weapons. Weapons keep their standard finish, including dropped weapons.
 
-**Gameplay → Golden Textures** lets you use Gold on other difficulties after completing all eight Insane missions on this profile. On those difficulties, only your own weapons receive the finish and bonuses. Turning on either finish turns the other off. Both switches apply at mission load.
+**Gameplay → Gold Bonuses** unlocks after all eight Insane missions on this profile. On other difficulties the bonuses apply only to your weapons. This setting and Silver Textures are mutually exclusive and take effect at mission load.
 
 Gold increases fire rate and magazine capacity by 33%. For magazines, Gameplay+ drops the fractional round and rounds up to a multiple of five. The Glock holds 15 rounds, the MP5 holds 110, the WA2000 holds 10, and the RPG and M203 remain single-shot. Reserve ammunition is unchanged.
 
 **Gameplay → M16A2** controls the bonus starting rifle across all difficulties. It defaults to On and applies on the next mission load. Black Ops and Insane offer the rifle from the start. Meet the final Black Ops mission's objective target to use it on the other difficulties.
 
-The Glock 19 keeps its 40,944-triangle first-person mesh in all three finishes, with Gold confined to the slide. For the other weapons Gameplay+ uses the bright metal in BLACK’s silver skins, or the steel on the RPG and M203. It reads the original textures from your game, removes baked lighting and builds colour, normal, specular, roughness and occlusion maps in the background. bGraphics uses the material maps for traced reflections.
+The Glock 19 keeps its 40,944-triangle first-person mesh with standard and silver materials. bGraphics uses its surface map for traced reflections.
 
 Held weapons use 4K BC3 where supported and 2K uncompressed textures otherwise. Smaller maps cover weapon swaps and the separate world models. If a source texture is missing or does not match, the original appearance stays in place.
 

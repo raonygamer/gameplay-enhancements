@@ -20,7 +20,7 @@ namespace gameplay
             ReportVolume, ///< Report gain.
             Motion,       ///< Visual recoil scale.
             Silver,       ///< Use the silver models and textures on the next mission load.
-            Golden,       ///< Select the golden finish where the active profile has earned it.
+            Golden,       ///< Apply Gold bonuses where the active profile has earned them.
             M16A2,        ///< Accept the bonus starting weapon on eligible missions.
             AmmoEasy,     ///< Unlimited reserves on Easy.
             AmmoNormal,   ///< Unlimited reserves on Normal.

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.8.88 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.8.89 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
@@ -55,7 +55,6 @@ add_library(GameplayEnhancements SHARED
     src/WeaponSettings.cpp
     src/WeaponRewards.cpp
     src/WeaponMaterials.cpp
-    src/material/GoldLibrary.cpp
     src/Lean.cpp
     src/InsaneProgress.cpp
     src/ProgressSave.cpp

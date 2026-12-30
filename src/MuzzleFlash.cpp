@@ -399,22 +399,10 @@ namespace gameplay
         using foundry::host::render::BlendFactor;
         if (call.Count == SightMesh::Equipped)
             CaptureSight(registers, call);
-        // First-person strips use the 36-byte skin format and a spare third
-        // texture stage. World weapons have separate 24-byte low-detail meshes.
-        if (materials && host.GPU)
-        {
-            const auto stride = call.Pipeline.Bindings[0].Stride;
-            const bool hasFreeStage = fragmentKey.Textures[2] == foundry::host::shader::nv2a::TextureKind::None;
-            if (stride == 36 && hasFreeStage)
-            {
-                if (call.Count == GlockMesh::OriginalCount)
-                    materials->Apply(call);
-                else if (call.Count >= 3000)
-                    materials->ApplyAtlas(call, registers, host.GPU->GetTextureCache(), false, true);
-            }
-            else if (stride == 24)
-                materials->ApplyAtlas(call, registers, host.GPU->GetTextureCache(), true, hasFreeStage);
-        }
+        // The custom Glock mesh needs a spare stage for its surface map.
+        if (materials && call.Count == GlockMesh::OriginalCount && call.Pipeline.Bindings[0].Stride == 36 &&
+            fragmentKey.Textures[2] == foundry::host::shader::nv2a::TextureKind::None)
+            materials->Apply(call);
         if (call.Count == PumpGrip::Count)
             grip.Fit(call);
         const auto& blend = call.Pipeline.Blend;

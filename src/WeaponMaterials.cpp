@@ -72,7 +72,6 @@ namespace gameplay
     WeaponMaterials::WeaponMaterials(foundry::host::render::Renderer& recorder, const runner::package::Path& directory) :
         renderer(recorder),
         compressed(recorder.GetCapabilities().BlockCompression),
-        gold(recorder, directory),
         reader([this, path = directory / "assets" / "textures"]
     {
         Load(path);
@@ -82,35 +81,17 @@ namespace gameplay
 
     WeaponMaterials::~WeaponMaterials()
     {
-        Select(Stop, false);
+        Select(Stop);
         reader.join();
         renderer.DestroyBuffer(vertices);
         for (auto texture : textures)
             renderer.DestroyTexture(texture);
     }
 
-    void WeaponMaterials::Select(WeaponFinish finish, bool everyone) noexcept
+    void WeaponMaterials::Select(WeaponFinish finish) noexcept
     {
-        if (finish == WeaponFinish::Gold)
-            gold.Start();
-        worldGold.store(everyone && finish == WeaponFinish::Gold, std::memory_order_relaxed);
         if (requested.exchange(finish) != finish)
             requested.notify_one();
-    }
-
-    void WeaponMaterials::Equip(std::uint64_t model) noexcept
-    {
-        if (requested.load(std::memory_order_relaxed) == WeaponFinish::Gold)
-            gold.Equip(model);
-    }
-
-    void WeaponMaterials::ApplyAtlas(foundry::host::render::DrawCall& draw, const foundry::host::nv2a::Kelvin& registers, const foundry::host::nv2a::TextureCache& cache, bool worldModel, bool surface) noexcept
-    {
-        if (!draw.Textures[0].Texture || requested.load(std::memory_order_relaxed) != WeaponFinish::Gold || (worldModel && !worldGold.load(std::memory_order_relaxed)))
-            return;
-        const auto stage = foundry::host::nv2a::TextureStageState::Capture(registers, 0);
-        if (const auto original = cache.FindFingerprint(stage))
-            gold.Apply(draw, *original, worldModel, surface);
     }
 
     void WeaponMaterials::Load(const runner::package::Path& directory) noexcept
