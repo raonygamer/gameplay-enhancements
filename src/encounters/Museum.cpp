@@ -28,7 +28,7 @@ namespace gameplay::encounters
             point.LinkCount = 0;
             point.Placement[0] += arrival.X;
             point.Placement[2] += arrival.Z;
-            point.Class = static_cast<std::uint8_t>(arrival.Kind - black::SpawnRecord::FirstEnemy);
+            point.Class = arrival.GetClass();
             point.Delay = arrival.Delay;
             point.Weapon = { static_cast<std::uint32_t>(arrival.Weapon), static_cast<std::uint32_t>(arrival.Weapon >> 32) };
             point.Enabled = 0;

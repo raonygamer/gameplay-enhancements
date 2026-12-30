@@ -13,6 +13,13 @@ namespace
     void Attack()
     {
         RUNNER_CHECK(Museum::Wave.size() == 4);
+        constexpr std::array<unsigned, 4> Bodies = { 42, 38, 40, 40 };
+        constexpr std::array<unsigned, 4> Classes = { 6, 2, 4, 4 };
+        for (std::size_t i = 0; i < Museum::Wave.size(); ++i)
+        {
+            RUNNER_CHECK(Museum::Wave[i].GetCharacterType() == Bodies[i]);
+            RUNNER_CHECK(Museum::Wave[i].GetClass() == Classes[i]);
+        }
         unsigned elite = 0;
         unsigned shock = 0;
         unsigned riot = 0;

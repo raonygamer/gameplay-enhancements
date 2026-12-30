@@ -2,6 +2,7 @@
 
 #include <gameplay/Export.hpp>
 
+#include <foundry/black/AI.hpp>
 #include <foundry/black/ResourceKey.hpp>
 #include <foundry/script/UnitScript.hpp>
 
@@ -29,6 +30,18 @@ namespace gameplay::encounters
             float X;                ///< Offset across the room.
             float Z;                ///< Offset along the room.
             float Delay;            ///< Seconds after the explosion.
+
+            /// @return Relative class carried by a spawn, starting at the regular soldier.
+            constexpr std::uint8_t GetClass() const noexcept
+            {
+                return static_cast<std::uint8_t>(Kind - black::SpawnRecord::FirstEnemy);
+            }
+
+            /// @return Absolute body index used by the character registry.
+            constexpr std::uint32_t GetCharacterType() const noexcept
+            {
+                return black::AIBrain::FirstEnemy + GetClass();
+            }
         };
 
         static constexpr std::uint32_t District = 0x72AE2D2C;                         ///< Veblensk's gameplay scripts.

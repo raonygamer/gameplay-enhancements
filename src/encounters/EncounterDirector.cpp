@@ -6,12 +6,12 @@
 #include <foundry/Logger.hpp>
 #include <foundry/Mod.hpp>
 #include <foundry/Runtime.hpp>
+#include <foundry/assets/Loader.hpp>
 #include <foundry/black/CharacterModels.hpp>
 #include <foundry/black/Collision.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/MissionObjects.hpp>
 #include <foundry/black/Sound.hpp>
-#include <foundry/debug/MissionTools.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -156,10 +156,10 @@ namespace gameplay::encounters
         if (!world || world->Level != location.Level)
             return;
 
-        auto& weapons = foundry::GetRuntime().GetMissionTools().GetWeapons();
+        auto& weapons = foundry::GetRuntime().GetAssets();
         for (const auto& post : posts)
         {
-            if (!HasModel(*world, event.Slot, black::AIBrain::FirstEnemy + post.Class) || !weapons.Require(post.Weapon))
+            if (!HasModel(*world, event.Slot, black::AIBrain::FirstEnemy + post.Class) || !weapons.RequireWeapon(post.Weapon))
             {
                 foundry::Logger::Warn("encounters: level {} unit {} post {} missing model or gun", post.Level, post.Unit, post.Number);
                 return;

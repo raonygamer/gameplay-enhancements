@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.8.91 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.8.92 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
@@ -70,7 +70,6 @@ add_library(GameplayEnhancements SHARED
     src/encounters/EncounterPlan.cpp
     src/encounters/Veblensk.cpp
     src/encounters/Museum.cpp
-    src/encounters/Soldiers.cpp
     src/RankStar.cpp
     src/ProjectileSpeed.cpp
     src/SoundTravel.cpp

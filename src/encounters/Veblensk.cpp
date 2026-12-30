@@ -2,27 +2,23 @@
 
 #include <gameplay/InsaneRun.hpp>
 #include <gameplay/encounters/Museum.hpp>
-#include <gameplay/encounters/Soldiers.hpp>
 
 #include <foundry/Logger.hpp>
-#include <foundry/Runner.hpp>
 #include <foundry/Runtime.hpp>
+#include <foundry/assets/Loader.hpp>
 #include <foundry/black/Character.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/MissionObjects.hpp>
-#include <foundry/black/Sound.hpp>
 #include <foundry/black/Weapon.hpp>
-#include <foundry/debug/MissionTools.hpp>
 
 #include <bjit/hook/Manager.hpp>
-#include <runner/Disc.hpp>
 
-#include <cstring>
-#include <utility>
+#include <algorithm>
+#include <array>
 
 namespace gameplay::encounters
 {
-    /// The rifle drop site and temporary relocation scope.
+    /// The rifle drop site.
     namespace
     {
         using foundry::GPointer;
@@ -32,32 +28,11 @@ namespace gameplay::encounters
             foundry::game::CodeSite{ { 0x001E7213 }, "E8 ? ? ? ? 8A 86 C4 02 00 00 84 C0 74 08 3C 03 0F 85 ? ? ? ? 8B" }
         };
 
-        /// Prevent the supplementary dictionaries from occupying a stage binding or replacing another unit's textures.
-        struct Bindings
-        {
-            black::Dictionaries& Active; ///< Resource manager's binding tables.
-            black::Dictionaries Saved;   ///< Original bindings for the resident level.
-
-            /// Restores the current level even if the guest leaves relocation early.
-            ~Bindings()
-            {
-                Active = Saved;
-            }
-        };
     }
-
-    /// One title allocation, followed by the fortress's character resources at a 128-byte boundary.
-    struct alignas(128) Veblensk::Resources
-    {
-        Soldiers Cast;                           ///< Combined model dictionaries.
-        GPointer<black::CharacterModels> Models; ///< Relocated source package.
-    };
 
     bool Veblensk::Supported(const foundry::game::CodeSearch& code)
     {
-        return black::CharacterModels::Relocate && black::CharacterModels::TypeKeys && black::Kernel::MmAllocateContiguousMemory &&
-               black::CharacterPool::Create && black::World::Current && black::StringTable::Current && foundry::GetRunner().Disc &&
-               foundry::game::Present(code, "veblensk", Sites);
+        return black::CharacterPool::Create && black::World::Current && foundry::game::Present(code, "veblensk", Sites);
     }
 
     Veblensk::Veblensk(foundry::HookGroup& hooks, const InsaneRun& insane) :
@@ -107,51 +82,26 @@ namespace gameplay::encounters
         });
     }
 
-    bool Veblensk::Load()
-    {
-        if (resources)
-            return true;
-        const GPointer<black::Resources> manager(*black::StringTable::Current);
-        if (!manager)
-            return false;
-        const auto bytes = foundry::GetRunner().Disc->ReadFile("levels/level_08/stg_0001/StLevel.bin");
-        if (bytes.size() < sizeof(black::GunSoundTable) || bytes.size() > 4 * 1024 * 1024)
-            return false;
-        black::GunSoundTable header;
-        std::memcpy(&header, bytes.data(), sizeof(header));
-        const auto offset = header.Characters.GetAddress();
-        if (header.Version != 10 || offset < sizeof(header) || (offset & 127) || offset > bytes.size() - sizeof(black::CharacterModels))
-            return false;
-        const auto length = static_cast<std::uint32_t>(bytes.size() - offset);
-        const auto storage = black::Kernel::MmAllocateContiguousMemory(sizeof(Resources) + length);
-        if (!storage)
-            return false;
-        const auto models = (storage + sizeof(Resources)).As<black::CharacterModels>();
-        std::memcpy(models.Get(), bytes.data() + offset, length);
-        const Bindings scope = { manager->Models, std::exchange(manager->Models, {}) };
-        black::CharacterModels::Relocate(models);
-        resources = storage.As<Resources>();
-        resources->Models = models;
-        return true;
-    }
-
     bool Veblensk::Prepare(foundry::script::Preparing& event)
     {
-        const auto stage = event.Slot.Stage;
-        if (!stage || !stage->Models || !Load())
-            return false;
-        auto& supply = foundry::GetRuntime().GetMissionTools().GetWeapons();
+        auto& assets = foundry::GetRuntime().GetAssets();
         for (const auto gun : { Museum::Rifle, Museum::Revolver, Museum::Shotgun, Museum::MachinePistol })
         {
-            if (!supply.Require(gun))
+            if (!assets.RequireWeapon(gun))
             {
                 foundry::Logger::Warn("veblensk: incomplete equipment {}", black::ResourceKey::Decode(gun));
                 return false;
             }
         }
-        if (!resources->Cast.Prepare(*resources->Models, *stage->Models))
+        constexpr foundry::assets::Source Gulag = { 8 };
+        std::array<std::uint32_t, Museum::Wave.size()> cast;
+        std::ranges::transform(Museum::Wave, cast.begin(), [](const Museum::Arrival& arrival)
         {
-            foundry::Logger::Warn("veblensk: missing soldiers");
+            return arrival.GetCharacterType();
+        });
+        if (!assets.RequireCharacters(event, Gulag, cast))
+        {
+            foundry::Logger::Warn("veblensk: incomplete museum cast");
             return false;
         }
         if (const auto result = Museum::Install(event.Script); !result)
@@ -159,7 +109,6 @@ namespace gameplay::encounters
             foundry::Logger::Warn("veblensk: museum wave omitted: {}", result.error());
             return false;
         }
-        resources->Cast.Bind(*stage->Models);
         foundry::Logger::Info("veblensk: museum wave registered, {} arrivals", Museum::Wave.size());
         return true;
     }

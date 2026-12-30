@@ -1,6 +1,5 @@
 #pragma once
 
-#include <foundry/GPointer.hpp>
 #include <foundry/HookGroup.hpp>
 #include <foundry/events/EventBus.hpp>
 #include <foundry/game/CodeSite.hpp>
@@ -31,19 +30,12 @@ namespace gameplay::encounters
         Veblensk(foundry::HookGroup& hooks, const InsaneRun& insane);
 
     private:
-        /// Title-owned model block shared across visits.
-        struct Resources;
-
         /// @param event Unit after relocation, before allocation of the native object tables.
         /// @return Whether the weapon assets and the complete wave were installed.
         bool Prepare(foundry::script::Preparing& event);
 
-        /// @return Whether the added resources are available in title memory.
-        bool Load();
-
         std::atomic<std::uint64_t> ready = 0;              ///< Successful load, retained across checkpoint reactivation.
         const InsaneRun& run;                              ///< Borrowed from the difficulty feature.
-        foundry::GPointer<Resources> resources;            ///< Retained once for the title, like BLACK's equipment dictionaries.
         foundry::events::EventBus::Subscription preparing; ///< Adds the breach and its models to the incoming stage.
         foundry::events::EventBus::Subscription changed;   ///< Retires ownership only on final release.
     };

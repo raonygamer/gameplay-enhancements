@@ -6,9 +6,9 @@
 #include <foundry/Logger.hpp>
 #include <foundry/Runner.hpp>
 #include <foundry/Runtime.hpp>
+#include <foundry/assets/Loader.hpp>
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/black/Game.hpp>
-#include <foundry/debug/MissionTools.hpp>
 
 #include <foundry/host/dsound/DirectSound.hpp>
 
@@ -46,7 +46,7 @@ namespace gameplay
         /// @note WeaponSound::Definition receives the GunVoice returned by the game's lookup at 0x1457E3.
         std::uint64_t Weapon(foundry::GPointer<const black::GunVoice> voice)
         {
-            return foundry::GetRuntime().GetMissionTools().GetWeapons().GetWeapon(voice);
+            return foundry::GetRuntime().GetAssets().GetWeapon(voice);
         }
     }
 
