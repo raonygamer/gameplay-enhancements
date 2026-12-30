@@ -224,12 +224,20 @@ namespace gameplay
 
         // Outside INSANE the HUD and player use the selected table. Give AI instances their original
         // definition before BLACK constructs the two fire modes at 0x1C9AE0.
-        hooks.HookInstruction(Sites[Equip].Address, [this](bjit::hook::InstructionContext& cpu)
+        hooks.HookInstruction(Sites[Equip].Address, [this, materials](bjit::hook::InstructionContext& cpu)
         {
-            if (gold != Gold::Player)
+            if (gold == Gold::Off)
                 return;
             const foundry::GPointer<black::WeaponInstance> weapon(cpu.GetRegister(Register::ESI));
-            if (!weapon->Owner || weapon->Owner->Type == black::Character::Player || weapon->ID >= standard->Count)
+            if (!weapon || !weapon->Owner)
+                return;
+            if (weapon->Owner->Type == black::Character::Player)
+            {
+                if (materials && weapon->Definition)
+                    materials->Equip(weapon->Definition->Name);
+                return;
+            }
+            if (gold != Gold::Player || weapon->ID >= standard->Count)
                 return;
             weapon->Definition = standard->Definitions + weapon->ID;
             cpu.GetRegister(Register::EAX) = weapon->Definition->Optics.GetAddress();

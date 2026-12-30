@@ -52,6 +52,10 @@ static int Run()
     static_assert(WeaponRewards::HasBonus(Mode::Player, true, Pistol));
     static_assert(!WeaponRewards::HasBonus(Mode::Player, false, Pistol));
     static_assert(!WeaponRewards::HasBonus(Mode::Player, true, 0));
+    static_assert(WeaponRewards::HasBonus(Mode::Player, true, *black::ResourceKey::Encode("BG1_AK1")));
+    static_assert(WeaponRewards::HasBonus(Mode::Player, true, *black::ResourceKey::Encode("BG1_RPG")));
+    static_assert(!WeaponRewards::HasBonus(Mode::Player, false, *black::ResourceKey::Encode("BG1_M16")));
+    static_assert(!WeaponRewards::HasBonus(Mode::Player, true, *black::ResourceKey::Encode("BG1_ARM")));
     static_assert(WeaponRewards::HasBonus(Mode::Everyone, true, 0));
     static_assert(WeaponRewards::HasBonus(Mode::Everyone, false, 0));
     static_assert(WeaponRewards::HasBonus(Mode::Everyone, false, Pistol));

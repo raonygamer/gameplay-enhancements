@@ -5,6 +5,7 @@
 #include <runner/package/Path.hpp>
 
 #include <gameplay/GlockMesh.hpp>
+#include <gameplay/material/GoldLibrary.hpp>
 
 #include <foundry/host/nv2a/TextureCache.hpp>
 #include <foundry/host/render/Renderer.hpp>
@@ -22,7 +23,7 @@ namespace gameplay
     {
         Standard, ///< Dark slide.
         Silver,   ///< Earned silver set.
-        Gold,     ///< Plated slide on eligible missions.
+        Gold,     ///< Plated weapon on eligible missions.
         None,     ///< No mission loaded.
     };
 
@@ -39,10 +40,14 @@ namespace gameplay
         /// @param finish Choice at mission load. Equal choices reuse the uploaded textures.
         /// @param everyone Include the world models of enemies, squad members and pickups on INSANE.
         void Select(WeaponFinish finish, bool everyone) noexcept;
-        /// @param draw Candidate world weapon strip.
+        /// @param model Weapon definition entering the local player's inventory.
+        void Equip(std::uint64_t model) noexcept;
+        /// @param draw Candidate skinned or world weapon strip.
         /// @param registers Kelvin state for the strip.
         /// @param cache Source of the already resolved texture fingerprint.
-        void ApplyWorld(foundry::host::render::DrawCall& draw, const foundry::host::nv2a::Kelvin& registers, const foundry::host::nv2a::TextureCache& cache) noexcept;
+        /// @param worldModel Select the low-detail stage geometry.
+        /// @param surface Whether the third texture stage is free.
+        void ApplyAtlas(foundry::host::render::DrawCall& draw, const foundry::host::nv2a::Kelvin& registers, const foundry::host::nv2a::TextureCache& cache, bool worldModel, bool surface) noexcept;
         /// @param draw Borrowed scene geometry before motion and lighting capture.
         /// @note Only called for candidate strips on the recording thread.
         void Apply(foundry::host::render::DrawCall& draw) noexcept;
@@ -64,7 +69,7 @@ namespace gameplay
         foundry::host::render::Renderer& renderer;                         ///< Outlives recorded submissions.
         const bool compressed;                                             ///< Native BC3 uploads when supported.
         std::atomic<bool> worldGold = false;                               ///< Only INSANE replaces the low-detail world texture.
-        foundry::host::render::TextureHandle world;                        ///< Reused 64 by 128 slide finish. Created once from the title's atlas.
+        material::GoldLibrary gold;                                        ///< Staged player and world finishes for the other weapons.
         GlockMesh mesh;                                                    ///< Published once with the first valid pair of maps.
         foundry::host::render::BufferHandle vertices;                      ///< Persistent geometry, with a span fallback.
         std::array<foundry::host::render::TextureHandle, 2> textures = {}; ///< Recorded images for the active finish.

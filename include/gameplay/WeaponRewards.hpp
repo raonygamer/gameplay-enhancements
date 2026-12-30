@@ -4,6 +4,7 @@
 
 #include <gameplay/Completion.hpp>
 #include <gameplay/WeaponSettings.hpp>
+#include <gameplay/material/GoldMaterial.hpp>
 #include <gameplay/network/Loadout.hpp>
 
 #include <foundry/HookGroup.hpp>
@@ -118,7 +119,11 @@ namespace gameplay
         /// @return Whether this instance receives the magazine and rate bonuses.
         static constexpr bool HasBonus(Gold mode, bool player, std::uint64_t model) noexcept
         {
-            return mode == Gold::Everyone || (mode == Gold::Player && player && model == *black::ResourceKey::Encode("BG1_GK1"));
+            if (mode == Gold::Everyone)
+                return true;
+            if (mode != Gold::Player || !player)
+                return false;
+            return material::GoldMaterial::Index(model) < material::GoldMaterial::Weapons.size();
         }
 
         /// @param rounds Standard full magazine size.

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.8.86 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.8.87 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
@@ -18,6 +18,9 @@ add_library(gameplay OBJECT
     src/FlashProjection.cpp
     src/G36CSight.cpp
     src/GlockMesh.cpp
+    src/material/Blocks.cpp
+    src/material/GoldBake.cpp
+    src/material/GoldMaterial.cpp
     src/IronSights.cpp
     src/LeanPose.cpp
     src/LeadIn.cpp
@@ -52,6 +55,7 @@ add_library(GameplayEnhancements SHARED
     src/WeaponSettings.cpp
     src/WeaponRewards.cpp
     src/WeaponMaterials.cpp
+    src/material/GoldLibrary.cpp
     src/Lean.cpp
     src/InsaneProgress.cpp
     src/ProgressSave.cpp
@@ -86,7 +90,7 @@ endforeach()
 target_include_directories(GameplayEnhancements PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/shaders")
 
 configure_file(assets/translations/menu.json "${package}/assets/translations/menu.json" COPYONLY)
-foreach(file glock.uv glock.bin)
+foreach(file glock.uv glock.bin gold.mask)
     configure_file("assets/textures/${file}" "${package}/assets/textures/${file}" COPYONLY)
     set_property(TARGET GameplayEnhancements APPEND PROPERTY LINK_DEPENDS "${package}/assets/textures/${file}")
 endforeach()
@@ -120,6 +124,9 @@ if(GAMEPLAY_BUILD_TESTS)
     brunner_add_test(gameplay-iron-sights tests/IronSightsTest.cpp LIBRARIES GameplayEnhancements::SDK)
     brunner_add_test(gameplay-weapon-rewards tests/WeaponRewardsTest.cpp LIBRARIES GameplayEnhancements::SDK)
     brunner_add_test(gameplay-lean tests/LeanTest.cpp LIBRARIES GameplayEnhancements::SDK)
+    brunner_add_test(gameplay-gold-material tests/GoldMaterialTest.cpp
+        LIBRARIES GameplayEnhancements::SDK
+        ARGUMENT "${CMAKE_CURRENT_SOURCE_DIR}/assets/textures/gold.mask")
     brunner_add_test(gameplay-glock-mesh tests/GlockMeshTest.cpp
         LIBRARIES GameplayEnhancements::SDK
         ARGUMENT "${CMAKE_CURRENT_SOURCE_DIR}/assets/textures/glock.uv")
