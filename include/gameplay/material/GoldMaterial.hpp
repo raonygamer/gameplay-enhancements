@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iosfwd>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -78,6 +79,18 @@ namespace gameplay::material
                     return i;
             return Weapons.size();
         }
+
+        /// A rigid model may carry either an original hand atlas or a stage atlas.
+        struct Route
+        {
+            std::size_t Index; ///< Weapon record in Weapons.
+            bool Stage;        ///< Use the separate stage UVs.
+        };
+
+        /// @param fingerprint Resolved BLACK texture identity.
+        /// @param rigid Whether the draw uses world geometry.
+        /// @return The material layout, empty for unrelated draws or a stage map on a hand.
+        static std::optional<Route> Resolve(std::uint64_t fingerprint, bool rigid) noexcept;
 
         /// One chain per image for both skinned and rigid materials.
         struct Maps

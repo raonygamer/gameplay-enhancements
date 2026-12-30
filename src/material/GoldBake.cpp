@@ -57,7 +57,7 @@ namespace gameplay::material
             std::vector<Features> features(pixels.size());
             const auto region = [&](unsigned x, unsigned y)
             {
-                return mask[(y * 4 + 2) * (width * 4) + x * 4 + 2];
+                return (mask[(y * 4 + 2) * width + x] >> 4) & 3;
             };
             for (unsigned i = 0; i < pixels.size(); ++i)
             {
@@ -100,7 +100,7 @@ namespace gameplay::material
                     const auto material = region(x, y);
                     const float surface = material == 3 ? 0.f : std::clamp(fine + .21f * body, -.85f, .85f);
                     relief[i] = surface;
-                    const auto tone = std::clamp(24.f + .43f * broad + .16f * local + 44.f * surface, 14.f, 125.f);
+                    const auto tone = std::clamp(22.f + .32f * broad + .13f * local + 36.f * surface, 14.f, 115.f);
                     const float paint = std::clamp((std::max({ p.R, p.G, p.B }) - std::min({ p.R, p.G, p.B }) - 8.f) * .065f, .6f, 1.f);
                     auto& f = features[i];
                     f.Untreated = {
@@ -165,13 +165,69 @@ namespace gameplay::material
                 base = { Byte(84 + grain + edge * 1.9f), Byte(178 + grain + edge * .74f), Byte(239 + grain - edge * .4f), Byte(227 + grain * .5f) };
                 surface = { Byte(98 + .66f * fine + brush - .08f * wear), Byte(f.Y + .64f * ny + brush), f.AO, Byte(f.X + .61f * nx) };
             }
+            else if (code == 2)
+            {
+                // Replacement steel controls and black sight paint discard the
+                // donor's baked white glints and their derived relief together.
+                const auto tone = Byte(30 + .33f * fine + .3f * brush);
+                base = { tone, tone, tone, 18 };
+                surface = { Byte(156 + .85f * fine), Byte(128 + .63f * ny), 255, Byte(128 + .63f * nx) };
+            }
             else
             {
                 const auto p = f.Untreated;
-                const float gain = code == 2 ? .51f : 1.f;
+
                 const float grain = .32f * fine;
-                base = { Byte(p.B * gain + grain), Byte(p.G * gain + grain), Byte(p.R * gain + grain), p.A };
-                surface = { Byte(186 + fine - .4f * p.A + .2f * wear), Byte(f.Y + 1.3f * ny), f.AO, Byte(f.X + 1.3f * nx) };
+                base = { Byte(p.B + grain), Byte(p.G + grain), Byte(p.R + grain), p.A };
+                surface = { Byte(166 + fine - .4f * p.A - .12f * wear), Byte(f.Y + 1.3f * ny), f.AO, Byte(f.X + 1.3f * nx) };
+            }
+        }
+
+        /// Adds short hairline abrasions to exposed metal in stable texture space.
+        /// @param base Colour and sphere mask of the current row.
+        /// @param surface Surface channels of the same row.
+        /// @param side Full level width.
+        /// @param y Current row index.
+        /// @param seed Weapon-specific deterministic seed.
+        void Scuffs(Pixel* base, Pixel* surface, unsigned side, unsigned y, unsigned seed) noexcept
+        {
+            // Independent brush strokes fit inside a cell. Each stroke crosses
+            // several rows and varies in slope, length, pressure and falloff.
+            constexpr unsigned Width = 96, Height = 24;
+            const auto row = y / Height;
+            const auto v = static_cast<int>(y % Height);
+            for (unsigned col = 0; col < side; col += Width)
+            {
+                const auto sample = Grain(seed + row * 479 + col);
+                if ((sample & 3u) != 0)
+                    continue;
+                const int start = 9 + static_cast<int>(sample >> 2 & 7);
+                const int offset = static_cast<int>(sample >> 5 & 15) - 8;
+                const int distance = v - start;
+                if (std::abs(distance) > 9)
+                    continue;
+                const auto x0 = col + ((sample >> 9) & 31);
+                const int count = 12 + static_cast<int>((sample >> 14) & 47);
+                const float strength = 4.f + static_cast<float>((sample >> 20) & 15);
+                for (int i = 0; i < count && x0 + i < side; ++i)
+                {
+                    const float t = static_cast<float>(i) / count;
+                    const auto delta = distance - offset * t;
+                    if (std::abs(delta) >= 1.5f)
+                        continue;
+                    auto& c = base[x0 + i];
+                    if (c.A < 192)
+                        continue;
+                    auto& m = surface[x0 + i];
+                    const auto pressure = strength * (1.f - std::abs(delta) / 1.5f) * (4.f * t * (1.f - t));
+                    c.B = Byte(c.B + 1.7f * pressure);
+                    c.G = Byte(c.G + pressure);
+                    c.R = Byte(c.R + .4f * pressure);
+                    c.A = Byte(c.A - .8f * pressure);
+                    m.B = Byte(m.B + 1.45f * pressure);
+                    m.G = Byte(m.G + 3.1f * pressure * delta);
+                    m.A = Byte(m.A - 3.1f * pressure * delta * offset / count);
+                }
             }
         }
 
@@ -214,7 +270,7 @@ namespace gameplay::material
         const auto& atlas = world ? weapon.World : weapon.Held;
         const auto& pattern = patterns[index][world];
         const auto width = atlas.Width, height = atlas.Height;
-        if (pixels.size() != width * height || pattern.Regions.size() != pixels.size() * 16)
+        if (pixels.size() != width * height || pattern.Regions.size() != pixels.size() * 4)
             return {};
         unsigned scale = world ? 4 : 2;
         if (!world && detail != Detail::Preview && detail != Detail::PreviewBC3)
@@ -228,7 +284,7 @@ namespace gameplay::material
         const auto features = Separate(pixels, pattern.Regions, width, height);
         const auto seed = static_cast<unsigned>(atlas.Source);
         const auto side = result.Width;
-        const auto stride = width * 4;
+        const auto stride = width;
         const auto [left, top, right, bottom] = pattern.Stamp;
         const auto startX = left * scale, endX = right * scale, startY = top * scale, endY = bottom * scale;
         const auto size = side * result.Height * (result.Compressed ? 1u : 4u);
@@ -257,8 +313,12 @@ namespace gameplay::material
                 const auto f = Mix(line[i], line[std::min(width - 1, i + 1)], u & 255);
                 const auto noise = Grain(seed + y * side + x);
                 const auto brush = static_cast<int>(Grain(seed + y * 8191 + (x >> 5)) & 7) - 3;
-                Shade(f, mask[(x * 4 + 2) / scale], noise, brush, base[x], surface[x]);
+                const auto texel = (x * 4 + 2) / scale;
+                const auto region = (mask[texel / 4] >> (2 * (texel & 3))) & 3;
+                Shade(f, region, noise, brush, base[x], surface[x]);
             }
+            if (side >= 2048)
+                Scuffs(base, surface, side, y, seed);
             if (!world && y >= startY && y < endY)
             {
                 const auto v = (y - startY) * 192 / (endY - startY);
@@ -299,11 +359,15 @@ namespace gameplay::material
                 }
                 Append(rows[j], result.Images[j], result.Compressed);
                 const auto& strip = rows[j];
-                for (unsigned x = 0; x < side * 2; ++x)
+                for (unsigned pair = 0; pair < 2; ++pair)
                 {
-                    const auto src = (x / side) * side * 2 + 2 * ((x % side) / 2);
-                    if (x % 2 == 0)
-                        smaller[j][(y / 4) * side + x / 2] = Average(strip[src], strip[src + 1], strip[src + side], strip[src + side + 1]);
+                    const auto offset = pair * side * 2;
+                    const auto target = (y / 4) * side + pair * (side / 2);
+                    for (unsigned x = 0; x < side; x += 2)
+                    {
+                        const auto src = offset + x;
+                        smaller[j][target + x / 2] = Average(strip[src], strip[src + 1], strip[src + side], strip[src + side + 1]);
+                    }
                 }
             }
         }

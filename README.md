@@ -99,15 +99,17 @@ The player’s feet stay put. The eye and weapon move together by up to 42 cm. A
 
 **Gameplay → Silver Textures** selects the silver finish for weapons that have one on difficulties where the profile has earned it. The change takes effect the next time a mission loads.
 
-**Insane** always gives the player, squad and enemies the Gold bonuses, regardless of the texture switches. The Glock uses its gold slide in first person and in the world. Weapons without a gold finish keep their standard appearance.
+**Insane** gives every player, squad member and enemy the Gold finish and bonuses on all 17 weapons, regardless of the texture switches. Dropped weapons use the matching world finish.
 
-**Gameplay → Golden Textures** lets you use Gold on other difficulties after completing all eight Insane missions on this profile. It only upgrades your weapons that have a gold finish. Turning on either finish turns the other off. Both switches apply at mission load.
+**Gameplay → Golden Textures** lets you use Gold on other difficulties after completing all eight Insane missions on this profile. On those difficulties, only your own weapons receive the finish and bonuses. Turning on either finish turns the other off. Both switches apply at mission load.
 
 Gold increases fire rate and magazine capacity by 33%. For magazines, Gameplay+ drops the fractional round and rounds up to a multiple of five. The Glock holds 15 rounds, the MP5 holds 110, the WA2000 holds 10, and the RPG and M203 remain single-shot. Reserve ammunition is unchanged.
 
 **Gameplay → M16A2** controls the bonus starting rifle across all difficulties. It defaults to On and applies on the next mission load. Black Ops and Insane offer the rifle from the start. Meet the final Black Ops mission's objective target to use it on the other difficulties.
 
-The first-person Glock 19 uses the same 40,944-triangle mesh and unmarked sights in all three finishes. Only the slide is plated. Materials use 4K BC3 where supported and 2K uncompressed textures otherwise. bGraphics reads the normal and roughness maps for traced reflections. If the model or material data does not match, BLACK keeps its original draw.
+The Glock 19 keeps its 40,944-triangle first-person mesh in all three finishes, with Gold confined to the slide. For the other weapons Gameplay+ uses the bright metal in BLACK’s silver skins, or the steel on the RPG and M203. It reads the original textures from your game, removes baked lighting and builds colour, normal, specular, roughness and occlusion maps in the background. bGraphics uses the material maps for traced reflections.
+
+Held weapons use 4K BC3 where supported and 2K uncompressed textures otherwise. Smaller maps cover weapon swaps and the separate world models. If a source texture is missing or does not match, the original appearance stays in place.
 
 **Gameplay → Infinite Ammo** has separate switches for Easy, Normal, Hard, Black Ops and Insane. Changes apply immediately. BLACK replenishes your reserve as you fire and shows 999 on the HUD. You still need to reload.
 

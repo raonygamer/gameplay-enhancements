@@ -60,6 +60,8 @@ static int Run(int argc, char** argv)
         return 2;
     if (material.Bake(0, false, {}, GoldMaterial::Detail::Preview).Levels || material.Bake(GoldMaterial::Weapons.size(), true, {}, GoldMaterial::Detail::Preview).Levels)
         return 3;
+    if (GoldMaterial::Resolve(0, false) || GoldMaterial::Resolve(0xDEADBEEF, true))
+        return 9;
     for (std::size_t i = 0; i < GoldMaterial::Weapons.size(); ++i)
     {
         const auto& weapon = GoldMaterial::Weapons[i];
@@ -68,6 +70,12 @@ static int Run(int argc, char** argv)
         for (bool world : { false, true })
         {
             const auto& atlas = world ? weapon.World : weapon.Held;
+            const auto rigid = GoldMaterial::Resolve(atlas.Target, true);
+            const auto hand = GoldMaterial::Resolve(atlas.Target, false);
+            const auto silver = GoldMaterial::Resolve(atlas.Source, true);
+            if (!rigid || rigid->Index != i || rigid->Stage != world || !silver || silver->Stage != world ||
+                hand.has_value() == world || (hand && hand->Index != i))
+                return 10;
             for (std::size_t j = 0; j < i; ++j)
             {
                 const auto& other = GoldMaterial::Weapons[j];

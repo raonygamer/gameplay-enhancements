@@ -24,8 +24,8 @@ namespace gameplay::material
             {
                 for (unsigned x = 0; x < width; ++x)
                 {
-                    if (source[y * width + x] >> 24)
-                        continue;
+                    // Filter the opaque samples as well. Alternating DXT1 endpoints
+                    // otherwise leave a second, lower contrast 4-by-4 dot pattern.
                     unsigned r = 0, g = 0, b = 0, count = 0;
                     for (unsigned row = y - std::min(y, 2u); row <= std::min(height - 1, y + 2); ++row)
                     {
@@ -45,6 +45,50 @@ namespace gameplay::material
                 }
             }
         }
+    }
+
+    std::optional<GoldMaterial::Route> GoldMaterial::Resolve(std::uint64_t fingerprint, bool rigid) noexcept
+    {
+        // The bonus rifle and the silver M16 alias the same source image.
+        // Insert the standard targets first so those identities win every tie.
+        struct Entry
+        {
+            std::uint64_t Key; ///< Texture cache fingerprint, zero for an empty slot.
+            Route Layout;      ///< Which UV panel set describes the draw.
+        };
+
+        static constexpr std::size_t Capacity = 128;
+        static_assert(Capacity > Weapons.size() * 4);
+        static constexpr auto Lookup = []
+        {
+            std::array<Entry, Capacity> result = {};
+            for (bool donor : { false, true })
+            {
+                for (std::size_t i = 0; i < Weapons.size(); ++i)
+                {
+                    for (bool stage : { false, true })
+                    {
+                        const auto& atlas = stage ? Weapons[i].World : Weapons[i].Held;
+                        const auto key = donor ? atlas.Source : atlas.Target;
+                        auto slot = key % Capacity;
+                        while (result[slot].Key && result[slot].Key != key)
+                            slot = (slot + 1) % Capacity;
+                        if (!result[slot].Key)
+                            result[slot] = { key, { i, stage } };
+                    }
+                }
+            }
+            return result;
+        }();
+        auto slot = fingerprint % Capacity;
+        while (Lookup[slot].Key)
+        {
+            const auto& entry = Lookup[slot];
+            if (entry.Key == fingerprint && (rigid || !entry.Layout.Stage))
+                return entry.Layout;
+            slot = (slot + 1) % Capacity;
+        }
+        return std::nullopt;
     }
 
     bool GoldMaterial::Read(std::istream& input)
@@ -76,11 +120,12 @@ namespace gameplay::material
                 const auto [left, top, right, bottom] = pattern.Stamp;
                 if (!world && (left >= right || top >= bottom || right > width || bottom > height))
                     return false;
-                pattern.Regions.clear();
+
                 const auto size = width * height * 16u;
                 if (count > size)
                     return false;
-                pattern.Regions.reserve(size);
+                pattern.Regions.assign(size / 4, 0);
+                unsigned position = 0;
                 for (unsigned j = 0; j < count; ++j)
                 {
                     std::uint32_t run;
@@ -88,11 +133,25 @@ namespace gameplay::material
                         return false;
                     const auto length = run & 0x0FFFFFFF;
                     const auto code = run >> 28;
-                    if (!length || length > size - pattern.Regions.size() || code > 3)
+                    if (!length || length > size - position || code > 3)
                         return false;
-                    pattern.Regions.insert(pattern.Regions.end(), length, static_cast<std::uint8_t>(code));
+                    // Two bits per sample. The four horizontal subsamples fit in
+                    // one byte, keeping all 34 patterns below six MiB.
+                    const auto end = position + length;
+                    while ((position & 3) && position < end)
+                    {
+                        pattern.Regions[position / 4] |= static_cast<std::uint8_t>(code << (2 * (position & 3)));
+                        ++position;
+                    }
+                    if (position + 4 <= end)
+                    {
+                        std::fill(pattern.Regions.begin() + position / 4, pattern.Regions.begin() + end / 4, static_cast<std::uint8_t>(code * 0x55));
+                        position = end & ~3u;
+                    }
+                    for (; position < end; ++position)
+                        pattern.Regions[position / 4] |= static_cast<std::uint8_t>(code << (2 * (position & 3)));
                 }
-                if (pattern.Regions.size() != size)
+                if (position != size)
                     return false;
             }
         }

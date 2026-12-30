@@ -71,6 +71,7 @@ namespace gameplay::material
         std::array<std::array<Skin, 2>, Count> skins = {}; ///< First-person and rigid variants.
         std::atomic<bool> ready = false;                   ///< Initial low-resolution batch has been published.
         std::atomic<unsigned> requests = 0;                ///< Pending weapon bits plus the coordination flags.
+        std::atomic<unsigned> unavailable = 0;             ///< Failed high-detail donors or allocations. Keep the fallback.
         std::atomic<unsigned> resident = 0;                ///< GPU-resident high-resolution pairs.
         std::atomic<std::size_t> current = Count;          ///< Most recently requested, preferred over preloads.
         std::size_t stagedIndex = Count;                   ///< Producer writes only while Posted is clear.

@@ -64,7 +64,7 @@ namespace gameplay::material
     void GoldLibrary::Request(std::size_t index) noexcept
     {
         const auto bit = 1u << index;
-        if (resident.load(std::memory_order_relaxed) & bit)
+        if ((resident.load(std::memory_order_relaxed) | unavailable.load(std::memory_order_relaxed)) & bit)
             return;
         current.store(index, std::memory_order_relaxed);
         if (!(requests.fetch_or(bit) & bit))
@@ -88,9 +88,11 @@ namespace gameplay::material
             if (!disc)
                 return;
             GoldMaterial material;
-            runner::package::Input file(path, std::ios::binary);
-            if (!material.Read(file))
-                throw std::runtime_error("invalid gold mask data");
+            {
+                runner::package::Input file(path, std::ios::binary);
+                if (!material.Read(file))
+                    throw std::runtime_error("invalid gold mask data");
+            }
 
             const auto preview = detail == GoldMaterial::Detail::Compressed ? GoldMaterial::Detail::PreviewBC3 : GoldMaterial::Detail::Preview;
             std::array<std::vector<std::uint32_t>, Count> donors;
@@ -103,6 +105,8 @@ namespace gameplay::material
                     auto pixels = GoldMaterial::Decode(*disc, i, world);
                     if (pixels.empty())
                     {
+                        if (!world)
+                            unavailable.fetch_or(1u << i);
                         foundry::Logger::Warn("weapon materials: missing or changed {} world={}", GoldMaterial::Weapons[i].Name, world);
                         continue;
                     }
@@ -117,6 +121,10 @@ namespace gameplay::material
                 const auto state = requests.load();
                 if (state & Stop)
                     return;
+                // The final recorded upload owns a copy. Free the transfer slot
+                // on this worker even when the player keeps the same weapon.
+                if (!(state & Posted) && staged.Levels)
+                    staged = {};
                 const auto pending = state & (Prepare - 1);
                 if (!pending || state & Posted)
                 {
@@ -132,7 +140,6 @@ namespace gameplay::material
                     continue;
                 }
                 stagedIndex = i;
-                staged = {};
                 staged = material.Bake(i, false, donors[i], detail);
                 requests.fetch_or(Posted);
             }
@@ -217,6 +224,8 @@ namespace gameplay::material
         {
             foundry::Logger::Warn("weapon materials: keeping small gold finish, {}", error.what());
         }
+        if (!(resident.load() & bit))
+            unavailable.fetch_or(bit);
         Release(uploading);
         requests.fetch_and(~(Posted | bit));
         requests.notify_one();
@@ -226,48 +235,43 @@ namespace gameplay::material
     {
         if (!ready.load())
             return;
-        for (std::size_t i = 0; i < Count; ++i)
-        {
-            const auto& weapon = GoldMaterial::Weapons[i];
-            // A near rigid mesh may carry the original hand UVs. Texture identity
-            // selects its layout independently of the skinning and draw count.
-            const bool rigidAtlas = world && (weapon.World.Target == fingerprint || weapon.World.Source == fingerprint);
-            if (!rigidAtlas && weapon.Held.Target != fingerprint && weapon.Held.Source != fingerprint)
-                continue;
-            auto& skin = skins[i][rigidAtlas];
-            if (!world)
-            {
-                skin.Last = renderer.GetFrameIndex();
-                Advance();
-                if (!skin.Full[0])
-                    Request(i);
-            }
-            if ((world || !skin.Full[0]) && !skin.Small[0] && skin.Preview.Levels)
-            {
-                try
-                {
-                    skin.Small[0] = Upload(skin.Preview, 0);
-                    if (skin.Small[0])
-                        skin.Small[1] = Upload(skin.Preview, 1);
-                    if (skin.Small[0])
-                        foundry::Logger::Info("weapon materials: {} gold world={}", weapon.Name, world);
-                }
-                catch (const std::exception& error)
-                {
-                    foundry::Logger::Warn("weapon materials: original {}, {}", weapon.Name, error.what());
-                }
-                skin.Preview = {};
-            }
-            const auto& textures = !world && skin.Full[0] ? skin.Full : skin.Small;
-            if (!textures[0])
-                return;
-            auto& base = draw.Textures[0];
-            base.Texture = textures[0];
-            base.Sampler.Mipmap = foundry::host::render::MipmapMode::Linear;
-            base.Sampler.LevelBias = 0;
-            if (surface && textures[1])
-                draw.Textures[2] = { .Texture = textures[1], .Sampler = base.Sampler };
+        const auto route = GoldMaterial::Resolve(fingerprint, world);
+        if (!route)
             return;
+        const auto i = route->Index;
+        const auto& weapon = GoldMaterial::Weapons[i];
+        auto& skin = skins[i][route->Stage];
+        if (!world)
+        {
+            skin.Last = renderer.GetFrameIndex();
+            Advance();
+            if (!skin.Full[0])
+                Request(i);
         }
+        if ((world || !skin.Full[0]) && !skin.Small[0] && skin.Preview.Levels)
+        {
+            try
+            {
+                skin.Small[0] = Upload(skin.Preview, 0);
+                if (skin.Small[0])
+                    skin.Small[1] = Upload(skin.Preview, 1);
+                if (skin.Small[0])
+                    foundry::Logger::Info("weapon materials: {} gold world={} stage={} width={}", weapon.Name, world, route->Stage, skin.Preview.Width);
+            }
+            catch (const std::exception& error)
+            {
+                foundry::Logger::Warn("weapon materials: original {}, {}", weapon.Name, error.what());
+            }
+            skin.Preview = {};
+        }
+        const auto& textures = !world && skin.Full[0] ? skin.Full : skin.Small;
+        if (!textures[0])
+            return;
+        auto& base = draw.Textures[0];
+        base.Texture = textures[0];
+        base.Sampler.Mipmap = foundry::host::render::MipmapMode::Linear;
+        base.Sampler.LevelBias = 0;
+        if (surface && textures[1])
+            draw.Textures[2] = { .Texture = textures[1], .Sampler = base.Sampler };
     }
 }
