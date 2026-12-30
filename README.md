@@ -34,6 +34,7 @@ Run `python3 -B tests/session.py --mods /path/to/staged/mods --case silver`. Use
 | `seats` | Join with two guests, replace one in the same mission and check the loadout on both connections. |
 | `treatment` | Compare host and guest healing from the same wound, verify the other player is unaffected and attempt to exceed the one-kit limit by clearing only the guest's count. |
 | `incoming` | Check a live patrol's starting health and AK hits against both operators on INSANE. |
+| `tactics` | Check that an INSANE soldier changes firing angle against the guest and that both machines show the move. This fixture uses quarter damage to keep the exposed guest alive. |
 | `insane` | Cycle three guns, drop and recover one, compare every magazine with the server and check both mission results. |
 | `gold` | Join a host that has already earned Gold. |
 | `campaign` | Trigger the last objective in all eight INSANE missions, compare both saves and restart with a fresh guest to check Gold. This skips combat and needs a first-slot profile with every INSANE mission open and Black Ops initially selected. Pass `--difficulty-focus normal` if your profile starts on Normal. |

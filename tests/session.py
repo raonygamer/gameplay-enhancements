@@ -5,6 +5,7 @@ import argparse
 import json
 import math
 from pathlib import Path
+import re
 import struct
 import sys
 import tempfile
@@ -130,6 +131,61 @@ def incoming(host, guest):
         damage = start - victim.probe()["health"]
         assert target()["weapon"] == 5 and damage > 0 and damage % 39 == 0, damage
         print(f"{victim.name} lost {damage:g} HP to the AK ({int(damage / 39)} × 39)", flush=True)
+
+
+def tactics(host, guest):
+    """Keep the guest in the patrol's sight and follow one actual angle change on both machines."""
+    from combat import enemies
+    from targeting import engage, freeze, watch_shooter
+    _, _, _, local, remote, home, _ = watch_shooter(host, guest)
+    assert local != remote
+    # watch_shooter moved the allies away. Release all controllers so waiting paths can finish.
+    for body in host.probe("actors")["actors"]:
+        if body["partner"] == 15 and not body["state"] and body["health"] > 0:
+            assert host.call("enemy", action="freeze", slot=body["slot"], enabled=False)["ok"]
+    before = len(host.lines())
+    # The host stays out of sight. No forced targeting, enemy movement or extra fire.
+    engage(host, guest, home, home, [-69.34, -3.698, 35.15])
+    trace = re.compile(rf"insane tactics: (hold|peek) soldier (\d+) partner -?\d+ target {remote} "
+                       r"from ([-.0-9]+),([-.0-9]+) to ([-.0-9]+),([-.0-9]+)")
+    previous, fired = {}, set()
+    best = 0.
+
+    def reached():
+        nonlocal best
+        patrol = {a["target_id"]: a for a in host.probe("actors", targets=True)["actors"]
+                  if a["partner"] == 15 and a["type"] >= 0x24 and not a["state"] and a["health"] > 0}
+        for actor in patrol.values():
+            key, index = actor["key"], actor["selected"]
+            rounds = actor.get("rounds", 0)
+            if index >= 0 and actor["targets"][index][:2] == [remote, 1] and rounds < previous.get(key, 0):
+                fired.add(key)
+            previous[key] = rounds
+        for reason, identity, x, z, to_x, to_z in trace.findall(host.lines()[before:]):
+            source = patrol.get(int(identity))
+            if not source or source["key"] not in fired:
+                continue
+            replica = enemies(guest).get(source["key"])
+            if not replica:
+                continue
+            origin = float(x), float(z)
+            goal = float(to_x), float(to_z)
+            current, mirrored = (tuple(actor["position"][i] for i in (0, 2)) for actor in (source, replica))
+            # BLACK can interrupt the move to reload. Require real progress toward the same goal on both machines.
+            progress = math.dist(origin, goal) - max(math.dist(current, goal), math.dist(mirrored, goal))
+            best = max(best, progress)
+            if progress >= 1.8 and math.dist(current, mirrored) < .45:
+                return reason, math.dist(origin, current), math.dist(origin, mirrored)
+        return False
+
+    try:
+        reason, travelled, replicated = host.wait(reached, "see both copies change the patrol's firing angle", 20)
+    except TimeoutError:
+        print(f"Guest {remote}, shooters {fired}, best shared advance {best:.2f} m", flush=True)
+        raise
+    freeze(host, True)
+    assert "insane tactics:" not in guest.lines()
+    print(f"Patrol changed angle against guest ({reason}), host {travelled:.2f} m, guest {replicated:.2f} m", flush=True)
 
 
 def treatment(host, guest):
@@ -372,7 +428,7 @@ def seats(party, host):
 
 def run(party, case, host_profiles=None):
     from campaign import ready
-    insane = case in ("insane", "incoming", "seats", "treatment")
+    insane = case in ("insane", "incoming", "tactics", "seats", "treatment")
     if case in ("dedicated", "dedicated-lean"):
         dedicated(party, case == "dedicated-lean")
         return
@@ -393,7 +449,9 @@ def run(party, case, host_profiles=None):
     local["silver_textures"] = case in ("silver", "silver-finite")
     original = party.profiles
     party.profiles = host_profiles or original
-    host = party.add("Host", host=True, settings=None if case == "mismatch" else local, solo=case == "solo")
+    # Keep the exposed guest alive for a whole magazine in the movement check.
+    rules = {"enemy_damage": .25} if case == "tactics" else None
+    host = party.add("Host", host=True, settings=None if case == "mismatch" else local, solo=case == "solo", rules=rules)
     party.profiles = original
     host.boot()
     time.sleep(3.5 if insane or case == "campaign" else 2)
@@ -420,6 +478,9 @@ def run(party, case, host_profiles=None):
     else:
         host.enter(3)
 
+    if case == "tactics":
+        host.wait(lambda: host.probe().get("control"), "finish the opening scene", 35)
+        assert host.call("enemy", action="freeze_all", enabled=True)["ok"]
     if case == "seats":
         seats(party, host)
         return
@@ -430,6 +491,9 @@ def run(party, case, host_profiles=None):
     guest = party.add("Guest", settings=settings(not finite))
     guest.join()
     ready(host, guest)
+    if case == "tactics":
+        tactics(host, guest)
+        return
     if case == "lean":
         lean(host, guest)
         return
@@ -480,7 +544,7 @@ def main():
     parser.add_argument("--host-profiles", type=Path, help="use different initial storage for the host")
     difficulties = ("easy", "normal", "hard", "black-ops")
     parser.add_argument("--difficulty-focus", choices=difficulties, default="black-ops", help="initially selected difficulty in this profile")
-    parser.add_argument("--case", choices=("solo", "finite", "gold", "silver", "insane", "incoming", "treatment", "mismatch",
+    parser.add_argument("--case", choices=("solo", "finite", "gold", "silver", "insane", "incoming", "tactics", "treatment", "mismatch",
                                            "campaign", "checkpoint", "seats", "reserve-gap", "dedicated", "lean", "dedicated-lean", "silver-finite", "unlimited"), required=True)
     args = parser.parse_args()
     if not __debug__:
