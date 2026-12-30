@@ -7,6 +7,7 @@
 #include <foundry/Network.hpp>
 #include <foundry/events/EventBus.hpp>
 
+#include <array>
 #include <chrono>
 #include <memory>
 #include <optional>
@@ -43,6 +44,26 @@ namespace gameplay::network
             return hosting;
         }
 
+        /// @return Whether the simulation has a local playing seat, including solo.
+        bool HasLocalPlayer() const noexcept
+        {
+            return !hosting || localPlayer;
+        }
+
+        /// Inspect the admitted guests' latest views on the authority, without treating allied NPCs as players.
+        /// @tparam Test Predicate taking a world-space eye position.
+        /// @param test Called at most once per admitted guest on this mission.
+        /// @return True only if every such guest has a simulated view and it passes the test.
+        template <typename Test>
+        bool CheckViews(Test test) const
+        {
+            if (hosting)
+                for (const auto& recipient : recipients)
+                    if (recipient.Ticket && (!published || !recipient.Eye || !test(*recipient.Eye)))
+                        return false;
+            return true;
+        }
+
         /// Called at the loader's normal poll step. Never waits on a socket.
         /// @param mission Native selection on the machine being loaded.
         /// @param now Current time for bounding a stalled request.
@@ -74,12 +95,18 @@ namespace gameplay::network
         /// A reply is bound to a live transport, never a reusable player slot.
         struct Recipient
         {
-            foundry::network::Connection Peer; ///< Weak send handle for this admission.
-            std::uint32_t Ticket = 0;          ///< Last requested load, zero before the first request.
-            bool Pending = false;              ///< Waiting to queue a reply.
-            Clock::time_point Next;            ///< Earliest reply under repeated requests.
-            RemoteLean Lean;                   ///< Cleared with this admission and on a fresh load.
+            foundry::network::Connection Peer;       ///< Weak send handle for this admission.
+            std::uint32_t Ticket = 0;                ///< Last requested load, zero before the first request.
+            bool Pending = false;                    ///< Waiting to queue a reply.
+            Clock::time_point Next;                  ///< Earliest reply under repeated requests.
+            RemoteLean Lean;                         ///< Cleared with this admission and on a fresh load.
+            std::optional<std::array<float, 3>> Eye; ///< Last simulated eye on this load, including lean.
         };
+
+        /// @param source Context issuing a view callback.
+        /// @param connection Direct sender serial in that context.
+        /// @return The current host-side admission for this load, if any.
+        Recipient* FindRecipient(foundry::Identifier source, std::uint64_t connection) noexcept;
 
         /// Rebinds if exactly one campaign is present, including after name reuse.
         void Discover();
@@ -111,6 +138,7 @@ namespace gameplay::network
         bool following = false;                                               ///< Local preferences cannot take over during a lost link.
         std::optional<Loadout> equipped;                                      ///< A reconnect cannot replace the weapons BLACK already built.
         bool hosting = false;                                                 ///< Serving the authoritative campaign.
+        bool localPlayer = false;                                             ///< A host can run without a local player.
         std::optional<Loadout> published;                                     ///< Last complete local decision.
         std::optional<Mission> requested;                                     ///< Mission scoped to the current ticket.
         std::optional<Loadout> received;                                      ///< Validated host decision for this ticket.
@@ -129,5 +157,6 @@ namespace gameplay::network
         foundry::events::EventBus::Subscription created;                      ///< Provider registration.
         foundry::events::EventBus::Subscription updated;                      ///< Seat and connection changes.
         foundry::events::EventBus::Subscription removed;                      ///< Provider teardown.
+        foundry::events::EventBus::Subscription views;                        ///< Host-simulated views after lean.
     };
 }

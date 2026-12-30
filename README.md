@@ -34,6 +34,7 @@ Run `python3 -B tests/session.py --mods /path/to/staged/mods --case silver`. Use
 | `seats` | Join with two guests, replace one in the same mission and check the loadout on both connections. |
 | `treatment` | Compare host and guest healing from the same wound, verify the other player is unaffected and attempt to exceed the one-kit limit by clearing only the guest's count. |
 | `incoming` | Check a live patrol's starting health and AK hits against both operators on INSANE. |
+| `encounters` | Cross the same INSANE approach twice. Check one Uzi defender on both machines, then move the guest ahead and verify that the next arrival is skipped once. |
 | `tactics` | Check that an INSANE soldier changes firing angle against the guest and that both machines show the move. This fixture uses quarter damage to keep the exposed guest alive. |
 | `insane` | Cycle three guns, drop and recover one, compare every magazine with the server and check both mission results. |
 | `gold` | Join a host that has already earned Gold. |
@@ -53,6 +54,8 @@ INSANE keeps the Black Ops objectives and targets. These rules apply throughout 
 - A WA2000 bullet fired from at least 50 m away and from above, its shooter's feet at least 1° up from yours, kills you outright, even from a burst the game fires to do no damage. Nothing else does more than its damage.
 
 The difficulty page sums these up in INSANE's description.
+
+Across the eight missions, [38 positions](docs/encounters.md) give individual defenders a view of the next corner, crossing or landing. Shotgunners guard the shorter approaches. Riflemen watch longer lanes. Each can arrive once, while still out of sight. If you or a teammate have already passed the position, the game skips that arrival.
 
 In Veblensk City Street, the soldier in the upper window carries a WA2000. His rifle falls into the street. Four more soldiers join the original attackers at the museum breach. The armored soldier carries a Magnum and a breakable shield, the shotgunner carries a SPAS-12, and two riot shield soldiers carry MAC-10s. All four drop their guns.
 

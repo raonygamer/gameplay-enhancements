@@ -1,6 +1,7 @@
 #include <gameplay/network/CampaignRules.hpp>
 
 #include <foundry/Logger.hpp>
+#include <foundry/game/PlayerView.hpp>
 
 #include <algorithm>
 #include <bit>
@@ -56,6 +57,13 @@ namespace gameplay::network
             if (!context)
                 Discover();
         });
+        // Lean adjusts the simulation's eye at order zero. Keep just the coordinates for
+        // the current admission, never a borrowed frame or a player-supplied position.
+        views = events.Subscribe<foundry::game::PlayerViewBuilding>([this](const auto& view)
+        {
+            if (auto* recipient = FindRecipient(view.Context, view.Connection))
+                recipient->Eye = view.Frame.Position.Direction;
+        }, 100);
         Discover();
     }
 
@@ -165,6 +173,7 @@ namespace gameplay::network
 
         ResetGuest();
         // The simulation on a dedicated server has no playing seat. In either case route zero is local.
+        localPlayer = (members & 1) != 0;
         members &= ~std::uint64_t{ 1 };
         std::vector<Recipient> active;
         const auto clients = local->GetClients();
@@ -202,7 +211,10 @@ namespace gameplay::network
             if (recipient.Peer.GetID() == peer.GetID())
             {
                 if (recipient.Ticket != request.Ticket)
+                {
                     recipient.Lean = {};
+                    recipient.Eye.reset();
+                }
                 recipient.Ticket = request.Ticket;
                 recipient.Pending = true;
                 return;
@@ -256,10 +268,16 @@ namespace gameplay::network
 
     RemoteLean* CampaignRules::GetLean(foundry::Identifier source, std::uint64_t connection) noexcept
     {
+        auto* recipient = FindRecipient(source, connection);
+        return recipient ? &recipient->Lean : nullptr;
+    }
+
+    CampaignRules::Recipient* CampaignRules::FindRecipient(foundry::Identifier source, std::uint64_t connection) noexcept
+    {
         if (hosting && published && context.GetID() == source)
             for (auto& recipient : recipients)
                 if (recipient.Peer.GetID() == connection && recipient.Ticket)
-                    return &recipient.Lean;
+                    return &recipient;
         return nullptr;
     }
 
@@ -338,7 +356,10 @@ namespace gameplay::network
         {
             if (changed)
                 for (auto& recipient : recipients)
+                {
                     recipient.Lean = {};
+                    recipient.Eye.reset();
+                }
             return {};
         }
         for (auto& recipient : recipients)

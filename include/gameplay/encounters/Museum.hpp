@@ -1,19 +1,23 @@
 #pragma once
 
+#include <gameplay/Export.hpp>
+
 #include <foundry/black/ResourceKey.hpp>
-#include <foundry/black/UnitFile.hpp>
+#include <foundry/script/UnitScript.hpp>
 
 #include <array>
 #include <cstdint>
+#include <expected>
+#include <string_view>
 
 /// Changes to individual INSANE encounters.
 namespace gameplay::encounters
 {
     /// Additional arrivals at the museum, attached to the same relay as the door explosions.
-    /// The title owns the arrival queues, orders and characters. This storage lives as long as their definitions.
-    struct alignas(16) Museum
+    /// The original entrants retain their orders, objective links and equipment.
+    struct GAMEPLAY_API Museum
     {
-        using Key = std::array<std::uint32_t, 2>; ///< Script object identity, low word first.
+        using Key = black::ScriptKey; ///< Script object identity, low word first.
 
         /// One additional arrival, relative to a named entrance in the original attack.
         struct Arrival
@@ -62,17 +66,12 @@ namespace gameplay::encounters
                    point[1] >= 1.f && point[1] <= 3.f && point[2] >= 29.75f && point[2] <= 32.75f;
         }
 
-        /// @param script Relocated stage before BLACK sizes its tables.
-        /// @return Whether all four entrances and the timer were installed together.
-        bool Install(black::StageScript& script);
-
-        static constexpr std::size_t Records = 1024;                  ///< Upper bound for the two retail stage tables.
-        static constexpr std::size_t Targets = 7;                     ///< Two blasts, the follow-up timer, three arrivals and the last effect.
-        std::array<black::ScriptRecord, Records + Wave.size()> Table; ///< Original records, then the additional points.
-        std::array<black::SpawnRecord, Wave.size()> Points;           ///< Aligned placements and initial orders.
-        black::TimerRecord Timer;                                     ///< Original timing with four additional targets.
-        std::array<Key, Targets + Wave.size()> Links;                 ///< Original targets keep their order.
+        /// Adds four independent attack records to the resident explosion timer.
+        ///
+        /// @param script Shared editor in the preparation event.
+        /// @return Success, or the reason the entire wave was left out.
+        /// @note The USA Veblensk timer targets the three regular infantry used as entrances here.
+        ///       Keep their links in their original order, including edges added by other mods.
+        static std::expected<void, std::string_view> Install(foundry::script::UnitScript& script);
     };
-
-    static_assert(offsetof(Museum, Points) % 16 == 0);
 }

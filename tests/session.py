@@ -133,6 +133,69 @@ def incoming(host, guest):
         print(f"{victim.name} lost {damage:g} HP to the AK ({int(damage / 39)} × 39)", flush=True)
 
 
+def encounters(host, guest):
+    """Admit a screened post once, then skip a second post already visible to the guest."""
+    first, second = 0x47502B5300000101, 0x47502B5300000102
+    corner = [-43.3327, -3.5655, 30.3297]
+    crossing = [-38.5555, -3.4955, 66.6308]
+    approach = [-36.4548, -3.5058, 65.0923]
+    final = [-117.4479, -3.5058, 58.8783]
+    prefix = "encounters: level 0 unit 1 post "
+    seat = guest.probe("lobby")["slot"]
+
+    def defenders(client, key):
+        return [actor for actor in client.probe("actors")["actors"] if actor["key"] == key]
+
+    def place_guest(point):
+        guest.move(point)
+        host.wait(lambda: any(actor["partner"] == seat and math.dist(actor["position"][:3], point) < .6
+                              for actor in host.probe("actors")["actors"]), "place the guest on the approach", 6)
+
+    for client in (host, guest):
+        client.logged("encounters: level 0 unit 1 load ", 6)
+        assert not defenders(client, first) and not defenders(client, second)
+    # Cross the first volume with both players behind the corner.
+    place_guest(approach)
+    host.move(crossing)
+    host.logged(prefix + "1 arrived", 6)
+    for client in (host, guest):
+        def occupied():
+            actors = defenders(client, first)
+            return (len(actors) == 1 and actors[0].get("held") == "BG1_SMG"
+                    and math.dist(actors[0]["position"][:3], corner) < .4)
+
+        client.wait(occupied, "see one Uzi defender at the corner", 8)
+    host.move([-37.7311, -3.5058, 68.8832])
+    time.sleep(.3)
+    host.move(crossing)
+    time.sleep(.4)
+    assert host.lines().count(prefix + "1 ") == 1
+    for client in (host, guest):
+        assert len(defenders(client, first)) == 1
+
+    # Jumping to the last approach with every opening enemy frozen would fill
+    # the AI pool before the host could test the guest's view of this arrival.
+    for actor in host.call("enemies")["actors"]:
+        if actor["type"] >= 0x24 and math.dist(actor["position"][:3], corner) > .6:
+            assert host.call("enemy", action="remove", slot=actor["slot"])["ok"]
+    # Two of BLACK's linked guards can return. Leave those guards and the new post alone.
+    host.wait(lambda: sum(actor["type"] >= 0x24 and not actor["state"]
+                          for actor in host.probe("actors")["actors"]) <= 3, "retire the frozen opening patrol", 6)
+
+    # The guest can see the next position from the far side of the bend.
+    place_guest([-130.9347, -3.6126, 39.279])
+    host.move(final)
+    host.logged(prefix + "2 exposed to team", 6)
+    place_guest([-116.1133, -3.5058, 60.3736])
+    host.move([-118.9639, -3.5058, 57.5674])
+    time.sleep(.3)
+    host.move(final)
+    time.sleep(.8)
+    assert host.lines().count(prefix + "2 ") == 1 and prefix not in guest.lines()
+    assert not defenders(host, second) and not defenders(guest, second)
+    print("Both players saw one Uzi defender. The host skipped the exposed post once.", flush=True)
+
+
 def tactics(host, guest):
     """Keep the guest in the patrol's sight and follow one actual angle change on both machines."""
     from combat import enemies
@@ -435,7 +498,7 @@ def seats(party, host):
 
 def run(party, case, host_profiles=None):
     from campaign import ready
-    insane = case in ("insane", "incoming", "tactics", "seats", "treatment")
+    insane = case in ("insane", "incoming", "tactics", "encounters", "seats", "treatment")
     if case in ("dedicated", "dedicated-lean"):
         dedicated(party, case == "dedicated-lean")
         return
@@ -485,7 +548,7 @@ def run(party, case, host_profiles=None):
     else:
         host.enter(3)
 
-    if case == "tactics":
+    if case in ("tactics", "encounters"):
         host.wait(lambda: host.probe().get("control"), "finish the opening scene", 35)
         assert host.call("enemy", action="freeze_all", enabled=True)["ok"]
     if case == "seats":
@@ -498,6 +561,9 @@ def run(party, case, host_profiles=None):
     guest = party.add("Guest", settings=settings(not finite))
     guest.join()
     ready(host, guest)
+    if case == "encounters":
+        encounters(host, guest)
+        return
     if case == "tactics":
         tactics(host, guest)
         return
@@ -551,7 +617,7 @@ def main():
     parser.add_argument("--host-profiles", type=Path, help="use different initial storage for the host")
     difficulties = ("easy", "normal", "hard", "black-ops")
     parser.add_argument("--difficulty-focus", choices=difficulties, default="black-ops", help="initially selected difficulty in this profile")
-    parser.add_argument("--case", choices=("solo", "finite", "gold", "silver", "insane", "incoming", "tactics", "treatment", "mismatch",
+    parser.add_argument("--case", choices=("solo", "finite", "gold", "silver", "insane", "incoming", "tactics", "encounters", "treatment", "mismatch",
                                            "campaign", "checkpoint", "seats", "reserve-gap", "dedicated", "lean", "dedicated-lean", "silver-finite", "unlimited"), required=True)
     args = parser.parse_args()
     if not __debug__:

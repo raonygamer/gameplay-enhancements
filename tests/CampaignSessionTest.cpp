@@ -1,5 +1,6 @@
 #include <gameplay/network/CampaignRules.hpp>
 
+#include <foundry/game/PlayerView.hpp>
 #include <foundry/network/NetworkService.hpp>
 #include <runner/tests/Suite.hpp>
 
@@ -147,6 +148,34 @@ namespace
         if (!input() || host.Rules->GetLean({}, guestID) || host.Rules->GetLean(host.Room().GetID(), guestID + 1) ||
             guest.Rules->GetLean(guest.Room().GetID(), serverID))
             return 40;
+        foundry::game::PlayerViewBuilding view;
+        view.Context = host.Room().GetID();
+        view.Connection = guestID;
+        view.Frame.Position.Direction = { 4.f, 1.5f, -11.f };
+        const auto visible = [&]()
+        {
+            return host.Rules->CheckViews([](const auto& eye)
+            {
+                return eye[0] == 4.f;
+            });
+        };
+        if (host.Rules->HasLocalPlayer() == dedicated || visible())
+            return 43;
+        host.Events.Publish(view);
+        view.Frame.Position.Direction[0] = -7.f;
+        view.Connection = guestID + 1;
+        host.Events.Publish(view);
+        view.Connection = guestID;
+        view.Context = {};
+        host.Events.Publish(view);
+        if (!visible())
+            return 44;
+        view.Context = host.Room().GetID();
+        host.Events.Publish(view);
+        if (visible())
+            return 45;
+        view.Frame.Position.Direction[0] = 4.f;
+        host.Events.Publish(view);
         const auto held = [&](std::int8_t side)
         {
             guest.Rules->SendLean(side, CampaignRules::Clock::now());
@@ -202,7 +231,7 @@ namespace
         }) ||
             guest.Rules->Commit(Destination) != Initial)
             return 11;
-        if (!input() || input()->Pose.Amount != 0.f)
+        if (!input() || input()->Pose.Amount != 0.f || visible())
             return 42;
 
         // Reauthorizing the same socket gets a fresh ticket. A response for a different
@@ -229,6 +258,8 @@ namespace
 
         // A revoked route must stop all updates, even if the socket and slot are unchanged.
         host.Publish(true, slot, guestID + 1, true, dedicated);
+        if (input() || !visible())
+            return 46;
         if (guest.Rules->Prepare(Destination, start))
             return 12;
         const auto end = CampaignRules::Clock::now() + 150ms;
@@ -249,6 +280,14 @@ namespace
         }) ||
             guest.Rules->Commit(Destination) != unlimited)
             return 25;
+        if (!input() || visible())
+            return 47;
+        host.Events.Publish(view);
+        if (!visible())
+            return 48;
+        host.Rules->Update({}, CampaignRules::Clock::now());
+        if (visible())
+            return 49;
         host.Publish(true, slot, guestID + 1, true, dedicated);
         if (guest.Rules->Prepare(Destination, start))
             return 26;

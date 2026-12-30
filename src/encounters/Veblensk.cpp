@@ -22,13 +22,13 @@
 
 namespace gameplay::encounters
 {
+    /// The rifle drop site and temporary relocation scope.
     namespace
     {
         using foundry::GPointer;
 
-        /// Stage allocation and the soldier's call to PickupManager::DropWeapon, respectively.
+        /// Soldier's call to PickupManager::DropWeapon.
         constexpr std::array Sites = {
-            foundry::game::CodeSite{ { 0x001DAF43 }, "8B 4B 34 8B 53 1C 8B 43 30 51 8B 4B 18 52 8B 53 10 50 8B 42 04" },
             foundry::game::CodeSite{ { 0x001E7213 }, "E8 ? ? ? ? 8A 86 C4 02 00 00 84 C0 74 08 3C 03 0F 85 ? ? ? ? 8B" }
         };
 
@@ -49,7 +49,6 @@ namespace gameplay::encounters
     /// One title allocation, followed by the fortress's character resources at a 128-byte boundary.
     struct alignas(128) Veblensk::Resources
     {
-        Museum Attack;                           ///< Relocated script table and the extra spawn definitions.
         Soldiers Cast;                           ///< Combined model dictionaries.
         GPointer<black::CharacterModels> Models; ///< Relocated source package.
     };
@@ -64,12 +63,21 @@ namespace gameplay::encounters
     Veblensk::Veblensk(foundry::HookGroup& hooks, const InsaneRun& insane) :
         run(insane)
     {
-        // EBX still owns both relocated packages. Do not publish the script until its actors are usable.
-        hooks.HookInstruction(Sites[0].Address, [this](bjit::hook::InstructionContext& cpu)
+        using namespace foundry::script;
+        auto& events = foundry::GetRuntime().GetEvents();
+        preparing = events.Subscribe<Preparing>([this](Preparing& event)
         {
-            const GPointer<black::UnitSlot> slot(cpu.GetRegister(bjit::guest::Register::EBX));
-            const auto* world = black::World::Get();
-            ready = world && !world->Level && slot && slot->Stage && run.IsActive() && Prepare(*slot->Stage);
+            const auto location = event.Location;
+            if (location.Level == 0 && location.Stage == 1 && location.Number == 1 && run.IsActive() && Prepare(event))
+                ready.store(location.Load);
+        });
+        changed = events.Subscribe<UnitChanged>([this](const UnitChanged& event)
+        {
+            if (event.State == Phase::Released)
+            {
+                auto load = event.Location.Load;
+                ready.compare_exchange_strong(load, 0);
+            }
         });
         // 0x1B26A0 passes the script definition in ECX. Override the class default before BLACK builds
         // the gun, its firing behaviour, sound and dropped item. Other soldiers of the same type are unaffected.
@@ -81,7 +89,7 @@ namespace gameplay::encounters
                     weapon = replacement;
             return original(source, context, type, group, orderLow, orderHigh, start, weapon, rest...);
         });
-        hooks.HookInstruction(Sites[1].Address, [this](bjit::hook::InstructionContext& cpu)
+        hooks.HookInstruction(Sites[0].Address, [this](bjit::hook::InstructionContext& cpu)
         {
             const GPointer<const black::Character> soldier(cpu.GetRegister(bjit::guest::Register::ESI));
             const auto* world = black::World::Get();
@@ -127,13 +135,10 @@ namespace gameplay::encounters
         return true;
     }
 
-    bool Veblensk::Prepare(black::StageData& stage)
+    bool Veblensk::Prepare(foundry::script::Preparing& event)
     {
-        if (!stage.Spawn || !stage.Models || !Load())
-            return false;
-        const auto script = stage.Spawn.As<black::StageScript>();
-        auto amended = *script;
-        if (!resources->Attack.Install(amended))
+        const auto stage = event.Slot.Stage;
+        if (!stage || !stage->Models || !Load())
             return false;
         auto& supply = foundry::GetRuntime().GetMissionTools().GetWeapons();
         for (const auto gun : { Museum::Rifle, Museum::Revolver, Museum::Shotgun, Museum::MachinePistol })
@@ -144,13 +149,18 @@ namespace gameplay::encounters
                 return false;
             }
         }
-        if (!resources->Cast.Install(*resources->Models, *stage.Models))
+        if (!resources->Cast.Prepare(*resources->Models, *stage->Models))
         {
             foundry::Logger::Warn("veblensk: missing soldiers");
             return false;
         }
-        *script = amended;
-        foundry::Logger::Info("veblensk: museum wave registered, {} spawns", script->Spawns);
+        if (const auto result = Museum::Install(event.Script); !result)
+        {
+            foundry::Logger::Warn("veblensk: museum wave omitted: {}", result.error());
+            return false;
+        }
+        resources->Cast.Bind(*stage->Models);
+        foundry::Logger::Info("veblensk: museum wave registered, {} arrivals", Museum::Wave.size());
         return true;
     }
 }

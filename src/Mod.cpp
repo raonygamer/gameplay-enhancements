@@ -18,6 +18,7 @@
 #include <gameplay/WeaponRewards.hpp>
 #include <gameplay/WeaponSettings.hpp>
 #include <gameplay/ai/SquadTactics.hpp>
+#include <gameplay/encounters/EncounterDirector.hpp>
 #include <gameplay/encounters/Veblensk.hpp>
 #include <gameplay/network/CampaignRules.hpp>
 
@@ -83,8 +84,9 @@ namespace gameplay
             InsaneMenu menu;         ///< INSANE on the front end's pages.
             /// How INSANE fights, where its code matches; without it, INSANE fights as Black Ops.
             std::optional<InsaneCombat> combat;
-            std::optional<ai::SquadTactics> tactics;      ///< Enemy movement decisions on the simulation authority.
-            std::optional<encounters::Veblensk> veblensk; ///< Additional INSANE encounters.
+            std::optional<ai::SquadTactics> tactics;            ///< Enemy movement decisions on the simulation authority.
+            std::optional<encounters::Veblensk> veblensk;       ///< Museum breach and opening rifleman.
+            std::optional<encounters::EncounterDirector> posts; ///< Additional INSANE posts in all eight missions.
             /// The player's third weapon, where its code matches; without it, INSANE has Black Ops' two.
             std::optional<ThirdSlot> slot;
         };
@@ -246,6 +248,7 @@ namespace gameplay
                         if (encounters::Veblensk::Supported(code))
                             insane->veblensk.emplace(context.Hooks, insane->run);
                     }
+                    insane->posts.emplace(context, insane->run, rules);
                     if (ai::SquadTactics::Supported(code))
                         insane->tactics.emplace(context, insane->run, rules);
                     if (IsThirdSlotSupported(code))

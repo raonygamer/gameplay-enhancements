@@ -64,6 +64,8 @@ add_library(GameplayEnhancements SHARED
     src/InsaneRun.cpp
     src/InsaneMenu.cpp
     src/InsaneCombat.cpp
+    src/encounters/EncounterDirector.cpp
+    src/encounters/EncounterPlan.cpp
     src/encounters/Veblensk.cpp
     src/encounters/Museum.cpp
     src/encounters/Soldiers.cpp
@@ -153,6 +155,7 @@ if(GAMEPLAY_BUILD_TESTS)
     brunner_add_test(gameplay-crack-sound tests/CrackSoundTest.cpp LIBRARIES GameplayEnhancements::SDK)
     brunner_add_test(gameplay-sniper-shot tests/SniperShotTest.cpp LIBRARIES GameplayEnhancements::SDK)
     brunner_add_test(gameplay-slot-order tests/SlotOrderTest.cpp LIBRARIES GameplayEnhancements::SDK)
+    brunner_add_test(gameplay-encounters tests/EncounterPlanTest.cpp LIBRARIES GameplayEnhancements::SDK)
     brunner_add_test(gameplay-museum tests/MuseumTest.cpp LIBRARIES GameplayEnhancements::SDK)
     add_executable(GameplayMuzzlePreview EXCLUDE_FROM_ALL tools/MuzzlePreview.cpp)
     target_link_libraries(GameplayMuzzlePreview PRIVATE GameplayEnhancements::SDK)
