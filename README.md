@@ -63,7 +63,9 @@ It keeps its own results beside Black Ops'. Black Ops progress and rewards stay 
 
 ### How enemies react on INSANE
 
-While one soldier fires, a nearby rifleman who has seen the same opponent can step sideways to open a second angle. A soldier taking a hit or running low on rounds can move behind the shooter. An intact shield facing the threat makes better cover. The soldier can then step out to fire again. BLACK checks the ground and clearance and still controls each soldier’s speed, aim and trigger. Scripted arrivals, formations and specialist attacks keep their orders.
+While one soldier fires, a nearby rifleman who has seen the same opponent can step sideways to open a second angle. A shotgunner or Uzi gunner can close the gap under rifle fire. A rifleman can step back and to one side to keep a clear line past them. A soldier taking a hit or running low on rounds can move behind the shooter. An intact shield facing the threat makes better cover. The soldier can then step out to fire again. BLACK checks the ground and clearance and controls each soldier’s walking and running speed.
+
+Ordinary infantry ease into large turns. Their eyes lead their shoulders and feet. A noise behind them can make them turn, but they need to see the target again and steady their aim before firing. Scripted arrivals, formations and specialist attacks keep their orders.
 
 Soldiers notice if you hold the same patch for three seconds, reappear twice from behind the same corner or cross the same stretch twice in one direction. A soldier who has seen you peek repeatedly can change angles for up to 1.8 seconds after losing sight of you. Breaking sight interrupts a crossing.
 

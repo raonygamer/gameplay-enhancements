@@ -25,14 +25,16 @@ namespace gameplay::ai
         /// @note USA 0x1AD651 tests the sight ray. A hit reaches 0x1AD65E. A successful visual test
         ///       at 0x1AD5BB reaches the nearest-candidate comparison at 0x1AD5CD. Both have the
         ///       senses in EDI and the candidate in EBX. TargetRecord::LastSeen can advance between
-        ///       these tests. At 0x1E5F54 EDI holds the brain after its state and weapon updates.
+        ///       these tests. At 0x1E5F49 and 0x1E5F54 EDI holds the same brain before and after
+        ///       the call that resolves the four angles and primary trigger for the current step.
         ///       State 20's update at 0x1A590F calls 0x19D5F0 on every frame. At 0x19D74F it has
         ///       navigation in ESI and its post in EDI, about to request that point again.
         constexpr std::array Sites = {
             foundry::game::CodeSite{ { 0x001AD5CD }, "0F 2F C4 76 08 F3 0F 11 67 08 89 5F 04 8B 44 24 24" },
             foundry::game::CodeSite{ { 0x001AD65E }, "8B 8B 78 03 00 00 8B D6 D3 E2 8B 4F 2C F7 D2 23 CA 89 4F 2C" },
             foundry::game::CodeSite{ { 0x001E5F54 }, "8D B7 A0 1F 00 00 E8 ? ? ? ? E8 ? ? ? ? 5E 5F 5B C3" },
-            foundry::game::CodeSite{ { 0x0019D74F }, "6A 01 C6 46 34 01 E8 ? ? ? ? 84 C0 74 40 8B 4B 04 8B 81 50 08 00 00" }
+            foundry::game::CodeSite{ { 0x0019D74F }, "6A 01 C6 46 34 01 E8 ? ? ? ? 84 C0 74 40 8B 4B 04 8B 81 50 08 00 00" },
+            foundry::game::CodeSite{ { 0x001E5F49 }, "8D 9F 60 06 00 00 E8 ? ? ? ? 8D B7 A0 1F 00 00 E8 ? ? ? ?" }
         };
 
         /// Reused inputs and output for BLACK's aligned loads.
@@ -84,17 +86,24 @@ namespace gameplay::ai
         }
 
         /// @param brain Hostile controller after BLACK's state update.
-        /// @return Whether this is ordinary free infantry combat.
+        /// @return Whether the soldier is tracking a threat independently.
         /// @note Veblensk's riflemen fight in 34/35 or 34/36, with 37 and a firing state on top.
         ///       Scripted arrivals use 34/22, rocket crews 51. Exclude orders, traversals and specials.
-        bool IsFighting(const black::AIBrain& brain) noexcept
+        bool IsTracking(const black::AIBrain& brain) noexcept
         {
             const auto& states = brain.States;
             return brain.Depth == 4 && states[0] == 34 && (states[1] == 35 || states[1] == 36) &&
-                   states[2] == 37 && (states[3] == 17 || states[3] == 19 || states[3] == 20) &&
-                   (brain.Behaviour.Get() == &brain.Bursts || brain.Behaviour.Get() == &brain.SingleShots) &&
+                   states[2] == 37 && (states[3] == 15 || states[3] == 17 || states[3] == 19 || states[3] == 20) &&
+                   (!brain.Behaviour || brain.Behaviour.Get() == &brain.Bursts || brain.Behaviour.Get() == &brain.SingleShots) &&
                    brain.Navigation.Brain.Get() == &brain && !brain.Member.Group && !brain.Melee && !brain.Throw &&
                    !brain.Body->Kinematic && !brain.Body->Carried.Busy && brain.Body->Carried.Weapon;
+        }
+
+        /// @param brain Current hostile controller.
+        /// @return Whether the soldier is in ordinary infantry combat and can request a step.
+        bool IsFighting(const black::AIBrain& brain) noexcept
+        {
+            return IsTracking(brain) && brain.Behaviour && brain.States[3] != 15;
         }
     }
 
@@ -144,6 +153,12 @@ namespace gameplay::ai
                 if (senses && senses->Brain && target)
                     Observe(*senses->Brain, *target, visible);
             });
+        context.Hooks.HookInstruction(Sites[4].Address, [this](bjit::hook::InstructionContext& cpu)
+        {
+            const GPointer<const black::AIBrain> brain(cpu.GetRegister(Register::EDI));
+            if (brain && run.IsActive() && !rules.IsGuest())
+                before = brain->Angles;
+        });
         context.Hooks.HookInstruction(Sites[2].Address, [this](bjit::hook::InstructionContext& cpu)
         {
             const GPointer<black::AIBrain> brain(cpu.GetRegister(Register::EDI));
@@ -225,13 +240,23 @@ namespace gameplay::ai
         const auto fire = weapon ? weapon->Primary.Get() : nullptr;
         // At most the last few rounds before an empty magazine. Count a small magazine proportionally.
         const bool low = fire && (!fire->Rounds || (fire->Settings && fire->Rounds <= 6 && fire->Rounds * 5u <= fire->Settings->MagazineSize));
-        const Soldier soldier = {
+        Soldier soldier = {
             Identity(body), body.Group,
             Selected(brain),
             Feet(body), brain.Angles[0], IsFighting(brain), brain.Navigation.Mode != 0,
             shield && shield->GetModel(), brain.Fire != 0,
-            body.Hit || brain.Reload || low
+            body.Hit || brain.Reload || low,
+            weapon && weapon->Definition ? GetRole(weapon->Definition->Name) : WeaponRole::General
         };
+        if (soldier.Mobile || IsTracking(brain))
+        {
+            if (!squad.Turn(soldier, before, brain.Angles, brain.AimYaw, time, world->Timer.Delta))
+            {
+                brain.Fire = 0;
+                soldier.Firing = false;
+            }
+            soldier.Yaw = brain.Angles[0];
+        }
         auto step = squad.Update(soldier, time);
         if (!step || !black::AIManager::Get())
             return;
@@ -245,7 +270,7 @@ namespace gameplay::ai
         if (trace)
         {
             const auto index = static_cast<unsigned>(step->Reason);
-            constexpr std::array Names = { "shield", "screen", "clear", "flank", "hold", "peek", "route" };
+            constexpr std::array Names = { "shield", "screen", "clear", "flank", "hold", "peek", "route", "advance", "support" };
             foundry::Logger::Info("insane tactics: {} soldier {} partner {} target {} from {:.2f},{:.2f} to {:.2f},{:.2f}", Names[index], soldier.Self.ID, step->Partner.ID, soldier.Selected, soldier.Position[0], soldier.Position[2], step->Destination[0], step->Destination[2]);
         }
     }

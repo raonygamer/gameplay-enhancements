@@ -1,36 +1,52 @@
 #pragma once
 
 #include <gameplay/ai/Contact.hpp>
+#include <gameplay/ai/Reaction.hpp>
 
 #include <optional>
 
 namespace gameplay::ai
 {
+    /// Combat spacing appropriate to the soldier's current weapon.
+    enum class WeaponRole
+    {
+        General, ///< No preference for the unknown weapon or specialist attack.
+        Close,   ///< Shotgun or compact submachine gun.
+        Rifle    ///< Rifle or machine gun suitable for support from further back.
+    };
+
+    /// @param name Resource key of BLACK's current weapon definition.
+    /// @return Spacing preference, with no change to weapon stats.
+    GAMEPLAY_API WeaponRole GetRole(std::uint64_t name) noexcept;
+
     /// One controller's own state after BLACK has decided how to fight this frame.
     struct Soldier
     {
-        Actor Self;                   ///< Soldier and spawn being updated.
-        std::uint32_t Group = 0;      ///< Team of this soldier.
-        std::int32_t Selected = -1;   ///< Target chosen by BLACK.
-        black::Vector3 Position = {}; ///< Feet.
-        float Yaw = 0.f;              ///< Facing angle in degrees.
-        bool Mobile = false;          ///< Ordinary infantry in combat, free to request a step.
-        bool Moving = false;          ///< Already following a movement request.
-        bool Shield = false;          ///< Has an intact riot shield.
-        bool Firing = false;          ///< Native trigger held.
-        bool Exposed = false;         ///< Hit, reloading or almost out of rounds.
+        Actor Self;                            ///< Soldier and spawn being updated.
+        std::uint32_t Group = 0;               ///< Team of this soldier.
+        std::int32_t Selected = -1;            ///< Target chosen by BLACK.
+        black::Vector3 Position = {};          ///< Feet.
+        float Yaw = 0.f;                       ///< Facing angle in degrees.
+        bool Mobile = false;                   ///< Ordinary infantry in combat, free to request a step.
+        bool Moving = false;                   ///< Already following a movement request.
+        bool Shield = false;                   ///< Has an intact riot shield.
+        bool Firing = false;                   ///< Native trigger held.
+        bool Exposed = false;                  ///< Hit, reloading or almost out of rounds.
+        WeaponRole Role = WeaponRole::General; ///< Working range of the current weapon.
     };
 
     /// Why a soldier wants a short move.
     enum class Tactic
     {
-        Shield, ///< Get behind a shield facing the threat.
-        Screen, ///< Use another shooter as cover while vulnerable.
-        Clear,  ///< Step out from behind a teammate to resume fire.
-        Flank,  ///< Widen the angle while another soldier fires.
-        Hold,   ///< Challenge a stationary firing position.
-        Peek,   ///< Open a different line on a familiar corner.
-        Route   ///< Cut across a repeated passage.
+        Shield,  ///< Get behind a shield facing the threat.
+        Screen,  ///< Use another shooter as cover while vulnerable.
+        Clear,   ///< Step out from behind a teammate to resume fire.
+        Flank,   ///< Widen the angle while another soldier fires.
+        Hold,    ///< Challenge a stationary firing position.
+        Peek,    ///< Open a different line on a familiar corner.
+        Route,   ///< Cut across a repeated passage.
+        Advance, ///< Close the distance under rifle fire.
+        Support  ///< Make space for a nearby assaulter.
     };
 
     /// Proposed move. The caller checks the world and submits it to BLACK's navigation.
@@ -68,6 +84,17 @@ namespace gameplay::ai
 
         /// Forgets the previous mission or campaign session.
         void Reset() noexcept;
+
+        /// Limits a sudden turn and tests the trigger against this observer's own sightings.
+        ///
+        /// @param soldier Controller after native aim adjustment.
+        /// @param before Angles before the adjustment.
+        /// @param after Native result, shortened in place.
+        /// @param desired Requested aim yaw in degrees.
+        /// @param now Simulation time.
+        /// @param delta Elapsed simulation seconds.
+        /// @return Whether to leave BLACK's trigger decision alone.
+        bool Turn(const Soldier& soldier, const Reaction::Angles& before, Reaction::Angles& after, float desired, float now, float delta) noexcept;
 
         /// Records the controller's status and considers a coordinated step.
         ///
@@ -118,6 +145,7 @@ namespace gameplay::ai
             std::int32_t Opponent = -1;      ///< Target of the accepted movement.
             black::Vector3 Destination = {}; ///< Point BLACK accepted for this move.
             Actor Cover;                     ///< Soldier last used as cover.
+            Reaction Facing;                 ///< Turn onset and sight reacquisition.
             float Updated = -1.f;            ///< Last controller update.
             float Retain = -1.f;             ///< Eviction priority. Current sightings and moves outlast idle updates.
             float Fired = -1.f;              ///< Most recent native fire with direct sight.

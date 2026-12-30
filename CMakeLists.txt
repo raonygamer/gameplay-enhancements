@@ -13,6 +13,7 @@ set(package "${mods}/gameplay-enhancements")
 add_library(gameplay OBJECT
     src/ai/Contact.cpp
     src/ai/HabitRecord.cpp
+    src/ai/Reaction.cpp
     src/ai/Squad.cpp
     src/AK47Sight.cpp
     src/Air.cpp

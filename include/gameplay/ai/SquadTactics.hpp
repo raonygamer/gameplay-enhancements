@@ -72,6 +72,7 @@ namespace gameplay::ai
         const bool trace;                    ///< Report movement requests during a debug HTTP session.
         foundry::GAllocation scratch;        ///< Single reusable aligned title allocation.
         Squad squad;                         ///< Observations and reservations in the current mission.
+        Reaction::Angles before = {};        ///< Angles at entry to the native adjustment on the simulation thread.
         std::uint64_t launch = 0;            ///< Serial of the current INSANE run.
         std::uint64_t session = 0;           ///< Campaign authority, zero for solo play.
         std::uint8_t level = 0;              ///< Current mission on the disc.

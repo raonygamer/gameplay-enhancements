@@ -1,3 +1,4 @@
+#include <foundry/black/ResourceKey.hpp>
 #include <gameplay/ai/Squad.hpp>
 #include <runner/tests/Suite.hpp>
 
@@ -10,9 +11,11 @@ namespace
     using gameplay::ai::Contact;
     using gameplay::ai::Habit;
     using gameplay::ai::HabitRecord;
+    using gameplay::ai::Reaction;
     using gameplay::ai::Soldier;
     using gameplay::ai::Squad;
     using gameplay::ai::Tactic;
+    using gameplay::ai::WeaponRole;
     using runner::tests::Suite;
 
     /// Player with no script key.
@@ -279,6 +282,108 @@ namespace
         RUNNER_CHECK(move && move->Reason == Tactic::Flank && move->Partner == gun.Self);
     }
 
+    /// Real-time turn and reacquisition limits are independent of update rate and direction.
+    void Reactions()
+    {
+        for (const auto rate : { 30, 60, 120 })
+            for (const auto direction : { 1.f, -1.f })
+            {
+                Reaction control;
+                Reaction::Angles angles = {};
+                const float step = 1.f / rate;
+                const float desired = 179.f * direction;
+                float ready = -1.f;
+                for (int tick = 0; tick < rate; ++tick)
+                {
+                    const auto previous = angles;
+                    angles = { desired, desired, desired, 0.f };
+                    const auto now = tick * step;
+                    const bool allow = control.Turn(previous, angles, desired, 12, now, now, step);
+                    RUNNER_CHECK(std::abs(angles[2] - previous[2]) <= 300.f * step + .001f);
+                    RUNNER_CHECK(std::abs(angles[1] - previous[1]) <= 245.f * step + .001f);
+                    RUNNER_CHECK(std::abs(angles[0] - previous[0]) <= 205.f * step + .001f);
+                    if (!tick)
+                        RUNNER_CHECK(std::abs(angles[2]) < 1.1f);
+                    if (allow && ready < 0.f)
+                        ready = now;
+                }
+                RUNNER_CHECK(ready > .73f && ready < .9f);
+                RUNNER_CHECK(angles[0] == desired && angles[2] == desired);
+            }
+
+        // A small tracking adjustment across north keeps the game's trigger.
+        Reaction tracking;
+        Reaction::Angles earlier = { 179.f, 179.f, 179.f, 0.f };
+        Reaction::Angles next = { -179.f, -179.f, -179.f, 0.f };
+        RUNNER_CHECK(tracking.Turn(earlier, next, -178.f, 10, 1.f, 1.f, 1.f / 60.f));
+        RUNNER_CHECK(next[2] == -179.f);
+
+        // Hearing alone can turn a gun. Even if aligned it cannot authorize a shot.
+        Squad squad;
+        auto watcher = Rifleman(80, 0.f, 0.f);
+        squad.See(watcher.Self, Player, Corner, .9f);
+        Reaction::Angles before = {};
+        for (int i = 0; i < 35; ++i)
+        {
+            next = { 175.f, 175.f, 175.f, 0.f };
+            const auto now = 1.f + i / 30.f;
+            RUNNER_CHECK(!squad.Turn(watcher, before, next, 175.f, now, 1.f / 30.f));
+            before = next;
+        }
+        squad.See(watcher.Self, Player, Corner, 2.2f);
+        RUNNER_CHECK(!squad.Turn(watcher, before, next, 175.f, 2.2f, .03f));
+        watcher.Selected = Partner.ID;
+        squad.See(watcher.Self, Partner, Corner, 2.3f);
+        RUNNER_CHECK(!squad.Turn(watcher, before, next, 175.f, 2.3f, .03f));
+        squad.Block(watcher.Self, Partner, 2.31f);
+        RUNNER_CHECK(!squad.Turn(watcher, before, next, 175.f, 2.4f, .03f));
+        squad.See(watcher.Self, Partner, Corner, 2.5f);
+        RUNNER_CHECK(!squad.Turn(watcher, before, next, 175.f, 2.5f, .03f));
+        RUNNER_CHECK(squad.Turn(watcher, before, next, 175.f, 2.6f, .03f));
+    }
+
+    /// A rifle can cover a short advance or make room for the close weapon in front.
+    void Spacing()
+    {
+        using gameplay::ai::GetRole;
+        RUNNER_CHECK(GetRole(*black::ResourceKey::Encode("BG1_SHG")) == WeaponRole::Close);
+        RUNNER_CHECK(GetRole(*black::ResourceKey::Encode("BG1_SMG")) == WeaponRole::Close);
+        RUNNER_CHECK(GetRole(*black::ResourceKey::Encode("BG1_M16")) == WeaponRole::Rifle);
+        RUNNER_CHECK(GetRole(*black::ResourceKey::Encode("BG1_AK1")) == WeaponRole::Rifle);
+        RUNNER_CHECK(GetRole(0) == WeaponRole::General);
+        auto rifle = Rifleman(60, -3.f, 0.f);
+        rifle.Role = WeaponRole::Rifle;
+        auto close = Rifleman(61, 0.f, 0.f);
+        close.Role = WeaponRole::Close;
+
+        Squad squad;
+        squad.See(rifle.Self, Player, Corner, 1.f);
+        squad.See(close.Self, Player, Corner, 1.f);
+        RUNNER_CHECK(!squad.Update(rifle, 1.f));
+        RUNNER_CHECK(!squad.Update(close, 1.f));
+        rifle.Firing = true;
+        RUNNER_CHECK(!squad.Update(rifle, 1.3f));
+        const auto advance = squad.Update(close, 1.3f);
+        RUNNER_CHECK(advance && advance->Reason == Tactic::Advance && advance->Partner == rifle.Self);
+        RUNNER_CHECK(advance->Destination[2] > 2.f && advance->Destination[0] > 1.f);
+        squad.Accepted(close.Self, *advance, 1.3f);
+        close.Firing = true;
+        RUNNER_CHECK(!squad.Update(close, 1.6f));
+        RUNNER_CHECK(!squad.Update(rifle, 1.6f));
+
+        squad.Reset();
+        rifle.Firing = false;
+        squad.See(rifle.Self, Player, Corner, 2.f);
+        squad.See(close.Self, Player, Corner, 2.f);
+        RUNNER_CHECK(!squad.Update(close, 2.f));
+        const auto support = squad.Update(rifle, 2.f);
+        RUNNER_CHECK(support && support->Reason == Tactic::Support && support->Partner == close.Self);
+        RUNNER_CHECK(support->Destination[2] < -1.f && support->Destination[0] < rifle.Position[0]);
+        close.Position[2] = 5.f;
+        RUNNER_CHECK(!squad.Update(close, 2.8f));
+        RUNNER_CHECK(!squad.Update(rifle, 2.8f));
+    }
+
     /// Prefer an intact shield over a closer ordinary shooter and step back out when ready.
     void Shields()
     {
@@ -506,6 +611,8 @@ namespace
     const Suite History(BRUNNER_TEST_NAME, "mission", Mission);      ///< Per-player lessons across unit changes.
     const Suite Flank(BRUNNER_TEST_NAME, "support", Support);        ///< Cooperative firing and movement.
     const Suite Strafe(BRUNNER_TEST_NAME, "moving", MovingFire);     ///< Active fire during movement.
+    const Suite Facing(BRUNNER_TEST_NAME, "reaction", Reactions);    ///< Smooth turning and visual confirmation.
+    const Suite Ranges(BRUNNER_TEST_NAME, "spacing", Spacing);       ///< Weapon roles and supporting fire.
     const Suite Cover(BRUNNER_TEST_NAME, "cover", Shields);          ///< Prefer a facing shield and resume combat.
     const Suite Fire(BRUNNER_TEST_NAME, "shield", ShieldFire);       ///< Shield bearer covers a firing soldier.
     const Suite Geometry(BRUNNER_TEST_NAME, "limits", Restrictions); ///< Safety constraints.

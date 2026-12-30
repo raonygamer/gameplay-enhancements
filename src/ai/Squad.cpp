@@ -1,5 +1,7 @@
 #include <gameplay/ai/Squad.hpp>
 
+#include <foundry/black/ResourceKey.hpp>
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -53,6 +55,33 @@ namespace gameplay::ai
         {
             const float radians = other.Yaw * (std::numbers::pi_v<float> / 180.f);
             return Dot({ std::sin(radians), 0.f, std::cos(radians) }, Direction(Difference(point, other.Position))) >= .75f;
+        }
+    }
+
+    WeaponRole GetRole(std::uint64_t name) noexcept
+    {
+        switch (name)
+        {
+        case *black::ResourceKey::Encode("BG1_SMG"):
+        case *black::ResourceKey::Encode("BG1_SM5"):
+        case *black::ResourceKey::Encode("BG1_SM3"):
+        case *black::ResourceKey::Encode("BG1_MC5"):
+        case *black::ResourceKey::Encode("BG1_SHG"):
+        case *black::ResourceKey::Encode("BG1_SH5"):
+        case *black::ResourceKey::Encode("BG1_RM1"):
+        case *black::ResourceKey::Encode("BG1_RM5"):
+            return WeaponRole::Close;
+        case *black::ResourceKey::Encode("BG1_ASR"):
+        case *black::ResourceKey::Encode("BG1_AS5"):
+        case *black::ResourceKey::Encode("BG1_M16"):
+        case *black::ResourceKey::Encode("BG1_M45"):
+        case *black::ResourceKey::Encode("BG1_AK1"):
+        case *black::ResourceKey::Encode("BG1_AK5"):
+        case *black::ResourceKey::Encode("BG1_HVY"):
+        case *black::ResourceKey::Encode("BG1_HV5"):
+            return WeaponRole::Rifle;
+        default:
+            return WeaponRole::General;
         }
     }
 
@@ -184,6 +213,8 @@ namespace gameplay::ai
                 member.Target = {};
                 member.Fired = -1.f;
             }
+            if (member.State.Selected == id)
+                member.Facing = {};
             if (auto* contact = member.Find(id))
                 *contact = {};
         }
@@ -201,6 +232,16 @@ namespace gameplay::ai
         members.fill({});
         players.fill({});
         observations = 0;
+    }
+
+    bool Squad::Turn(const Soldier& soldier, const Reaction::Angles& before, Reaction::Angles& after, float desired, float now, float delta) noexcept
+    {
+        if (soldier.Self.ID < 0 || !std::isfinite(now) || now < 0.f)
+            return true;
+        auto& self = Get(soldier.Self, now);
+        const auto* sight = soldier.Selected < 0 ? nullptr : self.Find(soldier.Selected);
+        const float seen = sight && sight->IsVisible(now) ? sight->GetTime() : -1.f;
+        return self.Facing.Turn(before, after, desired, soldier.Selected, seen, now, delta);
     }
 
     std::optional<Step> Squad::Update(const Soldier& soldier, float now) noexcept
@@ -318,6 +359,8 @@ namespace gameplay::ai
         const auto ahead = Direction(distance);
         const Vector3 right = { ahead[2], 0.f, -ahead[0] };
         const Soldier* shooter = nullptr;
+        const Soldier* partner = nullptr;
+        float support = 14.f * 14.f;
         float nearest = 14.f * 14.f;
         std::optional<Step> cover;
         float cost = 0.f;
@@ -340,6 +383,13 @@ namespace gameplay::ai
                 continue;
             // A moving rifle can still support a flank while firing. Only a stationary one makes cover.
             const bool covering = !ally.Exposed && other.Fired >= 0.f && now - other.Fired < 1.f && (!ally.Moving || ally.Firing);
+            const bool pair = (soldier.Role == WeaponRole::Close && ally.Role == WeaponRole::Rifle) ||
+                              (soldier.Role == WeaponRole::Rifle && ally.Role == WeaponRole::Close);
+            if (pair && covering && !ally.Shield && range < support)
+            {
+                partner = &ally;
+                support = range;
+            }
             if (covering && range < nearest)
             {
                 shooter = &ally;
@@ -371,6 +421,8 @@ namespace gameplay::ai
             return cover;
         if (soldier.Exposed || (!emerge && !shooter && habit == Habit::None))
             return {};
+        if (partner && !emerge && habit != Habit::Route && habit != Habit::Peek)
+            shooter = partner;
 
         // Spread away from the gun keeping pressure on the target. A witnessed route instead
         // suggests which side to cut off. A repeated peek can be challenged during a brief absence.
@@ -392,13 +444,40 @@ namespace gameplay::ai
                 side = std::copysign(1.f, across);
         }
 
-        const float width = emerge ? 1.4f : 2.2f;
         const bool pressing = !emerge && habit != Habit::None;
-        const auto origin = Offset(from, ahead, pressing ? 1.1f : .35f);
-        auto end = Offset(origin, right, side * (pressing ? 3.f : width));
-        auto alternate = Offset(origin, right, side * 1.55f);
+        float forward = pressing ? 1.1f : .35f;
+        float width = pressing ? 3.f : 2.2f;
+        if (emerge)
+            width = 1.4f;
+        float alternateWidth = 1.55f;
         if (reason == Tactic::Clear || (!shooter && reason != Tactic::Route))
-            alternate = Offset(origin, right, -side * width);
+            alternateWidth = emerge ? -1.4f : -2.2f;
+        if (partner && (reason == Tactic::Flank || reason == Tactic::Hold))
+        {
+            // Leave the other gun firing. Move nearer only with actual rifle support,
+            // peeling out to one side instead of crossing the covering fire.
+            if (soldier.Role == WeaponRole::Close && Dot(distance, distance) >= 9.f * 9.f)
+            {
+                reason = Tactic::Advance;
+                forward = 2.25f;
+                width = 1.6f;
+                alternateWidth = .95f;
+            }
+            else if (soldier.Role == WeaponRole::Rifle)
+            {
+                const auto gap = Difference(partner->Position, from);
+                // When there is already a clean supporting angle, keep it.
+                if (Dot(gap, ahead) >= 2.f && std::abs(Dot(gap, right)) >= 1.5f)
+                    return {};
+                reason = Tactic::Support;
+                forward = Dot(gap, ahead) < 2.f ? -1.6f : 0.f;
+                width = 1.9f;
+                alternateWidth = 1.15f;
+            }
+        }
+        const auto origin = Offset(from, ahead, forward);
+        const auto end = Offset(origin, right, side * width);
+        const auto alternate = Offset(origin, right, side * alternateWidth);
         const bool primary = IsClear(self, end);
         const bool second = IsClear(self, alternate);
         if (!primary && !second)
