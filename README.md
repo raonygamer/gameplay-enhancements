@@ -57,6 +57,14 @@ In Veblensk City Street, the soldier in the upper window carries a WA2000. His r
 
 It keeps its own results beside Black Ops'. Black Ops progress and rewards stay unchanged. Completing all eight INSANE missions unlocks Gold Bonuses across all difficulties. The mission information, results and briefing name the difficulty INSANE. Career totals such as play time and headshots count INSANE missions, as they count every other mission.
 
+### How enemies react on INSANE
+
+While one soldier fires, a nearby rifleman who has seen the same opponent can step sideways to open a second angle. A soldier taking a hit or running low on rounds can move behind the shooter. An intact shield facing the threat makes better cover. The soldier can then step out to fire again. BLACK checks the ground and clearance and still controls each soldier’s speed, aim and trigger. Scripted arrivals, formations and specialist attacks keep their orders.
+
+Each observer learns separately from sightings. Hold the same patch for three seconds, reappear twice from behind the same corner or cross the same stretch twice in one direction and a soldier can change angles even without covering fire. A soldier can move to get a better angle on a familiar corner briefly after you disappear. Breaking sight interrupts a crossing. Change positions or stay out of view to shake the pattern. The history fades after twelve seconds and clears on death and level changes.
+
+In co-op the campaign server makes these decisions for the whole room. Each opponent has a separate history, so one player can draw a response while a teammate approaches another way.
+
 ## Operator Profile
 
 The completion counts each INSANE mission completed with Black Ops' share: 10 more shares on top of the game's 100. The percent shown is the shares earned out of 110, rounded down, so a profile at the game's 100% shows 90% until INSANE is done.

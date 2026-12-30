@@ -1,0 +1,389 @@
+#include <gameplay/ai/Squad.hpp>
+#include <runner/tests/Suite.hpp>
+
+#include <cmath>
+#include <limits>
+
+namespace
+{
+    using gameplay::ai::Actor;
+    using gameplay::ai::Contact;
+    using gameplay::ai::Habit;
+    using gameplay::ai::Soldier;
+    using gameplay::ai::Squad;
+    using gameplay::ai::Tactic;
+    using runner::tests::Suite;
+
+    /// Player with no script key.
+    constexpr Actor Player = { 0, 0 };
+    /// Another member of the player's team.
+    constexpr Actor Partner = { 101, 400 };
+    /// Common sighting in front of the soldiers.
+    constexpr black::Vector3 Corner = { 0.f, 0.f, 16.f };
+
+    /// @param id Target index, independent of the size of the brain pool.
+    /// @param x Horizontal placement.
+    /// @param z Forward placement.
+    /// @return An infantryman available for movement.
+    Soldier Rifleman(std::int32_t id, float x, float z)
+    {
+        return { { id, 1000u + static_cast<unsigned>(id) }, 1, Player.ID, { x, 0.f, z }, 0.f, true };
+    }
+
+    /// A continuous gaze is not a series of peeks. Neither are missed scans or duplicate blocks.
+    void Evidence()
+    {
+        Contact watch;
+        RUNNER_CHECK(!watch.IsVisible(0.f));
+        for (int i = 0; i <= 120; ++i)
+            watch.See(Player, Corner, i / 30.f);
+        RUNNER_CHECK(watch.GetPattern(4.f) == Habit::Hold);
+        RUNNER_CHECK(!watch.IsVisible(5.5f));
+        RUNNER_CHECK(watch.GetPattern(5.5f) == Habit::None);
+        watch.See(Player, Corner, 6.f);
+        watch.See(Player, Corner, 8.f);
+        RUNNER_CHECK(watch.GetPattern(8.f) == Habit::None);
+        watch.Block(8.2f);
+        watch.Block(8.4f);
+        RUNNER_CHECK(!watch.IsVisible(8.4f));
+        RUNNER_CHECK(watch.GetPosition() == Corner);
+        watch.See(Player, Corner, 8.7f);
+        RUNNER_CHECK(watch.GetPattern(8.7f) == Habit::None);
+        watch.Block(9.f);
+        watch.See(Player, Corner, 9.5f);
+        RUNNER_CHECK(watch.GetPattern(9.5f) == Habit::Peek);
+        watch.Block(9.7f);
+        RUNNER_CHECK(watch.GetPattern(10.f) == Habit::Peek && !watch.IsVisible(10.f));
+        RUNNER_CHECK(watch.GetPattern(12.f) == Habit::None);
+        watch.See(Player, Corner, 22.f);
+        RUNNER_CHECK(watch.GetPattern(22.f) == Habit::None);
+        watch.See(Player, Corner, 1.f);
+        RUNNER_CHECK(watch.GetPattern(1.f) == Habit::None);
+    }
+
+    /// A new position or new occupant cannot complete another one's peek.
+    void Corners()
+    {
+        Contact watch;
+        watch.See(Partner, Corner, 1.f);
+        watch.Block(1.2f);
+        watch.See(Partner, Corner, 1.6f);
+        watch.Block(2.f);
+        watch.See(Partner, { 0.f, 3.f, 16.f }, 2.5f);
+        RUNNER_CHECK(watch.GetPattern(2.5f) == Habit::None);
+        watch.See(Partner, Corner, 3.f);
+        watch.Block(3.2f);
+        const Actor recycled = { Partner.ID, 555 };
+        watch.See(recycled, Corner, 3.7f);
+        RUNNER_CHECK(watch.GetTarget() == recycled);
+        RUNNER_CHECK(watch.GetPattern(3.7f) == Habit::None);
+        watch.Block(4.f);
+        watch.See(recycled, Corner, 4.04f);
+        RUNNER_CHECK(watch.GetPattern(4.04f) == Habit::None);
+        watch.See(recycled, { std::numeric_limits<float>::quiet_NaN(), 0.f, 2.f }, 4.1f);
+        RUNNER_CHECK(watch.GetTime() == 4.04f && watch.GetPosition() == Corner);
+    }
+
+    /// Direction and continuous sight matter. A teleport or unseen leg supplies no crossing.
+    void Routes()
+    {
+        constexpr black::Vector3 End = { 3.5f, 0.f, 16.f };
+        Contact watch;
+        watch.See(Player, Corner, 0.f);
+        watch.See(Player, End, .5f);
+        watch.See(Player, Corner, 1.f);
+        RUNNER_CHECK(watch.GetPattern(1.f) == Habit::None);
+        watch.See(Player, End, 1.5f);
+        RUNNER_CHECK(watch.GetPattern(1.5f) == Habit::Route);
+        RUNNER_CHECK(watch.GetTravel()[0] > 3.f);
+        watch.Block(1.7f);
+        RUNNER_CHECK(watch.GetPattern(1.7f) == Habit::None);
+        watch.See(Player, Corner, 15.f);
+        RUNNER_CHECK(watch.GetPattern(15.f) == Habit::None);
+
+        Contact hidden;
+        hidden.See(Player, Corner, 0.f);
+        hidden.Block(.2f);
+        hidden.See(Player, End, .5f);
+        hidden.See(Player, Corner, 1.f);
+        hidden.See(Player, End, 1.5f);
+        RUNNER_CHECK(hidden.GetPattern(1.5f) == Habit::None);
+        Contact jump;
+        jump.See(Player, Corner, 0.f);
+        jump.See(Player, End, .02f);
+        jump.See(Player, Corner, 1.f);
+        jump.See(Player, End, 1.5f);
+        RUNNER_CHECK(jump.GetPattern(1.5f) == Habit::None);
+    }
+
+    /// A supported angle change needs independent evidence of the same target.
+    void Support()
+    {
+        Squad squad;
+        auto anchor = Rifleman(45, -3.f, 1.f);
+        auto mover = Rifleman(600, 0.f, 0.f);
+        anchor.Firing = true;
+        squad.See(anchor.Self, Player, Corner, 1.f);
+        RUNNER_CHECK(!squad.Update(anchor, 1.f));
+        RUNNER_CHECK(!squad.Update(mover, 1.f));
+        squad.See(mover.Self, Partner, Corner, 1.f);
+        RUNNER_CHECK(!squad.Update(mover, 1.f));
+        squad.See(mover.Self, Player, Corner, 1.f);
+        mover.Selected = Partner.ID;
+        RUNNER_CHECK(!squad.Update(mover, 1.f));
+        mover.Selected = Player.ID;
+        RUNNER_CHECK(!squad.Update(anchor, 1.3f));
+        const auto step = squad.Update(mover, 1.3f);
+        RUNNER_CHECK(step && step->Reason == Tactic::Flank && step->Partner == anchor.Self);
+        RUNNER_CHECK(step->Destination[0] > 2.f && step->Destination[2] > 0.f);
+        RUNNER_CHECK(step->Alternate && (*step->Alternate)[0] > 0.f);
+        RUNNER_CHECK(!squad.Update(mover, 1.5f));
+
+        // A failed path test releases the chance to somebody else.
+        RUNNER_CHECK(!squad.Update(anchor, 1.5f));
+        auto third = Rifleman(800, -6.f, 0.f);
+        squad.See(third.Self, Player, Corner, 1.5f);
+        const auto other = squad.Update(third, 1.5f);
+        RUNNER_CHECK(other && other->Destination[0] < third.Position[0]);
+        squad.Accepted(third.Self, *other, 1.5f);
+        const black::Vector4 end = { other->Destination[0], other->Destination[1], other->Destination[2], 0.f };
+        RUNNER_CHECK(squad.IsAdvancing(third.Self, Player.ID, end, 1.6f));
+        RUNNER_CHECK(!squad.IsAdvancing(third.Self, Partner.ID, end, 1.6f));
+        RUNNER_CHECK(!squad.IsAdvancing({ third.Self.ID, 777 }, Player.ID, end, 1.6f));
+        RUNNER_CHECK(!squad.IsAdvancing(third.Self, Player.ID, {}, 1.6f));
+        RUNNER_CHECK(!squad.IsAdvancing(third.Self, Player.ID, end, 5.f));
+        RUNNER_CHECK(!squad.Update(anchor, 2.f));
+        RUNNER_CHECK(!squad.Update(third, 2.f));
+        RUNNER_CHECK(!squad.Update(mover, 2.f));
+        squad.Retire(third.Self.ID);
+        RUNNER_CHECK(!squad.IsAdvancing(third.Self, Player.ID, end, 2.f));
+        squad.See(anchor.Self, Player, Corner, 2.5f);
+        squad.See(mover.Self, Player, Corner, 2.5f);
+        RUNNER_CHECK(!squad.Update(anchor, 2.5f));
+        RUNNER_CHECK(squad.Update(mover, 2.5f));
+        squad.Block(anchor.Self, Player, 2.51f);
+        squad.See(third.Self, Player, Corner, 2.52f);
+        RUNNER_CHECK(!squad.Update(third, 2.52f));
+    }
+
+    /// Moving fire supports a flank but neither a moving ally nor a spent gun offers cover.
+    void MovingFire()
+    {
+        Squad squad;
+        auto gun = Rifleman(94, -2.f, 1.f);
+        auto other = Rifleman(95, 0.f, 0.f);
+        gun.Moving = gun.Firing = true;
+        squad.See(gun.Self, Player, Corner, 1.f);
+        squad.See(other.Self, Player, Corner, 1.f);
+        RUNNER_CHECK(!squad.Update(gun, 1.f));
+        other.Exposed = true;
+        RUNNER_CHECK(!squad.Update(other, 1.f));
+        other.Exposed = false;
+        gun.Firing = false;
+        RUNNER_CHECK(!squad.Update(gun, 1.3f));
+        RUNNER_CHECK(!squad.Update(other, 1.3f));
+        gun.Firing = gun.Exposed = true;
+        RUNNER_CHECK(!squad.Update(gun, 1.6f));
+        RUNNER_CHECK(!squad.Update(other, 1.6f));
+        gun.Exposed = false;
+        RUNNER_CHECK(!squad.Update(gun, 1.9f));
+        const auto move = squad.Update(other, 1.9f);
+        RUNNER_CHECK(move && move->Reason == Tactic::Flank && move->Partner == gun.Self);
+    }
+
+    /// Prefer an intact shield over a closer ordinary shooter and step back out when ready.
+    void Shields()
+    {
+        Squad squad;
+        auto mover = Rifleman(50, 0.f, 0.f);
+        auto ordinary = Rifleman(52, -1.f, 1.6f);
+        auto riot = Rifleman(54, 2.f, 1.8f);
+        mover.Exposed = true;
+        ordinary.Firing = true;
+        riot.Shield = true;
+        for (const auto& member : { mover, ordinary, riot })
+            squad.See(member.Self, Player, Corner, 1.f);
+        RUNNER_CHECK(!squad.Update(riot, 1.f));
+        RUNNER_CHECK(!squad.Update(ordinary, 1.f));
+        const auto cover = squad.Update(mover, 1.f);
+        RUNNER_CHECK(cover && cover->Reason == Tactic::Shield && cover->Partner == riot.Self);
+        RUNNER_CHECK(cover->Destination[2] < riot.Position[2] - 1.f);
+        RUNNER_CHECK(cover->Destination[0] > riot.Position[0]);
+        squad.Accepted(mover.Self, *cover, 1.f);
+        mover.Position = cover->Destination;
+        mover.Exposed = false;
+        RUNNER_CHECK(!squad.Update(mover, 1.5f));
+        // The firing state requests the original post every frame. Get out before that request resumes.
+        const black::Vector4 nest = { mover.Position[0], mover.Position[1], mover.Position[2], 0.f };
+        squad.See(riot.Self, Player, Corner, 2.8f);
+        squad.See(mover.Self, Player, Corner, 2.8f);
+        RUNNER_CHECK(!squad.Update(riot, 2.8f));
+        RUNNER_CHECK(squad.IsAdvancing(mover.Self, Player.ID, nest, 2.8f));
+        const auto leave = squad.Update(mover, 2.8f);
+        RUNNER_CHECK(leave && leave->Reason == Tactic::Clear);
+        RUNNER_CHECK(std::abs(leave->Destination[0] - mover.Position[0]) > 1.f);
+
+        squad.Reset();
+        mover.Position = {};
+        mover.Exposed = true;
+        riot.Yaw = 180.f;
+        for (const auto& member : { mover, ordinary, riot })
+            squad.See(member.Self, Player, Corner, 5.f);
+        RUNNER_CHECK(!squad.Update(riot, 5.f));
+        RUNNER_CHECK(!squad.Update(ordinary, 5.f));
+        const auto screen = squad.Update(mover, 5.f);
+        RUNNER_CHECK(screen && screen->Reason == Tactic::Screen && screen->Partner == ordinary.Self);
+        RUNNER_CHECK(screen->Destination[2] < ordinary.Position[2]);
+    }
+
+    /// No marching through a friend, borrowing another team's shield or peeling a scripted arrival away.
+    void Restrictions()
+    {
+        Squad squad;
+        auto mover = Rifleman(2, 0.f, 0.f);
+        auto riot = Rifleman(3, 0.f, -1.f);
+        riot.Shield = true;
+        mover.Exposed = true;
+        squad.See(mover.Self, Player, Corner, 1.f);
+        squad.See(riot.Self, Player, Corner, 1.f);
+        RUNNER_CHECK(!squad.Update(riot, 1.f));
+        RUNNER_CHECK(!squad.Update(mover, 1.f));
+        riot.Position = { 2.f, 0.f, 1.8f };
+        riot.Group = 2;
+        RUNNER_CHECK(!squad.Update(riot, 1.3f));
+        RUNNER_CHECK(!squad.Update(mover, 1.3f));
+        riot.Group = 1;
+        riot.Moving = true;
+        RUNNER_CHECK(!squad.Update(riot, 1.6f));
+        RUNNER_CHECK(!squad.Update(mover, 1.6f));
+        riot.Moving = false;
+        RUNNER_CHECK(!squad.Update(riot, 1.9f));
+        mover.Mobile = false;
+        RUNNER_CHECK(!squad.Update(mover, 1.9f));
+        mover.Mobile = true;
+        mover.Moving = true;
+        RUNNER_CHECK(!squad.Update(mover, 1.9f));
+        mover.Moving = false;
+        squad.Block(mover.Self, Player, 1.9f);
+        RUNNER_CHECK(!squad.Update(mover, 1.9f));
+    }
+
+    /// A learned route determines the direction of a solo response. Different observers keep different memories.
+    void Adapt()
+    {
+        Squad squad;
+        const auto first = Rifleman(64, 0.f, 0.f);
+        const auto second = Rifleman(65, 4.f, 0.f);
+        for (int i = 0; i < 4; ++i)
+            squad.See(first.Self, Player, { (i % 2) * 3.5f, 0.f, 16.f }, i * .5f);
+        squad.See(second.Self, Player, Corner, 1.5f);
+        RUNNER_CHECK(!squad.Update(second, 1.5f));
+        const auto step = squad.Update(first, 1.5f);
+        RUNNER_CHECK(step && step->Reason == Tactic::Route && step->Destination[0] > 2.f);
+        squad.Accepted(first.Self, *step, 1.5f);
+        squad.Reset();
+        RUNNER_CHECK(!squad.Update(first, 1.5f));
+
+        squad.See(first.Self, Player, Corner, 2.f);
+        for (int i = 0; i < 2; ++i)
+        {
+            squad.Block(first.Self, Player, 2.5f + i);
+            squad.See(first.Self, Player, Corner, 3.f + i);
+        }
+        squad.Block(first.Self, Player, 4.25f);
+        const auto peek = squad.Update(first, 4.5f);
+        RUNNER_CHECK(peek && peek->Reason == Tactic::Peek && peek->LastSeen == Corner);
+        RUNNER_CHECK(!squad.Update(first, 7.f));
+    }
+
+    /// Reused slots, even a respawn with exactly the same key, start from no evidence.
+    void Lifetime()
+    {
+        for (unsigned scenario = 0; scenario < 5; ++scenario)
+        {
+            Squad squad;
+            auto watcher = Rifleman(4096, 0.f, 0.f);
+            watcher.Selected = Partner.ID;
+            for (int i = 0; i <= 4; ++i)
+                squad.See(watcher.Self, Partner, Corner, static_cast<float>(i));
+            if (scenario == 0)
+            {
+                const auto step = squad.Update(watcher, 4.f);
+                RUNNER_CHECK(step && step->Reason == Tactic::Hold);
+                continue;
+            }
+            if (scenario == 1)
+                ++watcher.Self.Key;
+            if (scenario == 2)
+                squad.Retire(watcher.Self.ID);
+            if (scenario == 3)
+                squad.Retire(Partner.ID);
+            const Actor next = { Partner.ID, scenario == 4 ? Partner.Key + 1 : Partner.Key };
+            squad.See(watcher.Self, next, Corner, 4.5f);
+            RUNNER_CHECK(!squad.Update(watcher, 4.5f));
+        }
+        // The next occupant might first be seen by somebody else, or only behind a wall.
+        Squad squad;
+        auto stale = Rifleman(128, 0.f, 0.f);
+        stale.Selected = Partner.ID;
+        auto witness = Rifleman(6000, 2.f, 1.f);
+        for (int i = 0; i <= 4; ++i)
+        {
+            squad.See(stale.Self, Partner, Corner, static_cast<float>(i));
+            squad.See(witness.Self, Partner, Corner, static_cast<float>(i));
+        }
+        const auto active = squad.Update(stale, 4.f);
+        RUNNER_CHECK(active);
+        squad.Accepted(stale.Self, *active, 4.f);
+        const black::Vector4 end = { active->Destination[0], active->Destination[1], active->Destination[2], 0.f };
+        RUNNER_CHECK(squad.IsAdvancing(stale.Self, Partner.ID, end, 4.25f));
+        squad.Block(witness.Self, { Partner.ID, 777 }, 4.3f);
+        RUNNER_CHECK(!squad.IsAdvancing(stale.Self, Partner.ID, end, 4.35f));
+        squad.Accepted(stale.Self, *active, 4.4f);
+        squad.See(stale.Self, Partner, Corner, 4.5f);
+        squad.See(Rifleman(6001, 0.f, 0.f).Self, { Partner.ID, 779 }, Corner, 4.6f);
+        RUNNER_CHECK(!squad.IsAdvancing(stale.Self, Partner.ID, end, 4.7f));
+    }
+
+    /// Idle controllers cannot starve an active fight. Even under pressure an evicted history stays forgotten.
+    void Capacity()
+    {
+        Squad squad;
+        auto stale = Rifleman(128, 0.f, 0.f);
+        for (int i = 0; i <= 4; ++i)
+            squad.See(stale.Self, Player, Corner, static_cast<float>(i));
+        for (int i = 1000; i < 1200; ++i)
+            RUNNER_CHECK(!squad.Update(Rifleman(i, 40.f, 0.f), 4.1f));
+        RUNNER_CHECK(squad.Update(stale, 4.25f));
+        for (int i = 1000; i < 1200; ++i)
+            squad.See(Rifleman(i, 1.f, 0.f).Self, Player, Corner, 4.3f);
+        squad.See(stale.Self, Player, Corner, 5.f);
+        RUNNER_CHECK(!squad.Update(stale, 5.f));
+
+        // A single selected target remains learnable among more than four visible opponents.
+        squad.Reset();
+        for (int i = 0; i <= 3; ++i)
+        {
+            const float now = static_cast<float>(i);
+            squad.See(stale.Self, Player, Corner, now);
+            const auto step = squad.Update(stale, now);
+            if (i < 3)
+                RUNNER_CHECK(!step);
+            else
+                RUNNER_CHECK(step && step->Reason == Tactic::Hold);
+            for (int n = 1; n <= 12; ++n)
+                squad.See(stale.Self, { n, 0 }, Corner, now + n * .02f);
+        }
+    }
+
+    const Suite Sight(BRUNNER_TEST_NAME, "sight", Evidence);         ///< Confirmed visual evidence only.
+    const Suite Repeat(BRUNNER_TEST_NAME, "corner", Corners);        ///< Position and identity at a peek.
+    const Suite Direction(BRUNNER_TEST_NAME, "route", Routes);       ///< Directed crossings.
+    const Suite Flank(BRUNNER_TEST_NAME, "support", Support);        ///< Cooperative firing and movement.
+    const Suite Strafe(BRUNNER_TEST_NAME, "moving", MovingFire);     ///< Active fire during movement.
+    const Suite Cover(BRUNNER_TEST_NAME, "cover", Shields);          ///< Prefer a facing shield and resume combat.
+    const Suite Geometry(BRUNNER_TEST_NAME, "limits", Restrictions); ///< Safety constraints.
+    const Suite Habits(BRUNNER_TEST_NAME, "responses", Adapt);       ///< Learned patterns influence real decisions.
+    const Suite Identity(BRUNNER_TEST_NAME, "lifetime", Lifetime);   ///< Pool pressure, deaths and reused slots.
+    const Suite Priority(BRUNNER_TEST_NAME, "capacity", Capacity);   ///< Evict inactive members first.
+}

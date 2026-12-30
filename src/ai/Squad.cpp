@@ -1,0 +1,369 @@
+#include <gameplay/ai/Squad.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <numbers>
+
+namespace gameplay::ai
+{
+    namespace
+    {
+        using black::Vector3;
+
+        /// @param a First point.
+        /// @param b Second point.
+        /// @return Displacement on the ground plane from b to a.
+        Vector3 Difference(const Vector3& a, const Vector3& b) noexcept
+        {
+            return { a[0] - b[0], 0.f, a[2] - b[2] };
+        }
+
+        /// @param a First horizontal displacement.
+        /// @param b Second horizontal displacement.
+        /// @return Dot product in the ground plane.
+        float Dot(const Vector3& a, const Vector3& b) noexcept
+        {
+            return a[0] * b[0] + a[2] * b[2];
+        }
+
+        /// @param delta Horizontal displacement.
+        /// @return Unit vector, or zero when the points coincide.
+        Vector3 Direction(const Vector3& delta) noexcept
+        {
+            const float distance = std::sqrt(Dot(delta, delta));
+            if (distance < .01f)
+                return {};
+            return { delta[0] / distance, 0.f, delta[2] / distance };
+        }
+
+        /// @param from Starting position.
+        /// @param along Unit direction on the ground plane.
+        /// @param distance Metres to move.
+        /// @return New position at the original height.
+        Vector3 Offset(const Vector3& from, const Vector3& along, float distance) noexcept
+        {
+            return { from[0] + along[0] * distance, from[1], from[2] + along[2] * distance };
+        }
+
+        /// @param other Soldier offering protection.
+        /// @param point Last observed opponent position.
+        /// @return Whether the shield's front is between the opponent and the soldier.
+        bool IsFacing(const Soldier& other, const Vector3& point) noexcept
+        {
+            const float radians = other.Yaw * (std::numbers::pi_v<float> / 180.f);
+            return Dot({ std::sin(radians), 0.f, std::cos(radians) }, Direction(Difference(point, other.Position))) >= .75f;
+        }
+    }
+
+    Contact* Squad::Member::Find(std::int32_t id) noexcept
+    {
+        for (auto& contact : Contacts)
+            if (contact.GetTarget().ID == id)
+                return &contact;
+        return nullptr;
+    }
+
+    Squad::Member& Squad::Get(Actor soldier, float now) noexcept
+    {
+        auto* oldest = &members.front();
+        for (auto& member : members)
+        {
+            if (member.State.Self.ID == soldier.ID)
+            {
+                if (member.State.Self == soldier && now >= member.Updated)
+                    return member;
+                oldest = &member;
+                break;
+            }
+            if (member.Retain < oldest->Retain)
+                oldest = &member;
+        }
+        *oldest = {};
+        oldest->State.Self = soldier;
+        return *oldest;
+    }
+
+    void Squad::See(Actor observer, Actor target, const Vector3& point, float now) noexcept
+    {
+        if (observer.ID < 0 || target.ID < 0 || observer.ID == target.ID || !std::isfinite(now) || now < 0.f)
+            return;
+        auto& self = Get(observer, now);
+        auto* contact = self.Find(target.ID);
+        if (!contact)
+        {
+            // A different observer may be the first to see the new occupant of a reused slot.
+            for (auto& member : members)
+                if (const auto* prior = member.Find(target.ID))
+                {
+                    if (prior->GetTarget() != target)
+                        Retire(target.ID);
+                    break;
+                }
+            // A crowd passing through the field of view must not erase the selected opponent.
+            contact = &*std::ranges::min_element(self.Contacts, {}, [selected = self.State.Selected](const Contact& previous)
+            {
+                if (selected >= 0 && previous.GetTarget().ID == selected)
+                    return std::numeric_limits<float>::max();
+                return previous.GetTime();
+            });
+        }
+        else if (contact->GetTarget() != target)
+            Retire(target.ID);
+        contact->See(target, point, now);
+        self.Retain = std::max(self.Retain, now + Contact::Pursuit);
+    }
+
+    void Squad::Block(Actor observer, Actor target, float now) noexcept
+    {
+        if (observer.ID < 0 || target.ID < 0)
+            return;
+        for (auto& member : members)
+            if (member.State.Self == observer)
+            {
+                auto* contact = member.Find(target.ID);
+                if (contact && contact->GetTarget() != target)
+                    Retire(target.ID);
+                else if (contact)
+                {
+                    contact->Block(now);
+                    // The next squadmate may think before this observer does.
+                    if (member.Target == target && !contact->IsVisible(now))
+                    {
+                        member.Target = {};
+                        member.Fired = -1.f;
+                    }
+                }
+                return;
+            }
+    }
+
+    void Squad::Retire(std::int32_t id) noexcept
+    {
+        if (id < 0)
+            return;
+        for (auto& member : members)
+        {
+            if (member.State.Self.ID < 0)
+                continue;
+            if (member.State.Self.ID == id)
+            {
+                member = {};
+                continue;
+            }
+            if (member.Opponent == id || member.Cover.ID == id)
+            {
+                member.Opponent = -1;
+                member.Reserved = 0.f;
+                member.Cover = {};
+            }
+            if (member.Target.ID == id)
+            {
+                member.Target = {};
+                member.Fired = -1.f;
+            }
+            if (auto* contact = member.Find(id))
+                *contact = {};
+        }
+    }
+
+    void Squad::Reset() noexcept
+    {
+        members.fill({});
+    }
+
+    std::optional<Step> Squad::Update(const Soldier& soldier, float now) noexcept
+    {
+        if (soldier.Self.ID < 0 || !std::isfinite(now) || now < 0.f || !std::ranges::all_of(soldier.Position, [](float n)
+        {
+            return std::isfinite(n);
+        }))
+            return {};
+        auto& self = Get(soldier.Self, now);
+        self.State = soldier;
+        self.Updated = now;
+        self.Retain = std::max(self.Retain, now);
+        if (self.Opponent >= 0 && (!soldier.Mobile || soldier.Selected != self.Opponent))
+        {
+            self.Opponent = -1;
+            self.Reserved = 0.f;
+            self.Cover = {};
+        }
+        auto* sight = soldier.Selected >= 0 ? self.Find(soldier.Selected) : nullptr;
+        const auto target = sight && sight->IsVisible(now) ? sight->GetTarget() : Actor{};
+        if (self.Target != target)
+        {
+            self.Target = target;
+            self.Fired = -1.f;
+        }
+        if (target.ID >= 0 && soldier.Firing)
+            self.Fired = now;
+        if (!sight || !soldier.Mobile || soldier.Moving || soldier.Shield || now < self.Consider)
+            return {};
+        const auto habit = sight->GetPattern(now);
+        if (target.ID < 0 && habit != Habit::Peek)
+            return {};
+
+        // Keep probing independent of frame rate. A rejected move makes no reservation.
+        self.Consider = now + .25f;
+        const auto step = Plan(self, *sight, habit);
+        if (step)
+            self.Consider = now + .65f;
+        return step;
+    }
+
+    void Squad::Accepted(Actor soldier, const Step& step, float now) noexcept
+    {
+        if (soldier.ID < 0 || !std::isfinite(now) || now < 0.f)
+            return;
+        auto& self = Get(soldier, now);
+        const auto delta = Difference(step.Destination, self.State.Position);
+        self.Reserved = now + std::clamp(.75f + std::sqrt(Dot(delta, delta)) / 1.65f, 1.8f, 2.8f);
+        self.Retain = std::max(self.Retain, self.Reserved);
+        self.Opponent = self.State.Selected;
+        self.Destination = step.Destination;
+        self.Consider = now + 4.5f;
+        self.Cover = {};
+        if (step.Reason == Tactic::Shield || step.Reason == Tactic::Screen)
+        {
+            self.Cover = step.Partner;
+            // Reconsider the firing lane shortly before BLACK resumes its return to the post.
+            self.Consider = self.Reserved - .4f;
+            self.Exit = now + 4.f;
+        }
+    }
+
+    bool Squad::IsAdvancing(Actor soldier, std::int32_t target, const black::Vector4& destination, float now) const noexcept
+    {
+        if (soldier.ID < 0 || target < 0)
+            return false;
+        for (const auto& member : members)
+            if (member.State.Self == soldier)
+                return member.Opponent == target && now >= member.Updated && now < member.Reserved &&
+                       member.Destination[0] == destination[0] && member.Destination[1] == destination[1] && member.Destination[2] == destination[2];
+        return false;
+    }
+
+    bool Squad::IsClear(const Member& self, const Vector3& end) const noexcept
+    {
+        const auto& from = self.State.Position;
+        const auto delta = Difference(end, from);
+        const float length = Dot(delta, delta);
+        if (!(length >= .65f * .65f && length <= 3.4f * 3.4f))
+            return false;
+        for (const auto& other : members)
+        {
+            if (&other == &self || other.Updated < 0.f || self.Updated - other.Updated > .2f ||
+                std::abs(other.State.Position[1] - from[1]) > 1.2f)
+                continue;
+            const auto gap = Difference(other.State.Position, from);
+            const float t = std::clamp(Dot(gap, delta) / length, 0.f, 1.f);
+            const auto separation = Offset(gap, delta, -t);
+            if (Dot(separation, separation) < .8f * .8f)
+                return false;
+        }
+        return true;
+    }
+
+    std::optional<Step> Squad::Plan(const Member& self, const Contact& sight, Habit habit) const noexcept
+    {
+        const auto& soldier = self.State;
+        const auto& from = soldier.Position;
+        const auto& point = sight.GetPosition();
+        const auto distance = Difference(point, from);
+        if (Dot(distance, distance) < 5.f * 5.f || Dot(distance, distance) > 45.f * 45.f)
+            return {};
+
+        const float now = self.Updated;
+        const auto ahead = Direction(distance);
+        const Vector3 right = { ahead[2], 0.f, -ahead[0] };
+        const Soldier* shooter = nullptr;
+        float nearest = 14.f * 14.f;
+        std::optional<Step> cover;
+        float cost = 0.f;
+        bool emerge = false;
+        for (const auto& other : members)
+        {
+            const auto& ally = other.State;
+            if (&other == &self || other.Updated < 0.f || now - other.Updated > .2f ||
+                ally.Group != soldier.Group || std::abs(ally.Position[1] - from[1]) > 1.2f)
+                continue;
+            const auto gap = Difference(ally.Position, from);
+            const float range = Dot(gap, gap);
+            if (range > 14.f * 14.f)
+                continue;
+            if (now < other.Reserved)
+                return {};
+            if (self.Cover == ally.Self && now <= self.Exit && range < 2.4f * 2.4f && Dot(gap, ahead) > 0.f && std::abs(Dot(gap, right)) < .8f)
+                emerge = true;
+            if (other.Target != sight.GetTarget() || (ally.Exposed && !ally.Shield))
+                continue;
+            // A moving rifle can still support a flank while firing. Only a stationary one makes cover.
+            const bool covering = !ally.Exposed && other.Fired >= 0.f && now - other.Fired < 1.f && (!ally.Moving || ally.Firing);
+            if (covering && range < nearest)
+            {
+                shooter = &ally;
+                nearest = range;
+            }
+            const bool shield = ally.Shield && IsFacing(ally, point);
+            if (ally.Moving || range > 4.5f * 4.5f || std::abs(ally.Position[1] - from[1]) > .45f ||
+                (!shield && (!soldier.Exposed || !covering)) || (ally.Shield && !shield) ||
+                (!soldier.Exposed && (soldier.Firing || habit == Habit::Route || habit == Habit::Peek || now < self.Exit)))
+                continue;
+
+            // Line up behind the chest or shield, never through the ally. Prefer an intact shield.
+            auto end = Offset(ally.Position, Direction(Difference(ally.Position, point)), 1.2f);
+            end[1] = from[1];
+            const auto delta = Difference(end, from);
+            const float effort = Dot(delta, delta) + (shield ? 0.f : 12.f);
+            if ((!cover || effort < cost) && IsClear(self, end))
+            {
+                cover = { shield ? Tactic::Shield : Tactic::Screen, end, point, ally.Self, {} };
+                cost = effort;
+            }
+        }
+
+        if (now < self.Reserved && (!emerge || soldier.Exposed))
+            return {};
+        if (cover)
+            return cover;
+        if (soldier.Exposed || (!emerge && !shooter && habit == Habit::None))
+            return {};
+
+        // Spread away from the gun keeping pressure on the target. A witnessed route instead
+        // suggests which side to cut off. A repeated peek can be challenged during a brief absence.
+        float side = (soldier.Self.ID & 1) ? 1.f : -1.f;
+        if (shooter)
+            side = std::copysign(1.f, Dot(right, Difference(from, shooter->Position)));
+        Tactic reason = Tactic::Flank;
+        if (emerge)
+            reason = Tactic::Clear;
+        else if (habit == Habit::Peek)
+            reason = Tactic::Peek;
+        else if (habit == Habit::Hold)
+            reason = Tactic::Hold;
+        else if (habit == Habit::Route)
+        {
+            reason = Tactic::Route;
+            const float across = Dot(sight.GetTravel(), right);
+            if (std::abs(across) > .6f)
+                side = std::copysign(1.f, across);
+        }
+
+        const float width = emerge ? 1.4f : 2.2f;
+        const bool pressing = !emerge && habit != Habit::None;
+        const auto origin = Offset(from, ahead, pressing ? 1.1f : .35f);
+        auto end = Offset(origin, right, side * (pressing ? 3.f : width));
+        auto alternate = Offset(origin, right, side * 1.55f);
+        if (reason == Tactic::Clear || (!shooter && reason != Tactic::Route))
+            alternate = Offset(origin, right, -side * width);
+        const bool primary = IsClear(self, end);
+        const bool second = IsClear(self, alternate);
+        if (!primary && !second)
+            return {};
+        Step step = { reason, primary ? end : alternate, point, shooter ? shooter->Self : Actor{}, {} };
+        if (primary && second)
+            step.Alternate = alternate;
+        return step;
+    }
+}

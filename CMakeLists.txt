@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.8.90 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.8.91 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
@@ -11,6 +11,8 @@ foundry_mods_dir(mods)
 set(package "${mods}/gameplay-enhancements")
 
 add_library(gameplay OBJECT
+    src/ai/Contact.cpp
+    src/ai/Squad.cpp
     src/AK47Sight.cpp
     src/Air.cpp
     src/Completion.cpp
@@ -51,6 +53,7 @@ endif()
 
 add_library(GameplayEnhancements SHARED
     src/Mod.cpp
+    src/ai/SquadTactics.cpp
     src/network/CampaignRules.cpp
     src/WeaponSettings.cpp
     src/WeaponRewards.cpp
@@ -122,6 +125,7 @@ if(GAMEPLAY_BUILD_TESTS)
     brunner_add_test(gameplay-campaign-session tests/CampaignSessionTest.cpp LIBRARIES GameplayEnhancements::SDK)
     brunner_add_test(gameplay-iron-sights tests/IronSightsTest.cpp LIBRARIES GameplayEnhancements::SDK)
     brunner_add_test(gameplay-weapon-rewards tests/WeaponRewardsTest.cpp LIBRARIES GameplayEnhancements::SDK)
+    brunner_add_test(gameplay-squad tests/SquadTest.cpp LIBRARIES GameplayEnhancements::SDK)
     brunner_add_test(gameplay-lean tests/LeanTest.cpp LIBRARIES GameplayEnhancements::SDK)
     brunner_add_test(gameplay-gold-material tests/GoldMaterialTest.cpp
         LIBRARIES GameplayEnhancements::SDK
