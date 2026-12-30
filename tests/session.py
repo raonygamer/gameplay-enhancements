@@ -22,11 +22,11 @@ def preferences(client):
     return json.loads(path.read_text())["gameplay-enhancements"]
 
 
-def start_insane(host, mission=None):
+def start_insane(host, mission=None, *, initial=True):
     """Select INSANE from the saved difficulty. Subsequent missions retain this choice."""
     from lobby import press
     from progression import page
-    if not mission:
+    if initial:
         # Configured hosts are already in the room after profile selection.
         assert host.probe()["slot"] == 0
         press(host, "Return")
@@ -39,7 +39,7 @@ def start_insane(host, mission=None):
     press(host, "Return")
     host.wait(lambda: page(host) == "Difficulty", "show difficulty select")
     time.sleep(2.7)
-    if not mission:
+    if initial:
         press(host, *(["Down"] * (4 - host.party.difficulty_focus)))
     press(host, "Return")
     host.logged("insane: start mission=" + (str(mission) if mission is not None else ""), 6)
@@ -205,7 +205,7 @@ def campaign(party, host):
     guest = party.add("Guest", settings=settings(False))
     guest.boot()
     for mission in range(8):
-        start_insane(host, mission)
+        start_insane(host, mission, initial=mission == 0)
         guest.wait(lambda: guest.lines().count("multiplayer: restored ") > mission, "receive this level", 60)
         assert guest.call("player", action="invulnerable", enabled=True).get("ok")
         ready(host, guest)
@@ -376,6 +376,17 @@ def run(party, case, host_profiles=None):
     if case in ("dedicated", "dedicated-lean"):
         dedicated(party, case == "dedicated-lean")
         return
+    if case == "checkpoint":
+        from tivliz import checkpoint
+        original = party.profiles
+        party.profiles = host_profiles or original
+        host = party.add("Host", host=True, settings=settings(False),
+                         rules={"infinite_ammo": True, "m16a2": True, "exclusive_pickups": False})
+        party.profiles = original
+        host.boot()
+        start_insane(host, 4)
+        checkpoint(party, host, settings(True))
+        return
     finite = case not in ("silver", "unlimited")
     local = settings(finite)
     local["golden_textures"] = case == "gold"
@@ -470,7 +481,7 @@ def main():
     difficulties = ("easy", "normal", "hard", "black-ops")
     parser.add_argument("--difficulty-focus", choices=difficulties, default="black-ops", help="initially selected difficulty in this profile")
     parser.add_argument("--case", choices=("solo", "finite", "gold", "silver", "insane", "incoming", "treatment", "mismatch",
-                                           "campaign", "seats", "reserve-gap", "dedicated", "lean", "dedicated-lean", "silver-finite", "unlimited"), required=True)
+                                           "campaign", "checkpoint", "seats", "reserve-gap", "dedicated", "lean", "dedicated-lean", "silver-finite", "unlimited"), required=True)
     args = parser.parse_args()
     if not __debug__:
         parser.error("run with Python assertions enabled")
