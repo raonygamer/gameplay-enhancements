@@ -81,6 +81,7 @@ namespace gameplay::network
         auto next = directory.FindService(Service);
         if (context && next && context.GetID() == next.GetID())
             return;
+        poses.Reset();
         inputs.Reset();
         requests.Reset();
         replies.Reset();
@@ -100,22 +101,25 @@ namespace gameplay::network
                 Refresh();
             Receive(message, peer);
         };
-        auto input = context.GetPacketListener().Register<MovementInput>(owner, [this](const MovementInput& message, const net::Connection& peer, net::Transport via)
+        const auto realtime = [this](const auto& message, const net::Connection& peer, net::Transport via)
         {
             if (peer.IsLocal() || !peer.IsConnected() || via != InputPath(peer))
                 return;
             if (context.GetProperties() != admission)
                 Refresh();
             Receive(message, peer);
-        });
+        };
+        auto input = context.GetPacketListener().Register<MovementInput>(owner, realtime);
+        auto pose = context.GetPacketListener().Register<LeanBatch>(owner, realtime);
         auto request = context.GetPacketListener().Register<LoadoutRequest>(owner, listen);
         auto reply = context.GetPacketListener().Register<LoadoutReply>(owner, listen);
-        if (!request || !reply || !input)
+        if (!request || !reply || !input || !pose)
         {
             foundry::Logger::Error("gameplay: cannot register the campaign packets");
             context = {};
             return;
         }
+        poses = std::move(*pose);
         inputs = std::move(*input);
         requests = std::move(*request);
         replies = std::move(*reply);
@@ -124,6 +128,7 @@ namespace gameplay::network
 
     void CampaignRules::DropRoute() noexcept
     {
+        postures.Reset();
         server.reset();
         received.reset();
         queued = false;
@@ -258,6 +263,32 @@ namespace gameplay::network
         }
     }
 
+    void CampaignRules::Receive(const LeanBatch& batch, const foundry::network::Connection& peer)
+    {
+        if (!server || !following || server->GetID() != peer.GetID() || !queued || deadline || !received || !equipped ||
+            ticket != batch.Ticket || equipped->Weapons != Finish::Insane)
+            return;
+        postures.Receive(batch, Clock::now());
+    }
+
+    void CampaignRules::SendPostures(LeanBatch& batch)
+    {
+        if (!hosting || !published || published->Weapons != Finish::Insane || !batch.Count)
+            return;
+        if (!++poseSerial)
+            ++poseSerial;
+        batch.Serial = poseSerial;
+        for (auto& recipient : recipients)
+        {
+            if (!recipient.Ticket || recipient.Pending || !recipient.Peer.IsConnected())
+                continue;
+            batch.Ticket = recipient.Ticket;
+            // Each moving actor is refreshed independently. Never stall the simulation
+            // for a dropped visual sample or schedule a retry behind newer poses.
+            static_cast<void>(recipient.Peer.Send(batch, InputPath(recipient.Peer)));
+        }
+    }
+
     void CampaignRules::SendMovement(std::int8_t side, bool run, Clock::time_point now)
     {
         if (!server || !received || !equipped || deadline || !queued || (side == lastSide && lastRun == run && ((!side && !run && !releases) || now < nextMovement)))
@@ -314,6 +345,7 @@ namespace gameplay::network
 
     void CampaignRules::Request(Mission mission) noexcept
     {
+        postures.Reset();
         movementSerial = 0;
         nextMovement = {};
         releases = 0;

@@ -1,5 +1,6 @@
 #include <gameplay/network/Loadout.hpp>
 #include <gameplay/network/MovementInput.hpp>
+#include <gameplay/network/SoldierLean.hpp>
 
 #include <runner/tests/Suite.hpp>
 
@@ -20,6 +21,65 @@ namespace
     {
         const auto view = PacketView::Parse(bytes);
         return view && packet.Read(*view);
+    }
+
+    /// @return Whether a sparse batch survives the wire and never binds to a recycled actor.
+    bool Poses()
+    {
+        using namespace std::chrono_literals;
+        constexpr auto Reach = gameplay::LeanPose::Reach;
+        constexpr std::uint64_t Key = 0xAB00000001ull;
+        constexpr black::Vector3 Centre{};
+        constexpr auto Start = PacketView::HeaderSize;
+        std::array<std::uint8_t, Start + 9 + 10 * LeanBatch::Limit> buffer{};
+        auto stream = foundry::io::MemoryStream::Writable(buffer);
+        Packet::Writer writer(stream);
+        LeanBatch batch;
+        batch.Ticket = 2;
+        batch.Serial = 0xFFFFFFFFu;
+        if (batch.Write(writer) || SoldierLean::Make(Key, { Reach, 0.f, Reach }).IsValid())
+            return false;
+        for (unsigned i = 0; i < batch.Limit; ++i)
+            batch.Entries[batch.Count++] = SoldierLean::Make(Key + i, { 0.f, 0.f, -Reach });
+        stream.Reset();
+        LeanBatch copy;
+        if (!batch.Write(writer) || stream.GetBytes().size() != buffer.size() || !Decode(copy, buffer) ||
+            copy.Ticket != 2 || copy.Count != batch.Limit || copy.Entries.back().Character != Key + batch.Limit - 1 ||
+            copy.Entries[0].Z != -127 || Decode(copy, stream.GetBytes().first(buffer.size() - 1)))
+            return false;
+        for (const auto count : { 0, 33, 255 })
+        {
+            buffer[Start + 8] = static_cast<std::uint8_t>(count);
+            if (Decode(copy, buffer))
+                return false;
+        }
+        buffer[Start + 8] = batch.Count;
+        buffer.back() = 128;
+        if (Decode(copy, buffer))
+            return false;
+        RemotePoseTable poses;
+        const auto now = RemotePoseTable::Clock::now();
+        poses.Receive(batch, now);
+        if (poses.Step(39, Key, .1f, now) != Centre)
+            return false;
+        // The native index on this machine need not match the sender's.
+        poses.Step(3, Key + 31, .1f, now);
+        poses.Receive(batch, now);
+        const auto half = poses.Step(39, Key, .0425f, now);
+        if (!(half[2] < -.20f && half[2] > -.22f) || poses.Step(3, Key + 31, .1f, now)[2] > -.419f)
+            return false;
+        batch.Serial = 1;
+        batch.Count = 1;
+        batch.Entries[0] = SoldierLean::Make(Key, { Reach, 0.f, 0.f });
+        poses.Receive(batch, now + 50ms);
+        batch.Serial = 0xFFFFFFFFu;
+        batch.Entries[0] = SoldierLean::Make(Key, Centre);
+        poses.Receive(batch, now + 100ms);
+        if (poses.Step(39, Key, 1.f, now + 199ms)[0] < .419f || poses.Step(3, Key + 31, .1f, now + 200ms) != Centre ||
+            poses.Step(39, Key + 1, .1f, now + 201ms) != Centre)
+            return false;
+        poses.Reset();
+        return poses.Step(39, Key, 1.f, now + 210ms) == Centre;
     }
 
     /// @return Zero when all fields are bounded and only valid combinations round-trip.
@@ -154,6 +214,8 @@ namespace
         remote.Receive(command, now + 550ms);
         if (remote.Running(3, now + 551ms))
             return 22;
+        if (!Poses())
+            return 23;
         return 0;
     }
 }

@@ -3,6 +3,7 @@
 #include <gameplay/Export.hpp>
 #include <gameplay/network/Loadout.hpp>
 #include <gameplay/network/MovementInput.hpp>
+#include <gameplay/network/SoldierLean.hpp>
 
 #include <foundry/Network.hpp>
 #include <foundry/events/EventBus.hpp>
@@ -104,6 +105,16 @@ namespace gameplay::network
         /// @return Borrowed server state for this simulation step or null outside an admitted mission.
         RemoteMovement* GetMovement(foundry::Identifier source, std::uint64_t connection) noexcept;
 
+        /// Send visual displacement only to peers admitted to this INSANE load.
+        /// @param batch Active actors or explicit returns to centre. The sender assigns the ticket and serial.
+        void SendPostures(LeanBatch& batch);
+
+        /// @return Guest-only interpolation state. Entries are assigned by local live brain index.
+        RemotePoseTable& GetPostures() noexcept
+        {
+            return postures;
+        }
+
     private:
         /// A reply is bound to a live transport, never a reusable player slot.
         struct Recipient
@@ -143,6 +154,10 @@ namespace gameplay::network
         /// @param peer Direct sender on the current campaign.
         void Receive(const MovementInput& input, const foundry::network::Connection& peer);
 
+        /// @param batch Visual movement supplied by the simulation.
+        /// @param peer Direct sender on the selected campaign.
+        void Receive(const LeanBatch& batch, const foundry::network::Connection& peer);
+
         const foundry::ModIdentity& owner;                                    ///< Original loader identity.
         foundry::network::NetworkContextRegistry& directory;                  ///< Borrowed from the runtime.
         foundry::network::NetworkContext context;                             ///< Weak view of the unique campaign.
@@ -167,6 +182,9 @@ namespace gameplay::network
         std::int8_t lastSide = 0;                                             ///< Last direction submitted for send.
         bool lastRun = false;                                                 ///< Last sprint state submitted for send.
         std::uint8_t releases = 0;                                            ///< Remaining redundant neutral samples after letting go.
+        RemotePoseTable postures;                                             ///< Drawing offsets local to one loaded mission.
+        std::uint32_t poseSerial = 0;                                         ///< Nonzero increasing sequence across all sent groups.
+        foundry::network::Subscription poses;                                 ///< Server-authored posture stream.
         foundry::network::Subscription inputs;                                ///< Guest view control packets.
         foundry::network::Subscription requests;                              ///< Typed request listener.
         foundry::network::Subscription replies;                               ///< Typed response listener.

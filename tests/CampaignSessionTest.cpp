@@ -151,6 +151,23 @@ namespace
         if (!input() || host.Rules->GetMovement({}, guestID) || host.Rules->GetMovement(host.Room().GetID(), guestID + 1) ||
             guest.Rules->GetMovement(guest.Room().GetID(), serverID))
             return 40;
+        // Only the accepted authority supplies the lean. Remote slots are local-only.
+        auto& poses = guest.Rules->GetPostures();
+        poses.Step(39, 901, 0.f, start);
+        LeanBatch sample;
+        sample.Entries[sample.Count++] = SoldierLean::Make(901, { 0.f, 0.f, gameplay::LeanPose::Reach });
+        guest.Rules->SendPostures(sample);
+        if (sample.Serial || sample.Ticket)
+            return 61;
+        if (!until([&]
+        {
+            host.Rules->SendPostures(sample);
+            return poses.Step(39, 901, .1f, CampaignRules::Clock::now())[2] > .419f;
+        }))
+            return 59;
+        if (!sample.Ticket || !sample.Serial || poses.Step(39, 902, .1f, CampaignRules::Clock::now()) != black::Vector3{})
+            return 60;
+
         // The player is stable across deployments. Body slots and connections can be reused.
         foundry::game::PlayerBodyChanged bind;
         bind.Context = host.Room().GetID();

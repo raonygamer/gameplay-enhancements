@@ -17,6 +17,7 @@
 #include <gameplay/WeaponMotion.hpp>
 #include <gameplay/WeaponRewards.hpp>
 #include <gameplay/WeaponSettings.hpp>
+#include <gameplay/ai/SoldierAnimator.hpp>
 #include <gameplay/ai/SquadTactics.hpp>
 #include <gameplay/encounters/EncounterDirector.hpp>
 #include <gameplay/encounters/Veblensk.hpp>
@@ -34,6 +35,7 @@
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/Inventory.hpp>
+#include <foundry/black/MissionObjects.hpp>
 #include <foundry/black/Profile.hpp>
 #include <foundry/black/ResourceKey.hpp>
 #include <foundry/black/Sound.hpp>
@@ -85,6 +87,7 @@ namespace gameplay
             /// How INSANE fights, where its code matches; without it, INSANE fights as Black Ops.
             std::optional<InsaneCombat> combat;
             std::optional<ai::SquadTactics> tactics;            ///< Enemy movement decisions on the simulation authority.
+            std::optional<ai::SoldierAnimator> poses;           ///< Animation of soldiers around cover.
             std::optional<encounters::Veblensk> veblensk;       ///< Museum breach and opening rifleman.
             std::optional<encounters::EncounterDirector> posts; ///< Additional INSANE posts in all eight missions.
             /// The player's third weapon, where its code matches; without it, INSANE has Black Ops' two.
@@ -250,7 +253,11 @@ namespace gameplay
                     }
                     insane->posts.emplace(context, insane->run, rules);
                     if (ai::SquadTactics::Supported(code))
+                    {
                         insane->tactics.emplace(context, insane->run, rules);
+                        if (black::CharacterPool::Current)
+                            insane->poses.emplace(context, insane->run, *insane->tactics, rules);
+                    }
                     if (IsThirdSlotSupported(code))
                     {
                         insane->slot.emplace(context.Hooks, insane->run, rules);
@@ -279,13 +286,15 @@ namespace gameplay
                 }
             }
 
-            /// Maintains the extra inventory slot and sends only changed host decisions.
+            /// Maintains the extra inventory slot and publishes campaign rules and active poses.
             void UpdateSession()
             {
                 if (insane && insane->slot)
                     insane->slot->FillVacancy();
                 if (rewards)
                     rewards->Update();
+                if (insane && insane->poses)
+                    insane->poses->Update();
             }
 
             /// @return Whether any feature is installed.
