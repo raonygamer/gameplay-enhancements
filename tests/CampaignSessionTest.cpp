@@ -146,10 +146,10 @@ namespace
 
         const auto input = [&]()
         {
-            return host.Rules->GetLean(host.Room().GetID(), guestID);
+            return host.Rules->GetMovement(host.Room().GetID(), guestID);
         };
-        if (!input() || host.Rules->GetLean({}, guestID) || host.Rules->GetLean(host.Room().GetID(), guestID + 1) ||
-            guest.Rules->GetLean(guest.Room().GetID(), serverID))
+        if (!input() || host.Rules->GetMovement({}, guestID) || host.Rules->GetMovement(host.Room().GetID(), guestID + 1) ||
+            guest.Rules->GetMovement(guest.Room().GetID(), serverID))
             return 40;
         // The player is stable across deployments. Body slots and connections can be reused.
         foundry::game::PlayerBodyChanged bind;
@@ -216,7 +216,7 @@ namespace
         host.Events.Publish(view);
         const auto held = [&](std::int8_t side)
         {
-            guest.Rules->SendLean(side, CampaignRules::Clock::now());
+            guest.Rules->SendMovement(side, false, CampaignRules::Clock::now());
             return input()->Direction(7, true, CampaignRules::Clock::now()) == side;
         };
         if (!until([&]
@@ -232,6 +232,15 @@ namespace
             return held(0);
         }))
             return 41;
+        for (const bool run : { true, false })
+        {
+            if (!until([&]
+            {
+                guest.Rules->SendMovement(0, run, CampaignRules::Clock::now());
+                return input()->Running(7, CampaignRules::Clock::now()) == run;
+            }))
+                return 58;
+        }
         input()->Pose.Amount = 1.f;
         auto unlimited = Initial;
         unlimited.Unlimited = true;

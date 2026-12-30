@@ -100,7 +100,7 @@ namespace gameplay::network
                 Refresh();
             Receive(message, peer);
         };
-        auto input = context.GetPacketListener().Register<LeanInput>(owner, [this](const LeanInput& message, const net::Connection& peer, net::Transport via)
+        auto input = context.GetPacketListener().Register<MovementInput>(owner, [this](const MovementInput& message, const net::Connection& peer, net::Transport via)
         {
             if (peer.IsLocal() || !peer.IsConnected() || via != InputPath(peer))
                 return;
@@ -223,7 +223,7 @@ namespace gameplay::network
             {
                 if (recipient.Ticket != request.Ticket)
                 {
-                    recipient.Lean = {};
+                    recipient.Movement = {};
                     recipient.Eye.reset();
                     recipient.Body = {};
                 }
@@ -244,7 +244,7 @@ namespace gameplay::network
         received = reply.Rules;
     }
 
-    void CampaignRules::Receive(const LeanInput& input, const foundry::network::Connection& peer)
+    void CampaignRules::Receive(const MovementInput& input, const foundry::network::Connection& peer)
     {
         if (!hosting || !published)
             return;
@@ -252,30 +252,32 @@ namespace gameplay::network
         {
             if (recipient.Peer.GetID() == peer.GetID() && recipient.Ticket == input.Ticket)
             {
-                recipient.Lean.Receive(input, Clock::now());
+                recipient.Movement.Receive(input, Clock::now());
                 return;
             }
         }
     }
 
-    void CampaignRules::SendLean(std::int8_t side, Clock::time_point now)
+    void CampaignRules::SendMovement(std::int8_t side, bool run, Clock::time_point now)
     {
-        if (!server || !received || !equipped || deadline || !queued || (side == lastLean && ((!side && !releases) || now < nextLean)))
+        if (!server || !received || !equipped || deadline || !queued || (side == lastSide && lastRun == run && ((!side && !run && !releases) || now < nextMovement)))
             return;
-        LeanInput input;
+        MovementInput input;
         input.Ticket = ticket;
-        if (!++leanSerial)
-            ++leanSerial;
-        input.Serial = leanSerial;
+        if (!++movementSerial)
+            ++movementSerial;
+        input.Serial = movementSerial;
         input.Side = side;
+        input.Run = run;
         const auto via = InputPath(*server);
         const bool sent = server->Send(input, via).has_value();
-        if (side)
+        if (side || run)
             releases = via == net::Transport::UDP ? 2 : 1;
         else if (sent && releases)
             --releases;
-        lastLean = side;
-        nextLean = now + RemoteLean::Interval;
+        lastSide = side;
+        lastRun = run;
+        nextMovement = now + RemoteMovement::Interval;
     }
 
     std::uint64_t CampaignRules::GetPlayer(std::uint64_t character, std::int32_t target) const noexcept
@@ -295,10 +297,10 @@ namespace gameplay::network
         return player;
     }
 
-    RemoteLean* CampaignRules::GetLean(foundry::Identifier source, std::uint64_t connection) noexcept
+    RemoteMovement* CampaignRules::GetMovement(foundry::Identifier source, std::uint64_t connection) noexcept
     {
         auto* recipient = FindRecipient(source, connection);
-        return recipient ? &recipient->Lean : nullptr;
+        return recipient ? &recipient->Movement : nullptr;
     }
 
     CampaignRules::Recipient* CampaignRules::FindRecipient(foundry::Identifier source, std::uint64_t connection) noexcept
@@ -312,10 +314,11 @@ namespace gameplay::network
 
     void CampaignRules::Request(Mission mission) noexcept
     {
-        leanSerial = 0;
-        nextLean = {};
+        movementSerial = 0;
+        nextMovement = {};
         releases = 0;
-        lastLean = 0;
+        lastSide = 0;
+        lastRun = false;
         requested = mission;
         attempts = 0;
         received.reset();
@@ -386,7 +389,7 @@ namespace gameplay::network
             if (changed)
                 for (auto& recipient : recipients)
                 {
-                    recipient.Lean = {};
+                    recipient.Movement = {};
                     recipient.Eye.reset();
                     recipient.Body = {};
                 }

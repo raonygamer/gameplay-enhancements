@@ -1,8 +1,8 @@
 #pragma once
 
 #include <gameplay/Export.hpp>
-#include <gameplay/network/LeanInput.hpp>
 #include <gameplay/network/Loadout.hpp>
+#include <gameplay/network/MovementInput.hpp>
 
 #include <foundry/Network.hpp>
 #include <foundry/events/EventBus.hpp>
@@ -93,15 +93,16 @@ namespace gameplay::network
         /// @return Current guest reserve rule, independent of local preferences.
         std::optional<bool> Update(std::optional<Loadout> local, Clock::time_point now);
 
-        /// Sends changes immediately and refreshes a held direction while admitted.
+        /// Sends changes immediately and refreshes a held control while admitted.
         /// @param side Signed local input, zero for release.
+        /// @param run Whether sprint is held for an eligible stride.
         /// @param now Monotonic time for pacing.
-        void SendLean(std::int8_t side, Clock::time_point now);
+        void SendMovement(std::int8_t side, bool run, Clock::time_point now);
 
         /// @param source Context issuing a view callback.
         /// @param connection Direct sender serial in that context.
         /// @return Borrowed server state for this simulation step or null outside an admitted mission.
-        RemoteLean* GetLean(foundry::Identifier source, std::uint64_t connection) noexcept;
+        RemoteMovement* GetMovement(foundry::Identifier source, std::uint64_t connection) noexcept;
 
     private:
         /// A reply is bound to a live transport, never a reusable player slot.
@@ -111,7 +112,7 @@ namespace gameplay::network
             std::uint32_t Ticket = 0;                     ///< Last requested load, zero before the first request.
             bool Pending = false;                         ///< Waiting to queue a reply.
             Clock::time_point Next = {};                  ///< Earliest reply under repeated requests.
-            RemoteLean Lean = {};                         ///< Cleared with this admission and on a fresh load.
+            RemoteMovement Movement = {};                 ///< Cleared with this admission and on a fresh load.
             std::optional<std::array<float, 3>> Eye = {}; ///< Last simulated eye on this load, including lean.
             foundry::game::PlayerBody Body = {};          ///< Optional assignment from the campaign authority.
         };
@@ -140,7 +141,7 @@ namespace gameplay::network
 
         /// @param input Validated button state, never a position or an angle.
         /// @param peer Direct sender on the current campaign.
-        void Receive(const LeanInput& input, const foundry::network::Connection& peer);
+        void Receive(const MovementInput& input, const foundry::network::Connection& peer);
 
         const foundry::ModIdentity& owner;                                    ///< Original loader identity.
         foundry::network::NetworkContextRegistry& directory;                  ///< Borrowed from the runtime.
@@ -161,9 +162,10 @@ namespace gameplay::network
         std::uint32_t attempts = 0;                                           ///< Bounded even when reconnecting outside the loader.
         std::uint32_t ticket = 0;                                             ///< Guest serial, fresh for each load and connection.
         bool queued = false;                                                  ///< TCP accepted the current request.
-        Clock::time_point nextLean{};                                         ///< Next heartbeat while held or retransmitting a release.
-        std::uint32_t leanSerial = 0;                                         ///< Per-request sequence for the input stream.
-        std::int8_t lastLean = 0;                                             ///< Last direction submitted for send.
+        Clock::time_point nextMovement{};                                     ///< Next heartbeat while held or retransmitting a release.
+        std::uint32_t movementSerial = 0;                                     ///< Per-request sequence for the input stream.
+        std::int8_t lastSide = 0;                                             ///< Last direction submitted for send.
+        bool lastRun = false;                                                 ///< Last sprint state submitted for send.
         std::uint8_t releases = 0;                                            ///< Remaining redundant neutral samples after letting go.
         foundry::network::Subscription inputs;                                ///< Guest view control packets.
         foundry::network::Subscription requests;                              ///< Typed request listener.

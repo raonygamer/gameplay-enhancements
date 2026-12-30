@@ -1,4 +1,4 @@
-#include <gameplay/Lean.hpp>
+#include <gameplay/LeanPose.hpp>
 #include <runner/tests/Suite.hpp>
 
 #include <cmath>

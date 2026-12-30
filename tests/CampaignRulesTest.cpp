@@ -1,5 +1,5 @@
-#include <gameplay/network/LeanInput.hpp>
 #include <gameplay/network/Loadout.hpp>
+#include <gameplay/network/MovementInput.hpp>
 
 #include <runner/tests/Suite.hpp>
 
@@ -83,8 +83,8 @@ namespace
         if (!rejects(0, buffer[0] ^ 1) || !rejects(8, 2) || !rejects(Start, 2) || !rejects(Start, 255) ||
             !rejects(Start + 1, 0) || !rejects(Start + 1, 4) || !rejects(Start + 2, 4) || !rejects(Start + 3, 2) || !rejects(Start + 4, 255))
             return 9;
-        LeanInput command;
-        LeanInput decoded;
+        MovementInput command;
+        MovementInput decoded;
         command.Ticket = 2;
         command.Serial = 0xfffffffe;
         for (int side = -2; side <= 2; ++side)
@@ -96,7 +96,7 @@ namespace
             if (command.IsValid())
             {
                 const auto payload = stream.GetBytes();
-                if (payload.size() != PacketView::HeaderSize + 9 || !Decode(decoded, payload) || decoded.Side != side ||
+                if (payload.size() != PacketView::HeaderSize + 10 || !Decode(decoded, payload) || decoded.Side != side ||
                     decoded.Ticket != 2 || decoded.Serial != command.Serial || Decode(decoded, payload.first(payload.size() - 1)))
                     return 11;
                 buffer[payload.size() - 1] = 127;
@@ -106,8 +106,8 @@ namespace
         }
 
         using namespace std::chrono_literals;
-        RemoteLean remote;
-        const auto now = RemoteLean::Clock::now();
+        RemoteMovement remote;
+        const auto now = RemoteMovement::Clock::now();
         command.Side = 1;
         remote.Receive(command, now);
         if (remote.Direction(1, true, now + 30ms) != 1)
@@ -130,6 +130,30 @@ namespace
         remote.Receive(command, now + 290ms);
         if (remote.Direction(2, false, now + 300ms) || remote.Direction(2, true, now + 310ms))
             return 16;
+        command.Side = 0;
+        command.Run = 1;
+        command.Serial = 4;
+        stream.Reset();
+        if (!command.Write(writer) || !Decode(decoded, stream.GetBytes()) || decoded.Run != 1 || decoded.Side)
+            return 17;
+        remote.Receive(decoded, now + 320ms);
+        if (!remote.Running(2, now + 519ms) || remote.Running(2, now + 520ms))
+            return 18;
+        command.Serial = 5;
+        remote.Receive(command, now + 530ms);
+        if (!remote.Running(2, now + 540ms) || remote.Running(3, now + 541ms) || remote.Running(3, now + 542ms))
+            return 19;
+        command.Serial = 6;
+        command.Side = -1;
+        if (command.IsValid())
+            return 20;
+        command.Side = 0;
+        command.Run = 2;
+        if (command.IsValid())
+            return 21;
+        remote.Receive(command, now + 550ms);
+        if (remote.Running(3, now + 551ms))
+            return 22;
         return 0;
     }
 }

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(GameplayEnhancements VERSION 0.8.93 LANGUAGES C CXX)
+project(GameplayEnhancements VERSION 0.8.94 LANGUAGES C CXX)
 
 if(NOT TARGET bFoundry::SDK)
     set(BRUNNER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../bRunner" CACHE PATH "bRunner checkout with bFoundry")
@@ -44,6 +44,7 @@ add_library(gameplay OBJECT
     src/SPAS12World.cpp
     src/SlotOrder.cpp
     src/SniperShot.cpp
+    src/Sprint.cpp
     src/WeaponMotion.cpp)
 target_link_libraries(gameplay PUBLIC bFoundry::SDK)
 target_compile_definitions(gameplay PRIVATE GAMEPLAY_BUILD)
@@ -61,7 +62,7 @@ add_library(GameplayEnhancements SHARED
     src/WeaponSettings.cpp
     src/WeaponRewards.cpp
     src/WeaponMaterials.cpp
-    src/Lean.cpp
+    src/PlayerMovement.cpp
     src/InsaneProgress.cpp
     src/ProgressSave.cpp
     src/InsaneRun.cpp
@@ -131,6 +132,7 @@ if(GAMEPLAY_BUILD_TESTS)
     brunner_add_test(gameplay-weapon-rewards tests/WeaponRewardsTest.cpp LIBRARIES GameplayEnhancements::SDK)
     brunner_add_test(gameplay-squad tests/SquadTest.cpp SOURCES tests/CornerPeekTest.cpp LIBRARIES GameplayEnhancements::SDK)
     brunner_add_test(gameplay-lean tests/LeanTest.cpp LIBRARIES GameplayEnhancements::SDK)
+    brunner_add_test(gameplay-sprint tests/SprintTest.cpp LIBRARIES GameplayEnhancements::SDK)
     brunner_add_test(gameplay-gold-material tests/GoldMaterialTest.cpp
         LIBRARIES GameplayEnhancements::SDK
         ARGUMENT "${CMAKE_CURRENT_SOURCE_DIR}/assets/textures/gold.mask")

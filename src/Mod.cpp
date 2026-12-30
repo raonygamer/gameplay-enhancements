@@ -5,8 +5,8 @@
 #include <gameplay/InsaneProgress.hpp>
 #include <gameplay/InsaneRun.hpp>
 #include <gameplay/IronSights.hpp>
-#include <gameplay/Lean.hpp>
 #include <gameplay/MuzzleFlash.hpp>
+#include <gameplay/PlayerMovement.hpp>
 #include <gameplay/ProgressSave.hpp>
 #include <gameplay/ProjectileSpeed.hpp>
 #include <gameplay/ProjectileTable.hpp>
@@ -236,8 +236,8 @@ namespace gameplay
                 if (black::World::Current && black::WorldHit::Trace)
                 {
                     const bool local = black::Camera::Current && black::Display::Current &&
-                                       foundry::GetRuntime().GetFeatures().GetControls() && foundry::game::Present(code, "lean", Lean::Sites);
-                    lean.emplace(context, rules, local);
+                                       foundry::GetRuntime().GetFeatures().GetControls() && foundry::game::Present(code, "player movement", PlayerMovement::Sites);
+                    movement.emplace(context, rules, controls, local);
                 }
                 if (IsInsaneSupported(code))
                 {
@@ -291,7 +291,7 @@ namespace gameplay
             /// @return Whether any feature is installed.
             bool IsActive() const noexcept
             {
-                return rewards.has_value() || lean.has_value() || insane.has_value() || projectiles.has_value() || sound.has_value() || air.has_value() || crack.has_value() || flash.has_value();
+                return rewards.has_value() || movement.has_value() || insane.has_value() || projectiles.has_value() || sound.has_value() || air.has_value() || crack.has_value() || flash.has_value();
             }
 
         private:
@@ -380,6 +380,8 @@ namespace gameplay
                     const foundry::GPointer<black::MuzzleTransform> root(cpu.GetRegister(bjit::guest::Register::EDI));
                     if (motion.Active())
                         motion.Apply(world->Timer.Time, weapon.GetAddress(), *root);
+                    if (movement)
+                        movement->Carry(*root, weapon->Definition ? weapon->Definition->Name : 0);
                     if (!weapon->Optics || (!(local.Carried.Zoom > 1.f) && weapon->Optics->Zoom != 1.f) ||
                         !controls.Page.IsEnabled(WeaponSettings::Sights) || !weapon->Definition || !local.Rig || !local.Rig->Muzzle)
                     {
@@ -538,7 +540,7 @@ namespace gameplay
             std::optional<ProjectileTable> table;         ///< The weapons' speeds and calibres, where the table reads.
             std::optional<MuzzleFlash> flash;             ///< Weapon flashes where the renderer and draw sites are available.
             network::CampaignRules rules;                 ///< Policies scoped to matching host missions.
-            std::optional<Lean> lean;                     ///< Server view control and local first-person prediction.
+            std::optional<PlayerMovement> movement;       ///< Server view control and local first-person prediction.
             std::optional<Insane> insane;                 ///< INSANE, where its code matches.
             std::optional<WeaponRewards> rewards;         ///< Independent weapon finish and reserve choices.
             std::optional<ProjectileSpeed> projectiles;   ///< Projectile speeds, where their code matches and the table reads.

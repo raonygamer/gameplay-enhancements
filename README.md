@@ -10,13 +10,15 @@ The host chooses the finish, weapon stats, M16A2 and default ammo rule. The fini
 
 On INSANE, each eligible player records the result separately from Black Ops. Players who have yet to unlock the mission can join for practice without earning a clear. The host applies INSANE damage to enemy hits on the squad before BLACK dispatches the impact. The server also runs BLACK’s health pack handler for each guest. The same INSANE hook reduces carried healing for every player and leaves small packs at full strength.
 
-Hold **Q** or **E** while aiming to lean. With bMultiplayer 0.3.56 or later, the server checks cover and fires from the resulting eye position. Bind both actions under **Input**.
+Hold **Shift** or the **right bumper** while moving forward to sprint. Aiming, crouching or using a weapon interrupts the sprint. The camera and weapon follow actual travel, so running into a wall stops the stride. Bind sprint and both lean directions under **Input**.
+
+Hold **Q** or **E** while aiming to lean. With bMultiplayer 0.3.82 or later, the server checks cover and fires from the resulting eye position.
 
 ### Network interface
 
 Gameplay+ discovers the unique `foundry:campaign` service through bFoundry. It uses the provider’s admission, membership and direct connection properties. The [packets](include/gameplay/network/Loadout.hpp) belong to Gameplay+. A guest sends a fresh `gameplay:request_loadout` ticket for each load. Only the admitted server can answer with `gameplay:loadout` for that ticket, level and difficulty. Both packets use the existing ordered TCP connection. The loader yields to BLACK while it waits. While admission settles, the guest retries an unanswered request twice per second. If the server does not answer within ten seconds, the guest starts with rewards disabled.
 
-The [lean packet](include/gameplay/network/LeanInput.hpp) carries a load ticket, a sequence number and one signed button state. Changes go out immediately over UDP, with a refresh every 50 ms while held. A TCP-only provider uses its ordered connection. The server drops stale packets, releases silent controls after 200 ms and runs the same wall traces as the local camera. A deployment or a new load clears the previous pose.
+The [movement packet](include/gameplay/network/MovementInput.hpp) carries a load ticket, a sequence number, a lean direction and a sprint button. The server checks the stance, movement direction and hands before raising the speed limit. Changes go out immediately over UDP, with a refresh every 50 ms while held. A TCP-only provider uses its ordered connection. The server drops stale packets, releases silent controls after 200 ms and runs the same wall traces as the local camera. A deployment or a new load clears the previous pose.
 
 ### Live tests
 
