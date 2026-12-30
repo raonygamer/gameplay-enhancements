@@ -6,6 +6,7 @@
 #include <foundry/Logger.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/Weapon.hpp>
+#include <foundry/fixes/WeaponPool.hpp>
 
 #include <bjit/hook/Manager.hpp>
 
@@ -193,7 +194,7 @@ namespace gameplay
             foundry::Logger::Warn("insane: third weapon unknown name={:016X}", kept->Weapon);
             return;
         }
-        if ((*slots)[0]->ID == number || (*slots)[1]->ID == number || !database->CanCreate(static_cast<std::uint32_t>(number)))
+        if ((*slots)[0]->ID == number || (*slots)[1]->ID == number || !foundry::fixes::WeaponPool::Prepare(*database, static_cast<std::uint32_t>(number)))
             return;
         const foundry::GPointer<black::WeaponInstance> weapon = black::WeaponDatabase::Create(database, character, static_cast<std::uint32_t>(number), 0u);
         if (!weapon)
