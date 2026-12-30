@@ -67,6 +67,8 @@ While one soldier fires, a nearby rifleman who has seen the same opponent can st
 
 Ordinary infantry ease into large turns. Their eyes lead their shoulders and feet. A noise behind them can make them turn, but they need to see the target again and steady their aim before firing. Scripted arrivals, formations and specialist attacks keep their orders.
 
+When a nearby wall blocks their view or their gun, soldiers can lean around its edge for a brief look. They check that the eye and weapon both have room to move. They need a fresh sighting and clear lines from both positions before firing.
+
 Soldiers notice if you hold the same patch for three seconds, reappear twice from behind the same corner or cross the same stretch twice in one direction. A soldier who has seen you peek repeatedly can change angles for up to 1.8 seconds after losing sight of you. Breaking sight interrupts a crossing.
 
 Other squads gain 25% confidence in a habit each time a soldier confirms it for that player, up to 100%. Several soldiers watching the same pass count it once. A new squad still has to see you stand still, emerge from cover or cross open ground before acting. Soldiers keep what they learned until the mission ends. Positions and directions stay with the observer and clear when the area changes.

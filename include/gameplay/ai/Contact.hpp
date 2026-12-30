@@ -28,6 +28,9 @@ namespace gameplay::ai
     class GAMEPLAY_API Contact
     {
     public:
+        /// Allow for BLACK's round-robin sight checks, 16 frames apart in Veblensk.
+        static constexpr float Sight = 1.1f;
+
         /// Longest time a fresh observation can justify a move without another visual check.
         static constexpr float Pursuit = 1.8f;
 
@@ -37,7 +40,9 @@ namespace gameplay::ai
         /// @param point Feet at the sight test.
         /// @param now Simulation time.
         /// @param reports Shared lessons for this player, absent for allied AI and unbound characters.
-        void See(Actor target, const black::Vector3& point, float now, HabitRecord* reports = nullptr) noexcept;
+        /// @param height Height above the feet that BLACK's successful sight ray reached.
+        /// @param moving Whether the observer moved or leaned to get this view.
+        void See(Actor target, const black::Vector3& point, float now, HabitRecord* reports = nullptr, float height = 1.f, bool moving = false) noexcept;
 
         /// Records a failed line of sight without accepting a hidden position.
         ///
@@ -51,6 +56,18 @@ namespace gameplay::ai
         /// @param now Simulation time.
         /// @return Whether this observer recently saw the target and has no contrary evidence.
         bool IsVisible(float now) const noexcept;
+
+        /// @return Time of the first confirmed obstruction, negative when there was none.
+        float GetBlocked() const noexcept
+        {
+            return blocked;
+        }
+
+        /// @return The endpoint of this observer's last successful line of sight.
+        black::Vector3 GetAim() const noexcept
+        {
+            return { last[0], last[1] + heightSeen, last[2] };
+        }
 
         /// @return Occupant seen by the observer.
         Actor GetTarget() const noexcept
@@ -92,6 +109,7 @@ namespace gameplay::ai
         Actor actor;                     ///< Current occupant.
         black::Vector3 last = {};        ///< Last observation.
         float seen = -1.f;               ///< Time of last observation.
+        float heightSeen = 1.f;          ///< Height of the successful ray's endpoint.
         float blocked = -1.f;            ///< First confirmed obstruction since then.
         black::Vector3 post = {};        ///< Centre of the current stationary period.
         float since = -1.f;              ///< Start of that period.
@@ -102,6 +120,7 @@ namespace gameplay::ai
         bool held = false;               ///< Personally verified a stationary position.
         bool returned = false;           ///< Personally witnessed repeated peeks.
         bool crossed = false;            ///< Personally witnessed a repeated route.
+        bool shifted = false;            ///< The last view came from a moving or leaning observer.
         float began = -1.f;              ///< Beginning of the current uninterrupted passage.
         black::Vector3 start = {};       ///< Current uninterrupted passage.
         std::array<Passage, 4> passages; ///< Recent crossings in either direction.

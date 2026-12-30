@@ -53,7 +53,7 @@ namespace gameplay
     {
         const auto& side = view.Right.Direction;
         const float distance = std::copysign(std::abs(Amount) * Reach + Margin, Amount);
-        return { distance * (aligned ? tangent[0] : -side[0]), -std::abs(distance) * .14f, distance * (aligned ? tangent[2] : -side[2]) };
+        return { distance * (aligned ? tangent[0] : -side[0]), -std::abs(distance) * Drop, distance * (aligned ? tangent[2] : -side[2]) };
     }
 
     void LeanPose::Apply(black::CameraMatrix& view, const black::Vector3& sweep, float fraction) noexcept

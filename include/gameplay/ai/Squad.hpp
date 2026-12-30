@@ -1,9 +1,11 @@
 #pragma once
 
-#include <gameplay/ai/Contact.hpp>
+#include <gameplay/ai/CornerPeek.hpp>
 #include <gameplay/ai/Reaction.hpp>
 
+#include <memory>
 #include <optional>
+#include <vector>
 
 namespace gameplay::ai
 {
@@ -64,11 +66,20 @@ namespace gameplay::ai
     class GAMEPLAY_API Squad
     {
     public:
+        /// Starts with local storage. Active firefights can acquire more stable pages.
+        Squad() = default;
+
+        /// A simulation owns one roster.
+        Squad(const Squad&) = delete;
+        /// A simulation owns one roster.
+        Squad& operator=(const Squad&) = delete;
+
         /// @param observer Soldier whose sight was tested.
         /// @param target Character seen.
         /// @param point Position at that instant.
         /// @param now Simulation seconds.
-        void See(Actor observer, Actor target, const black::Vector3& point, float now) noexcept;
+        /// @param height Vertical offset of the successful ray's endpoint from the feet.
+        void See(Actor observer, Actor target, const black::Vector3& point, float now, float height = 1.f) noexcept;
 
         /// @param observer Soldier whose sight was tested.
         /// @param target Character obscured by scenery.
@@ -96,6 +107,22 @@ namespace gameplay::ai
         /// @return Whether to leave BLACK's trigger decision alone.
         bool Turn(const Soldier& soldier, const Reaction::Angles& before, Reaction::Angles& after, float desired, float now, float delta) noexcept;
 
+        /// Retains a controller's own unshifted gaze origin for the next decision.
+        ///
+        /// @param soldier Observer at the start of a sight test.
+        /// @param eye Native gaze origin before applying the current lean.
+        /// @param now Simulation time.
+        /// @return Signed fraction of full reach to apply to this gaze.
+        float SetEye(Actor soldier, const black::Vector3& eye, float now) noexcept;
+
+        /// @param soldier Current infantry controller, before requesting a move.
+        /// @param view Weapon origin and direction of a right lean, absent without a valid pose.
+        /// @param world Collision probes for the active area.
+        /// @param now Simulation time.
+        /// @param delta Elapsed simulation seconds.
+        /// @return Whether a peek started and whether it is safe to allow the native trigger.
+        CornerPeek::Decision Peek(const Soldier& soldier, const std::optional<CornerPeek::View>& view, CoverProbe& world, float now, float delta);
+
         /// Records the controller's status and considers a coordinated step.
         ///
         /// @param soldier State after BLACK's own firing decision.
@@ -120,8 +147,10 @@ namespace gameplay::ai
         bool IsAdvancing(Actor soldier, std::int32_t target, const black::Vector4& destination, float now) const noexcept;
 
         /// @param soldier Controller and spawn being animated.
-        /// @return Signed lean fraction for the current occupant, or zero when absent.
-        float GetLean(Actor soldier) const noexcept;
+        /// @param target Currently selected target index.
+        /// @param now Simulation seconds.
+        /// @return Signed lean fraction for this occupant and target, or zero when stale.
+        float GetLean(Actor soldier, std::int32_t target, float now) const noexcept;
 
     private:
         /// Location-free history for a human admission, independent of their current character.
@@ -152,17 +181,26 @@ namespace gameplay::ai
             float Consider = 0.f;            ///< Earliest time to request another probe.
             float Reserved = 0.f;            ///< Until when nearby teammates should cover this move.
             float Exit = 0.f;                ///< Latest time to step back out from cover.
-            float Lean = 0.f;                ///< Signed lateral reach at the current simulation step.
+            CornerPeek Posture;              ///< Brief peek from a newly obstructed firing position.
 
             /// @param id Target index selected by the game.
             /// @return Borrowed history, or null for an unobserved target.
             Contact* Find(std::int32_t id) noexcept;
         };
 
+        /// @return Mutable slots from the pages in use this scene.
+        auto Members() noexcept;
+
+        /// @return Read-only slots from the pages in use this scene.
+        auto Members() const noexcept;
+
+        /// Release live slots, retaining allocated pages for subsequent use.
+        void ClearObservers() noexcept;
+
         /// @param soldier Identity to look up or add.
         /// @param now Simulation seconds.
-        /// @return Local history for that soldier.
-        Member& Get(Actor soldier, float now) noexcept;
+        /// @return Local history, or null if growth failed while all slots were in use.
+        Member* Get(Actor soldier, float now) noexcept;
 
         /// Checks teammates along the entire step, including its endpoint.
         ///
@@ -177,9 +215,13 @@ namespace gameplay::ai
         /// @return A position behind a teammate or a different firing angle.
         std::optional<Step> Plan(const Member& self, const Contact& sight, Habit habit) const noexcept;
 
-        /// Local memory budget, independent of the game's pool size and the range of targeting indices.
-        std::array<Member, 64> members;
-        std::array<Knowledge, 128> players; ///< Bounded separately from the number of current observers.
-        std::uint64_t observations = 0;     ///< Access order for the current mission.
+        /// Stable storage sized independently of the game's native targeting indices.
+        using Page = std::array<Member, 64>;
+        Page first;                               ///< No allocation during ordinary encounters.
+        std::vector<std::unique_ptr<Page>> pages; ///< Additional slots at the simultaneous observer high-water mark.
+        std::size_t used = 0;                     ///< Number of additional pages used this scene.
+        float retry = 0.f;                        ///< Earliest new growth attempt after allocation failure.
+        std::array<Knowledge, 128> players;       ///< Bounded separately from the number of current observers.
+        std::uint64_t observations = 0;           ///< Access order for the current mission.
     };
 }

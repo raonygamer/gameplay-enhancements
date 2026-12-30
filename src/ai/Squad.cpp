@@ -5,7 +5,9 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <new>
 #include <numbers>
+#include <ranges>
 
 namespace gameplay::ai
 {
@@ -93,24 +95,70 @@ namespace gameplay::ai
         return nullptr;
     }
 
-    Squad::Member& Squad::Get(Actor soldier, float now) noexcept
+    auto Squad::Members() noexcept
     {
-        auto* oldest = &members.front();
-        for (auto& member : members)
+        return std::views::iota(std::size_t{}, used + 1) | std::views::transform([this](std::size_t page) -> Page&
+        {
+            return page ? *pages[page - 1] : first;
+        }) | std::views::join;
+    }
+
+    auto Squad::Members() const noexcept
+    {
+        return std::views::iota(std::size_t{}, used + 1) | std::views::transform([this](std::size_t page) -> const Page&
+        {
+            return page ? *pages[page - 1] : first;
+        }) | std::views::join;
+    }
+
+    void Squad::ClearObservers() noexcept
+    {
+        for (auto& member : Members())
+            member = {};
+        used = 0;
+        retry = 0.f;
+    }
+
+    Squad::Member* Squad::Get(Actor soldier, float now) noexcept
+    {
+        auto* oldest = &first.front();
+        for (auto& member : Members())
         {
             if (member.State.Self.ID == soldier.ID)
             {
                 if (member.State.Self == soldier && now >= member.Updated)
-                    return member;
+                    return &member;
+                member = {};
                 oldest = &member;
                 break;
             }
             if (member.Retain < oldest->Retain)
                 oldest = &member;
         }
+        // Prefer a released slot or an idle controller. Do not let a busy scene continuously
+        // evict all observations before the soldiers have time to act on them.
+        if (oldest->Retain >= now)
+        {
+            if (used == pages.size())
+            {
+                if (now < retry)
+                    return nullptr;
+                try
+                {
+                    pages.push_back(std::make_unique<Page>());
+                }
+                catch (const std::bad_alloc&)
+                {
+                    retry = now + 1.f;
+                    return nullptr;
+                }
+            }
+            oldest = &pages[used++]->front();
+        }
         *oldest = {};
         oldest->State.Self = soldier;
-        return *oldest;
+        oldest->Retain = now + .2f;
+        return oldest;
     }
 
     HabitRecord& Squad::Learn(std::uint64_t player) noexcept
@@ -135,24 +183,26 @@ namespace gameplay::ai
         return oldest->Reports;
     }
 
-    void Squad::See(Actor observer, Actor target, const Vector3& point, float now) noexcept
+    void Squad::See(Actor observer, Actor target, const Vector3& point, float now, float height) noexcept
     {
         if (observer.ID < 0 || target.ID < 0 || observer.ID == target.ID || !std::isfinite(now) || now < 0.f)
             return;
-        auto& self = Get(observer, now);
-        auto* contact = self.Find(target.ID);
+        auto* self = Get(observer, now);
+        auto* contact = self ? self->Find(target.ID) : nullptr;
         if (!contact)
         {
             // A different observer may be the first to see the new occupant of a reused slot.
-            for (auto& member : members)
+            for (auto& member : Members())
                 if (const auto* prior = member.Find(target.ID))
                 {
                     if (prior->GetTarget() != target)
                         Retire(target.ID);
                     break;
                 }
+            if (!self)
+                return;
             // A crowd passing through the field of view must not erase the selected opponent.
-            contact = &*std::ranges::min_element(self.Contacts, {}, [selected = self.State.Selected](const Contact& previous)
+            contact = &*std::ranges::min_element(self->Contacts, {}, [selected = self->State.Selected](const Contact& previous)
             {
                 if (selected >= 0 && previous.GetTarget().ID == selected)
                     return std::numeric_limits<float>::max();
@@ -161,15 +211,16 @@ namespace gameplay::ai
         }
         else if (contact->GetTarget() != target)
             Retire(target.ID);
-        contact->See(target, point, now, target.Player ? &Learn(*target.Player) : nullptr);
-        self.Retain = std::max(self.Retain, now + Contact::Pursuit);
+        const bool moving = self->State.Moving || self->Posture.GetAmount() != 0.f;
+        contact->See(target, point, now, target.Player ? &Learn(*target.Player) : nullptr, height, moving);
+        self->Retain = std::max(self->Retain, now + Contact::Pursuit);
     }
 
     void Squad::Block(Actor observer, Actor target, float now) noexcept
     {
         if (observer.ID < 0 || target.ID < 0)
             return;
-        for (auto& member : members)
+        for (auto& member : Members())
             if (member.State.Self == observer)
             {
                 auto* contact = member.Find(target.ID);
@@ -193,7 +244,7 @@ namespace gameplay::ai
     {
         if (id < 0)
             return;
-        for (auto& member : members)
+        for (auto& member : Members())
         {
             if (member.State.Self.ID < 0)
                 continue;
@@ -214,7 +265,10 @@ namespace gameplay::ai
                 member.Fired = -1.f;
             }
             if (member.State.Selected == id)
+            {
                 member.Facing = {};
+                member.Posture = {};
+            }
             if (auto* contact = member.Find(id))
                 *contact = {};
         }
@@ -222,14 +276,14 @@ namespace gameplay::ai
 
     void Squad::Handover() noexcept
     {
-        members.fill({});
+        ClearObservers();
         for (auto& knowledge : players)
             knowledge.Reports.Handover();
     }
 
     void Squad::Reset() noexcept
     {
-        members.fill({});
+        ClearObservers();
         players.fill({});
         observations = 0;
     }
@@ -238,10 +292,43 @@ namespace gameplay::ai
     {
         if (soldier.Self.ID < 0 || !std::isfinite(now) || now < 0.f)
             return true;
-        auto& self = Get(soldier.Self, now);
+        auto* found = Get(soldier.Self, now);
+        if (!found)
+            return true;
+        auto& self = *found;
         const auto* sight = soldier.Selected < 0 ? nullptr : self.Find(soldier.Selected);
         const float seen = sight && sight->IsVisible(now) ? sight->GetTime() : -1.f;
         return self.Facing.Turn(before, after, desired, soldier.Selected, seen, now, delta);
+    }
+
+    float Squad::SetEye(Actor soldier, const Vector3& eye, float now) noexcept
+    {
+        for (auto& member : Members())
+            if (member.State.Self == soldier)
+            {
+                if (now < member.Updated || now - member.Updated > .2f)
+                    member.Posture = {};
+                member.Posture.SetEye(eye, now);
+                return member.Posture.GetAmount();
+            }
+        return 0.f;
+    }
+
+    CornerPeek::Decision Squad::Peek(const Soldier& soldier, const std::optional<CornerPeek::View>& view, CoverProbe& world, float now, float delta)
+    {
+        if (soldier.Self.ID < 0 || !std::isfinite(now) || now < 0.f)
+            return {};
+        auto* found = Get(soldier.Self, now);
+        if (!found)
+            return {};
+        auto& self = *found;
+        const auto* sight = soldier.Selected < 0 ? nullptr : self.Find(soldier.Selected);
+        if (!view || !sight || !soldier.Mobile || soldier.Moving || soldier.Shield || soldier.Exposed || now < self.Reserved)
+        {
+            self.Posture = {};
+            return {};
+        }
+        return self.Posture.Update(*view, *sight, world, now, delta, soldier.Firing);
     }
 
     std::optional<Step> Squad::Update(const Soldier& soldier, float now) noexcept
@@ -251,10 +338,13 @@ namespace gameplay::ai
             return std::isfinite(n);
         }))
             return {};
-        auto& self = Get(soldier.Self, now);
+        auto* found = Get(soldier.Self, now);
+        if (!found)
+            return {};
+        auto& self = *found;
         self.State = soldier;
         self.Updated = now;
-        self.Retain = std::max(self.Retain, now);
+        self.Retain = std::max(self.Retain, now + .2f);
         if (self.Opponent >= 0 && (!soldier.Mobile || soldier.Selected != self.Opponent))
         {
             self.Opponent = -1;
@@ -270,7 +360,9 @@ namespace gameplay::ai
         }
         if (target.ID >= 0 && soldier.Firing)
             self.Fired = now;
-        if (!sight || !soldier.Mobile || soldier.Moving || soldier.Shield || now < self.Consider)
+        if (!soldier.Mobile)
+            self.Posture = {};
+        if (!sight || !soldier.Mobile || soldier.Moving || soldier.Shield || self.Posture.GetAmount() || now < self.Consider)
             return {};
         const auto habit = sight->GetPattern(now);
         if (target.ID < 0 && habit != Habit::Peek)
@@ -288,7 +380,10 @@ namespace gameplay::ai
     {
         if (soldier.ID < 0 || !std::isfinite(now) || now < 0.f)
             return;
-        auto& self = Get(soldier, now);
+        auto* found = Get(soldier, now);
+        if (!found)
+            return;
+        auto& self = *found;
         const auto delta = Difference(step.Destination, self.State.Position);
         self.Reserved = now + std::clamp(.75f + std::sqrt(Dot(delta, delta)) / 1.65f, 1.8f, 2.8f);
         // A sighting at any point during the move expires before this reservation loses priority.
@@ -310,18 +405,20 @@ namespace gameplay::ai
     {
         if (soldier.ID < 0 || target < 0)
             return false;
-        for (const auto& member : members)
+        for (const auto& member : Members())
             if (member.State.Self == soldier)
                 return member.Opponent == target && now >= member.Updated && now < member.Reserved &&
                        member.Destination[0] == destination[0] && member.Destination[1] == destination[1] && member.Destination[2] == destination[2];
         return false;
     }
 
-    float Squad::GetLean(Actor soldier) const noexcept
+    float Squad::GetLean(Actor soldier, std::int32_t target, float now) const noexcept
     {
-        for (const auto& member : members)
-            if (member.State.Self == soldier)
-                return member.Lean;
+        if (soldier.ID < 0 || target < 0)
+            return 0.f;
+        for (const auto& member : Members())
+            if (member.State.Self == soldier && member.State.Selected == target && now >= member.Updated && now - member.Updated <= .2f)
+                return member.Posture.GetAmount();
         return 0.f;
     }
 
@@ -332,7 +429,7 @@ namespace gameplay::ai
         const float length = Dot(delta, delta);
         if (!(length >= .65f * .65f && length <= 3.4f * 3.4f))
             return false;
-        for (const auto& other : members)
+        for (const auto& other : Members())
         {
             if (&other == &self || other.Updated < 0.f || self.Updated - other.Updated > .2f ||
                 std::abs(other.State.Position[1] - from[1]) > 1.2f)
@@ -365,7 +462,7 @@ namespace gameplay::ai
         std::optional<Step> cover;
         float cost = 0.f;
         bool emerge = false;
-        for (const auto& other : members)
+        for (const auto& other : Members())
         {
             const auto& ally = other.State;
             if (&other == &self || other.Updated < 0.f || now - other.Updated > .2f ||

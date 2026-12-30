@@ -557,7 +557,7 @@ namespace
         RUNNER_CHECK(!squad.IsAdvancing(stale.Self, Partner.ID, end, 4.7f));
     }
 
-    /// Idle controllers cannot starve an active fight. Even under pressure an evicted history stays forgotten.
+    /// Idle controllers and simultaneous sightings cannot starve an active fight.
     void Capacity()
     {
         Squad squad;
@@ -570,7 +570,7 @@ namespace
         for (int i = 1000; i < 1200; ++i)
             squad.See(Rifleman(i, 1.f, 0.f).Self, Player, Corner, 4.3f);
         squad.See(stale.Self, Player, Corner, 5.f);
-        RUNNER_CHECK(!squad.Update(stale, 5.f));
+        RUNNER_CHECK(squad.Update(stale, 5.f));
 
         // A single selected target remains learnable among more than four visible opponents.
         squad.Reset();
@@ -604,6 +604,38 @@ namespace
         RUNNER_CHECK(!squad.IsAdvancing(stale.Self, Player.ID, end, 3.f));
     }
 
+    /// A large firefight retains every live observation. The same pages can serve another area.
+    void Crowd()
+    {
+        Squad squad;
+        for (int area = 0; area < 2; ++area)
+        {
+            squad.Handover();
+            for (int tick = 0; tick <= 3; ++tick)
+                for (int index = 0; index < 145; ++index)
+                {
+                    const float now = static_cast<float>(tick);
+                    const float x = index * 20.f;
+                    auto soldier = Rifleman(5000 + index, x, 0.f);
+                    soldier.Selected = index;
+                    const Actor opponent = { index, 7000u + static_cast<unsigned>(index) };
+                    squad.See(soldier.Self, opponent, { x, 0.f, 14.f }, now);
+                    const auto result = squad.Update(soldier, now);
+                    if (tick < 3)
+                        RUNNER_CHECK(!result);
+                    else
+                        RUNNER_CHECK(result && result->Reason == Tactic::Hold);
+                }
+            // Reuse a slot beyond the first two pages, with a new spawn and no history.
+            auto replacement = Rifleman(5140, 2800.f, 0.f);
+            replacement.Selected = 140;
+            ++replacement.Self.Key;
+            squad.See(replacement.Self, { 140, 7140 }, { 2800.f, 0.f, 14.f }, 3.7f);
+            RUNNER_CHECK(!squad.Update(replacement, 3.7f));
+        }
+    }
+
+    const Suite Sized(BRUNNER_TEST_NAME, "crowd", Crowd);            ///< Simultaneous observers over several reusable pages.
     const Suite Sight(BRUNNER_TEST_NAME, "sight", Evidence);         ///< Confirmed visual evidence only.
     const Suite Repeat(BRUNNER_TEST_NAME, "corner", Corners);        ///< Position and identity at a peek.
     const Suite Direction(BRUNNER_TEST_NAME, "route", Routes);       ///< Directed crossings.
@@ -618,5 +650,5 @@ namespace
     const Suite Geometry(BRUNNER_TEST_NAME, "limits", Restrictions); ///< Safety constraints.
     const Suite Habits(BRUNNER_TEST_NAME, "responses", Adapt);       ///< Learned patterns influence real decisions.
     const Suite Identity(BRUNNER_TEST_NAME, "lifetime", Lifetime);   ///< Pool pressure, deaths and reused slots.
-    const Suite Priority(BRUNNER_TEST_NAME, "capacity", Capacity);   ///< Evict inactive members first.
+    const Suite Priority(BRUNNER_TEST_NAME, "capacity", Capacity);   ///< Retain active observations and reservations.
 }

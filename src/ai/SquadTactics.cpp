@@ -9,8 +9,11 @@
 #include <foundry/black/Collision.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/MissionObjects.hpp>
+#include <foundry/black/Muzzle.hpp>
 #include <foundry/black/Weapon.hpp>
+#include <foundry/game/CodeSearch.hpp>
 
+#include <algorithm>
 #include <cmath>
 
 namespace gameplay::ai
@@ -36,6 +39,18 @@ namespace gameplay::ai
             foundry::game::CodeSite{ { 0x0019D74F }, "6A 01 C6 46 34 01 E8 ? ? ? ? 84 C0 74 40 8B 4B 04 8B 81 50 08 00 00" },
             foundry::game::CodeSite{ { 0x001E5F49 }, "8D 9F 60 06 00 00 E8 ? ? ? ? 8D B7 A0 1F 00 00 E8 ? ? ? ?" }
         };
+
+        /// Optional native sight and shot origins for deliberate peeks.
+        /// @note USA 0x1AD47D and 0x1AD493 finish the observer's eye before 0x1AD498 reads its
+        ///       forward vector. 0x1AD4E5 places the candidate point beside it. 0x1AD651 traces
+        ///       between the two. USA 0x1DC003 copies XMM0 into ShotTrace::Origin for this pellet,
+        ///       before 0x1CEF40 derives the direction and applies spread. EBX is its FireMode.
+        constexpr std::array CoverSites = {
+            foundry::game::CodeSite{ { 0x001AD498 }, "0F 28 80 F0 00 00 00 B8 74 29 02 00 0F 29 44 24 60 89 44 24 24" },
+            foundry::game::CodeSite{ { 0x001DC003 }, "0F 29 44 24 34 E8 ? ? ? ? F3 0F 10 44 24 1C 0F 28 4C 24 40" }
+        };
+        constexpr std::uint32_t ObserverEye = 0x30;  ///< Native eye at ESP+0x30 before the sight test.
+        constexpr std::uint32_t CandidateEye = 0x50; ///< Candidate point at ESP+0x50 after the test.
 
         /// Reused inputs and output for BLACK's aligned loads.
         struct alignas(16) Probe
@@ -105,6 +120,39 @@ namespace gameplay::ai
         {
             return IsTracking(brain) && brain.Behaviour && brain.States[3] != 15;
         }
+
+        /// @param body Soldier at the time of the sight or fire test.
+        /// @return Direction to screen right. BLACK's local X points left.
+        black::Vector3 Right(const black::Character& body) noexcept
+        {
+            const auto& axis = body.View.Right.Direction;
+            return { -axis[0], 0.f, -axis[2] };
+        }
+
+        /// @param body Soldier considering a lean.
+        /// @return Current native shot origin and side, absent without a valid rig.
+        /// @note USA 0x1DBFAD calls 0x1C6060 for a non-player shot. When the weapon bone is
+        ///       present, 0x1C6098 copies its frame's world transform. 0x1DBFB2 reads the last
+        ///       row. Without this bone 0x1C60AD copies View and 0x1C60EC lowers it by 0.25 m
+        ///       (0x295D08) for type one. 0x1DBFED overrides it with the eye while the scope is up.
+        std::optional<CornerPeek::View> WeaponView(const black::Character& body) noexcept
+        {
+            if (body.Carried.Weapon && body.Carried.Weapon->ScopeReady)
+                return CornerPeek::View{ body.View.Position.Direction, Right(body) };
+            if (!body.Rig || !body.Rig->Bones)
+                return {};
+            if (body.Rig->Bones->Weapon < 0)
+            {
+                auto origin = body.View.Position.Direction;
+                if (body.Type == 1)
+                    origin[1] -= .25f;
+                return CornerPeek::View{ origin, Right(body) };
+            }
+            if (!body.Rig->Weapon)
+                return {};
+            const auto& origin = body.Rig->Weapon->World.Position;
+            return CornerPeek::View{ { origin[0], origin[1], origin[2] }, Right(body) };
+        }
     }
 
     bool SquadTactics::Supported(const foundry::game::CodeSearch& code)
@@ -124,6 +172,8 @@ namespace gameplay::ai
             foundry::Logger::Error("insane tactics: no storage for navigation probes");
             return;
         }
+        if (foundry::game::Present(foundry::game::CodeSearch(*context.Runner.Machine), "insane corner peeks", CoverSites))
+            BindCover(context);
         context.Hooks.HookFunction(black::World::Load, [this](auto& original, GPointer<black::World> world)
         {
             if (time >= 0.f)
@@ -151,7 +201,10 @@ namespace gameplay::ai
                 const GPointer<const black::Hearing> senses(cpu.GetRegister(Register::EDI));
                 const GPointer<const black::Character> target(cpu.GetRegister(Register::EBX));
                 if (senses && senses->Brain && target)
-                    Observe(*senses->Brain, *target, visible);
+                {
+                    const GPointer<const black::Vector4> endpoint(cpu.GetRegister(Register::ESP) + CandidateEye);
+                    Observe(*senses->Brain, *target, visible, visible ? (*endpoint)[1] - target->Position[1] : 0.f);
+                }
             });
         context.Hooks.HookInstruction(Sites[4].Address, [this](bjit::hook::InstructionContext& cpu)
         {
@@ -171,10 +224,50 @@ namespace gameplay::ai
             const auto* world = GetScene();
             if (!world || !nav || !nav->Brain || !IsEnemy(*nav->Brain, *world) || !IsFighting(*nav->Brain))
                 return;
-            // Reuse the point already copied by BLACK. Its own collision, progress and arrival tests
-            // still run. No script post is rewritten, and a replacement order always takes precedence.
-            if (squad.IsAdvancing(Identity(*nav->Brain->Body), Selected(*nav->Brain), nav->Destination, time))
+            const auto& body = *nav->Brain->Body;
+            const auto soldier = Identity(body);
+            const auto target = Selected(*nav->Brain);
+            // At a corner, let the ordinary return-to-post check see the soldier at rest
+            // (USA 0x18D1C4 and 0x18D28A). A new order or a running handler takes precedence.
+            // During a step, keep the point BLACK accepted. Neither case rewrites a script post.
+            if (!nav->Mode && squad.GetLean(soldier, target, time))
+                cpu.GetRegister(Register::EDI) = GPointer<const black::Vector4>::Of(&body.Position).GetAddress();
+            else if (squad.IsAdvancing(soldier, target, nav->Destination, time))
                 cpu.GetRegister(Register::EDI) = GPointer<const black::Vector4>::Of(&nav->Destination).GetAddress();
+        });
+    }
+
+    void SquadTactics::BindCover(foundry::ModContext& context)
+    {
+        context.Hooks.HookInstruction(CoverSites[0].Address, [this](bjit::hook::InstructionContext& cpu)
+        {
+            const auto* world = GetScene();
+            const GPointer<const black::Character> body(cpu.GetRegister(Register::EAX));
+            if (!world || !body || !body->Brain || !IsEnemy(*body->Brain, *world) || !IsTracking(*body->Brain))
+                return;
+            const GPointer<black::Vector4> source(cpu.GetRegister(Register::ESP) + ObserverEye);
+            const black::Vector3 eye = { (*source)[0], (*source)[1], (*source)[2] };
+            const float amount = squad.SetEye(Identity(*body), eye, time);
+            if (!amount)
+                return;
+            if (const auto position = CornerPeek::Shift(*this, eye, Right(*body), amount))
+                std::ranges::copy(*position, source->begin());
+        });
+        context.Hooks.HookInstruction(CoverSites[1].Address, [this](bjit::hook::InstructionContext& cpu)
+        {
+            const GPointer<const black::FireMode> mode(cpu.GetRegister(Register::EBX));
+            if (!mode || !mode->Weapon || !mode->Weapon->Owner)
+                return;
+            const auto& body = *mode->Weapon->Owner;
+            if (!body.Brain || body.Type == black::Character::Player || body.Brain->Body.Get() != &body)
+                return;
+            const float amount = GetLean(*body.Brain);
+            if (!amount)
+                return;
+            auto& point = cpu.GetXMM(0).F32;
+            const black::Vector3 origin = { point[0], point[1], point[2] };
+            if (const auto position = CornerPeek::Shift(*this, origin, Right(body), amount))
+                std::ranges::copy(*position, point);
         });
     }
 
@@ -182,7 +275,7 @@ namespace gameplay::ai
     {
         if (time < 0.f || !run.IsActive() || rules.IsGuest() || !brain.IsRunning() || brain.Remove || !IsAlive(*brain.Body))
             return 0.f;
-        return squad.GetLean(Identity(*brain.Body));
+        return squad.GetLean(Identity(*brain.Body), Selected(brain), time);
     }
 
     const black::World* SquadTactics::GetScene() noexcept
@@ -213,7 +306,7 @@ namespace gameplay::ai
         return world;
     }
 
-    void SquadTactics::Observe(const black::AIBrain& brain, const black::Character& target, bool visible) noexcept
+    void SquadTactics::Observe(const black::AIBrain& brain, const black::Character& target, bool visible, float height) noexcept
     {
         const auto* world = GetScene();
         if (!world || !IsEnemy(brain, *world) || target.Group != world->Local.Group || !IsAlive(target))
@@ -224,7 +317,7 @@ namespace gameplay::ai
         else if (const auto player = rules.GetPlayer(opponent.Key, opponent.ID))
             opponent.Player = player;
         if (visible)
-            squad.See(Identity(*brain.Body), opponent, Feet(target), time);
+            squad.See(Identity(*brain.Body), opponent, Feet(target), time, height);
         else
             squad.Block(Identity(*brain.Body), opponent, time);
     }
@@ -257,6 +350,17 @@ namespace gameplay::ai
             }
             soldier.Yaw = brain.Angles[0];
         }
+        if (soldier.Mobile)
+        {
+            const auto peek = squad.Peek(soldier, WeaponView(body), *this, time, world->Timer.Delta);
+            if (!peek.CanFire)
+            {
+                brain.Fire = 0;
+                soldier.Firing = false;
+            }
+            if (trace && peek.Started)
+                foundry::Logger::Info("insane tactics: lean soldier {} target {} side {}", soldier.Self.ID, soldier.Selected, peek.Started);
+        }
         auto step = squad.Update(soldier, time);
         if (!step || !black::AIManager::Get())
             return;
@@ -275,6 +379,17 @@ namespace gameplay::ai
         }
     }
 
+    const black::WorldHit* SquadTactics::Trace(const black::Vector3& from, const black::Vector3& to)
+    {
+        const GPointer<Probe> probe(scratch.GetAddress());
+        probe->Start = { from[0], from[1], from[2], 0.f };
+        probe->End = { to[0], to[1], to[2], 0.f };
+        probe->Hit = {};
+        if (!black::WorldHit::Trace(GPointer<const black::Vector4>::Of(&probe->Start), GPointer<const black::Vector4>::Of(&probe->End), *black::World::Current, black::WorldHit::Ground, 0, 0, GPointer<black::WorldHit>::Of(&probe->Hit)))
+            return nullptr;
+        return &probe->Hit;
+    }
+
     bool SquadTactics::Move(black::AIBrain& brain, const Step& step, const black::Vector3& end)
     {
         const GPointer<Probe> probe(scratch.GetAddress());
@@ -290,10 +405,7 @@ namespace gameplay::ai
             return false;
         if (step.Reason != Tactic::Shield && step.Reason != Tactic::Screen)
         {
-            probe->Start = { end[0], end[1] + 1.35f, end[2], 0.f };
-            probe->End = { step.LastSeen[0], step.LastSeen[1] + 1.f, step.LastSeen[2], 0.f };
-            probe->Hit = {};
-            if (black::WorldHit::Trace(GPointer<const black::Vector4>::Of(&probe->Start), GPointer<const black::Vector4>::Of(&probe->End), *black::World::Current, black::WorldHit::Ground, 0, 0, GPointer<black::WorldHit>::Of(&probe->Hit)))
+            if (Trace({ end[0], end[1] + 1.35f, end[2] }, { step.LastSeen[0], step.LastSeen[1] + 1.f, step.LastSeen[2] }))
                 return false;
         }
         return black::AINavigation::Step(nav, destination, 1u);

@@ -11,6 +11,7 @@ namespace gameplay
     struct GAMEPLAY_API LeanPose
     {
         static constexpr float Reach = .42f;  ///< Maximum sideways travel in metres.
+        static constexpr float Drop = .14f;   ///< Vertical drop per metre of lateral travel.
         static constexpr float Margin = .10f; ///< Clearance between the eye and the first obstruction.
         float Amount = 0.f;                   ///< Signed fraction of full travel.
 

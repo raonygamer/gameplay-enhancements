@@ -7,9 +7,6 @@ namespace gameplay::ai
 {
     namespace
     {
-        /// Allow for BLACK's round-robin sight checks at different frame rates.
-        constexpr float Sight = 1.1f;
-
         /// @param a First point.
         /// @param b Second point.
         /// @return Squared horizontal distance.
@@ -29,7 +26,7 @@ namespace gameplay::ai
         }
     }
 
-    void Contact::See(Actor target, const black::Vector3& point, float now, HabitRecord* reports) noexcept
+    void Contact::See(Actor target, const black::Vector3& point, float now, HabitRecord* reports, float height, bool moving) noexcept
     {
         if (target.ID < 0 || !std::isfinite(now) || now < 0.f || !std::ranges::all_of(point, [](float n)
         {
@@ -47,7 +44,8 @@ namespace gameplay::ai
         const bool continuous = IsVisible(now);
         if (!continuous)
             peek = -1.f;
-        if (blocked >= 0.f && blocked - seen <= Sight && now - blocked >= .18f && now - seen <= 5.f && IsNear(last, point))
+        // A new angle on a stationary player is evidence for a shot, never for a player peek.
+        if (!moving && !shifted && blocked >= 0.f && blocked - seen <= Sight && now - blocked >= .18f && now - seen <= 5.f && IsNear(last, point))
         {
             if (emergence >= 0.f && IsNear(corner, point))
             {
@@ -95,6 +93,8 @@ namespace gameplay::ai
         const float credit = reports ? reports->GetConfidence(Habit::Hold) : 0.f;
         watch = held ? 1.5f : 3.f - credit * 1.5f;
         last = point;
+        shifted = moving;
+        heightSeen = std::isfinite(height) ? height : 1.f;
         seen = now;
         blocked = -1.f;
     }
