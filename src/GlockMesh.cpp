@@ -1,7 +1,7 @@
 #include <gameplay/GlockMesh.hpp>
+#include <gameplay/material/WeaponMesh.hpp>
 
 #include <algorithm>
-#include <cmath>
 #include <cstring>
 #include <runner/package/Input.hpp>
 
@@ -19,25 +19,6 @@ namespace gameplay
             return hash;
         }
 
-        /// @param word Signed NV2A normal components.
-        /// @return Object-space direction before interpolation.
-        std::array<float, 3> Unpack(std::uint32_t word) noexcept
-        {
-            const auto bits = static_cast<std::int32_t>(word);
-            return { (bits << 21 >> 21) / 1023.f, (bits << 10 >> 21) / 1023.f, (bits >> 22) / 511.f };
-        }
-
-        /// @param n Interpolated direction.
-        /// @return Normalized components packed for BLACK's vertex program.
-        std::uint32_t Pack(const std::array<float, 3>& n) noexcept
-        {
-            const float length = std::max(1e-8f, std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]));
-            const auto value = [length](float x, unsigned limit)
-            {
-                return static_cast<unsigned>(std::lround(x / length * limit)) & (limit * 2 + 1);
-            };
-            return value(n[0], 1023) | value(n[1], 1023) << 11 | value(n[2], 511) << 22;
-        }
     }
 
     void GlockMesh::PlateSlide(std::uint32_t& pixel, unsigned x, unsigned y) noexcept
@@ -129,7 +110,7 @@ namespace gameplay
                     result.Skin = source.Skin;
                     largest = weights[j];
                 }
-                const auto n = Unpack(source.Normal);
+                const auto n = material::WeaponMesh::Unpack(source.Normal);
                 for (unsigned axis = 0; axis < 3; ++axis)
                 {
                     result.Position[axis] += source.Position[axis] * (weights[j] * .25f);
@@ -138,7 +119,7 @@ namespace gameplay
             }
             for (unsigned axis = 0; axis < 3; ++axis)
                 result.Position[axis] += sample.Offset[axis] * 1e-7f;
-            result.Normal = Pack(normal);
+            result.Normal = material::WeaponMesh::Pack(normal);
             result.UV = { sample.UV[0] / 65535.f, sample.UV[1] / 65535.f - 1.f };
         }
         std::memcpy(original.data(), draw.Indices.data(), original.size());

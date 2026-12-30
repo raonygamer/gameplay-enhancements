@@ -1,4 +1,5 @@
 #include <gameplay/material/GoldMaterial.hpp>
+#include <gameplay/material/WeaponSurface.hpp>
 
 #include <foundry/host/nv2a/TextureCache.hpp>
 #include <runner/Disc.hpp>
@@ -10,43 +11,6 @@
 
 namespace gameplay::material
 {
-    namespace
-    {
-        /// The MG5 low-detail DXT1 uses a stipple. Recover the colour of transparent
-        /// texels from the local opaque ones before forming any material gradients.
-        /// @param pixels Original DXT1 BGRA texels.
-        /// @param width Width of the source atlas.
-        /// @param height Height of the source atlas.
-        void FillStipple(std::vector<std::uint32_t>& pixels, unsigned width, unsigned height)
-        {
-            const auto source = pixels;
-            for (unsigned y = 0; y < height; ++y)
-            {
-                for (unsigned x = 0; x < width; ++x)
-                {
-                    // Filter the opaque samples as well. Alternating DXT1 endpoints
-                    // otherwise leave a second, lower contrast 4-by-4 dot pattern.
-                    unsigned r = 0, g = 0, b = 0, count = 0;
-                    for (unsigned row = y - std::min(y, 2u); row <= std::min(height - 1, y + 2); ++row)
-                    {
-                        for (unsigned col = x - std::min(x, 2u); col <= std::min(width - 1, x + 2); ++col)
-                        {
-                            const auto p = source[row * width + col];
-                            if (!(p >> 24))
-                                continue;
-                            r += (p >> 16) & 255;
-                            g += (p >> 8) & 255;
-                            b += p & 255;
-                            ++count;
-                        }
-                    }
-                    if (count)
-                        pixels[y * width + x] = 0xFF000000u | (r / count << 16) | (g / count << 8) | (b / count);
-                }
-            }
-        }
-    }
-
     std::optional<GoldMaterial::Route> GoldMaterial::Resolve(std::uint64_t fingerprint, bool rigid) noexcept
     {
         // The bonus rifle and the silver M16 alias the same source image.
@@ -182,7 +146,7 @@ namespace gameplay::material
         if (pixels.size() != atlas.Width * atlas.Height)
             return {};
         if (format->Encoding == TexelEncoding::DXT1)
-            FillStipple(pixels, atlas.Width, atlas.Height);
+            WeaponSurface::FillStipple(pixels, atlas.Width, atlas.Height);
         // SH5 packs the bright receiver next to the dark one. SHG vertices
         // still sample the left panel, while the barrel below belongs to both.
         if (!world && weapon.Name == "BG1_SHG")

@@ -7,6 +7,7 @@
 #include <gameplay/PumpGrip.hpp>
 #include <gameplay/RingSight.hpp>
 #include <gameplay/WeaponMaterials.hpp>
+#include <gameplay/material/WeaponDetail.hpp>
 
 #include <foundry/HookGroup.hpp>
 #include <foundry/Mod.hpp>
@@ -144,6 +145,7 @@ namespace gameplay
         std::optional<std::uint64_t> sightFrame;               ///< Frame awaiting the end of the viewmodel list.
         std::optional<std::uint64_t> replacing;                ///< Recording thread only. Frame currently drawing replacement effects.
         std::optional<WeaponMaterials> materials;              ///< Applied alongside the hand pose before capture.
+        std::optional<material::WeaponDetail> detail;          ///< Native hand and rigid weapon refinement.
         foundry::host::Context& host;                          ///< Services borrowed until mod shutdown.
         foundry::host::render::ShaderHandle vertex;            ///< Projects the local plane.
         foundry::host::render::ShaderHandle fragment;          ///< Evaluates emission and cooling smoke.

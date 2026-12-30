@@ -160,6 +160,12 @@ namespace gameplay
         noise = renderer.CreateTexture({ TextureType::Texture2D, { Side, Side } });
         renderer.UpdateTexture(noise, 0, 0, std::as_bytes(std::span(tile)), Side * sizeof(std::uint32_t));
         renderer.AddObserver(*this);
+        if (host.GPU)
+        {
+            materials.emplace(renderer, context.Directory);
+            detail.emplace(host);
+            observing = host.GPU->AttachScene(*this);
+        }
         if (actors && vertex && fragment && noise)
         {
             ringVertex = renderer.CreateShader(ShaderStage::Vertex, RingVertex);
@@ -249,8 +255,6 @@ namespace gameplay
 
     void MuzzleFlash::ObserveActors(foundry::ModContext& context)
     {
-        materials.emplace(*host.Renderer, context.Directory);
-        observing = host.GPU->AttachScene(*this);
         if (!observing)
             return;
         context.Hooks.HookInstruction(ActorSites[0].Address, [this](bjit::hook::InstructionContext& cpu)
@@ -405,6 +409,8 @@ namespace gameplay
             materials->Apply(call);
         if (call.Count == PumpGrip::Count)
             grip.Fit(call);
+        if (detail)
+            detail->Apply(registers, call, fragmentKey.Textures[2] == foundry::host::shader::nv2a::TextureKind::None);
         const auto& blend = call.Pipeline.Blend;
         if (!replacing || !blend.Enable || call.State.DepthWrite || blend.SourceColor != BlendFactor::SourceAlpha || blend.DestinationColor != BlendFactor::One ||
             call.Pipeline.Bindings[0].Stride != 28 || fragmentKey.StageProgram != 1 || fragmentKey.FinalInputs0 != 0xC || *replacing != host.Renderer->GetFrameIndex())
