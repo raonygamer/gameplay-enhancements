@@ -13,6 +13,11 @@
 #include <cstdint>
 #include <optional>
 
+namespace gameplay::network
+{
+    class CampaignRules;
+}
+
 namespace gameplay
 {
     /// A third weapon for the player on INSANE.
@@ -36,7 +41,8 @@ namespace gameplay
         ///
         /// @param hooks The mod's hooks, which outlive this.
         /// @param insane The runs it opens the slot in, which outlive this.
-        ThirdSlot(foundry::HookGroup& hooks, const InsaneRun& insane);
+        /// @param campaign Identifies guests whose entire inventory comes from the server.
+        ThirdSlot(foundry::HookGroup& hooks, const InsaneRun& insane, const network::CampaignRules& campaign);
 
         /// Keeps one owner of the hooks.
         ThirdSlot(const ThirdSlot&) = delete;

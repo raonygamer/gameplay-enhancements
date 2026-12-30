@@ -246,7 +246,7 @@ namespace gameplay
                     }
                     if (IsThirdSlotSupported(code))
                     {
-                        insane->slot.emplace(context.Hooks, insane->run);
+                        insane->slot.emplace(context.Hooks, insane->run, rules);
                     }
                 }
                 if (black::World::Current && black::Game::Current && black::CampaignProgress::Live && foundry::game::Present(code, "weapon rewards", WeaponRewards::Sites))

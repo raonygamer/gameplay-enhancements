@@ -1,6 +1,7 @@
 #include <gameplay/ThirdSlot.hpp>
 
 #include <gameplay/SlotOrder.hpp>
+#include <gameplay/network/CampaignRules.hpp>
 
 #include <foundry/Logger.hpp>
 #include <foundry/black/Game.hpp>
@@ -84,7 +85,7 @@ namespace gameplay
             SlotOrder::Fill(*slots, carried.Slot);
     }
 
-    ThirdSlot::ThirdSlot(foundry::HookGroup& hooks, const InsaneRun& insane) :
+    ThirdSlot::ThirdSlot(foundry::HookGroup& hooks, const InsaneRun& insane, const network::CampaignRules& campaign) :
         run(insane)
     {
         hooks.HookFunction(black::Character::SetUpPlayer, [this](auto& original, foundry::GPointer<black::Character> character, std::uint32_t player)
@@ -137,23 +138,31 @@ namespace gameplay
                 cpu.ContinueAt(Sites[PromptNone].Address);
             }
         });
-        hooks.HookFunction(black::Loadout::Save, [this](auto& original, foundry::GPointer<black::Loadout> loadout, std::uint32_t checkpoint)
+        hooks.HookFunction(black::Loadout::Save, [this, &campaign](auto& original, foundry::GPointer<black::Loadout> loadout, std::uint32_t checkpoint)
         {
             original(loadout, checkpoint);
             const black::World* const world = black::World::Get();
             if (world && loadout.Get() == &world->Local.Checkpoint)
             {
-                Keep(world->Local.Carried);
+                if (campaign.IsGuest())
+                    kept.reset();
+                else
+                    Keep(world->Local.Carried);
             }
         });
         hooks.HookFunction(black::Loadout::SetDefault, [this](auto& original, foundry::GPointer<black::Loadout> loadout, foundry::GPointer<const void> start)
         {
-            kept.reset();
+            // Scratch issues built for other players do not replace our own checkpoint.
+            const auto* world = black::World::Get();
+            if (world && loadout.Get() == &world->Local.Checkpoint)
+                kept.reset();
             original(loadout, start);
         });
-        hooks.HookInstruction(Sites[Respawned].Address, [this](bjit::hook::InstructionContext& cpu)
+        hooks.HookInstruction(Sites[Respawned].Address, [this, &campaign](bjit::hook::InstructionContext& cpu)
         {
-            Restore(foundry::GPointer<black::Character>(cpu.GetRegister(Register::EBX)));
+            // A remote campaign restores all slots from one server snapshot.
+            if (!campaign.IsGuest())
+                Restore(foundry::GPointer<black::Character>(cpu.GetRegister(Register::EBX)));
         });
     }
 
@@ -176,13 +185,19 @@ namespace gameplay
             return;
         }
         const foundry::GPointer<black::WeaponDatabase> database = *black::WeaponDatabase::Current;
+        if (!database)
+            return;
         const std::int8_t number = black::WeaponDatabase::Find(database, kept->Weapon);
         if (number < 0)
         {
             foundry::Logger::Warn("insane: third weapon unknown name={:016X}", kept->Weapon);
             return;
         }
+        if ((*slots)[0]->ID == number || (*slots)[1]->ID == number || !database->CanCreate(static_cast<std::uint32_t>(number)))
+            return;
         const foundry::GPointer<black::WeaponInstance> weapon = black::WeaponDatabase::Create(database, character, static_cast<std::uint32_t>(number), 0u);
+        if (!weapon)
+            return;
         weapon->Suppressed = kept->Suppressed;
         black::WeaponInstance::SetRounds(weapon, kept->Rounds);
         (*slots)[SlotOrder::Waiting] = weapon;
