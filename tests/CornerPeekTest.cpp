@@ -153,6 +153,45 @@ namespace
         }
     }
 
+    /// A nearly spent magazine prevents a new peek without pulling a firing rifle back behind the wall.
+    void LastRounds()
+    {
+        Squad squad;
+        Wall wall;
+        Soldier soldier = { { 51, 800 }, 2, Player.ID, {}, 0.f, true };
+        soldier.Firing = true;
+        soldier.LowAmmo = true;
+        squad.See(soldier.Self, Player, Feet, 1.f, 1.3f);
+        squad.Block(soldier.Self, Player, 1.1f);
+        squad.SetEye(soldier.Self, Eye, 1.2f);
+        RUNNER_CHECK(!squad.Peek(soldier, Rifle, wall, 1.2f, Delta).Started && !wall.Tests);
+
+        soldier.LowAmmo = false;
+        for (int i = 0; i < 8; ++i)
+        {
+            const float now = 1.3f + i * Delta;
+            squad.SetEye(soldier.Self, Eye, now);
+            RUNNER_CHECK(!squad.Peek(soldier, Rifle, wall, now, Delta).CanFire);
+            RUNNER_CHECK(!squad.Update(soldier, now));
+        }
+        squad.See(soldier.Self, Player, Feet, 1.6f, 1.3f);
+        RUNNER_CHECK(squad.Peek(soldier, Rifle, wall, 1.6f, Delta).CanFire);
+        RUNNER_CHECK(!squad.Update(soldier, 1.6f));
+
+        soldier.LowAmmo = true;
+        for (int i = 1; i <= 6; ++i)
+        {
+            const float now = 1.6f + i * Delta;
+            const auto result = squad.Peek(soldier, Rifle, wall, now, Delta);
+            RUNNER_CHECK(result.CanFire && !result.Started);
+            RUNNER_CHECK(!squad.Update(soldier, now));
+            RUNNER_CHECK(squad.GetLean(soldier.Self, Player.ID, now) == 1.f);
+        }
+        soldier.Interrupted = true;
+        squad.Peek(soldier, Rifle, wall, 1.85f, Delta);
+        RUNNER_CHECK(!squad.GetLean(soldier.Self, Player.ID, 1.85f));
+    }
+
     /// BLACK may test the same observer only once every 16 frames. The initial look must
     /// survive the intervening ticks and still wait for the next successful native check.
     void SightInterval()
@@ -236,6 +275,7 @@ namespace
     const Suite Cover(BRUNNER_TEST_NAME, "wall", Clearance);                 ///< Geometry and evidence requirements.
     const Suite Barrel(BRUNNER_TEST_NAME, "peek-barrel", Muzzle);            ///< Low wall, visible eye and blocked gun.
     const Suite Fire(BRUNNER_TEST_NAME, "peek-fire", Acquire);               ///< Eye, shot, withdrawal and retirement.
+    const Suite Magazine(BRUNNER_TEST_NAME, "peek-magazine", LastRounds);    ///< Low ammunition and interruptions.
     const Suite Interval(BRUNNER_TEST_NAME, "peek-interval", SightInterval); ///< Delayed native sight update.
     const Suite Fixed(BRUNNER_TEST_NAME, "peek-observer", Observer);         ///< Changes of viewpoint do not teach a habit.
     const Suite Hidden(BRUNNER_TEST_NAME, "peek-return", Disengage);         ///< Exposure time and probe budget.

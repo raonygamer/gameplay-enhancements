@@ -33,8 +33,15 @@ namespace gameplay::ai
         bool Moving = false;                   ///< Already following a movement request.
         bool Shield = false;                   ///< Has an intact riot shield.
         bool Firing = false;                   ///< Native trigger held.
-        bool Exposed = false;                  ///< Hit, reloading or almost out of rounds.
+        bool Interrupted = false;              ///< Hit, reloading or out of rounds.
+        bool LowAmmo = false;                  ///< Near the end of a magazine.
         WeaponRole Role = WeaponRole::General; ///< Working range of the current weapon.
+
+        /// @return Whether to seek cover instead of offering sustained fire to a teammate.
+        bool IsExposed() const noexcept
+        {
+            return Interrupted || LowAmmo;
+        }
     };
 
     /// Why a soldier wants a short move.

@@ -323,7 +323,10 @@ namespace gameplay::ai
             return {};
         auto& self = *found;
         const auto* sight = soldier.Selected < 0 ? nullptr : self.Find(soldier.Selected);
-        if (!view || !sight || !soldier.Mobile || soldier.Moving || soldier.Shield || soldier.Exposed || now < self.Reserved)
+        // Low ammunition rules out a new peek. Pulling back in mid-burst would put the muzzle
+        // behind cover while BLACK still sees the target from the previous sight test.
+        const bool unavailable = soldier.Interrupted || (soldier.LowAmmo && !self.Posture.GetAmount());
+        if (!view || !sight || !soldier.Mobile || soldier.Moving || soldier.Shield || unavailable || now < self.Reserved)
         {
             self.Posture = {};
             return {};
@@ -476,10 +479,10 @@ namespace gameplay::ai
                 return {};
             if (self.Cover == ally.Self && now <= self.Exit && range < 2.4f * 2.4f && Dot(gap, ahead) > 0.f && std::abs(Dot(gap, right)) < .8f)
                 emerge = true;
-            if (other.Target != sight.GetTarget() || (ally.Exposed && !ally.Shield))
+            if (other.Target != sight.GetTarget() || (ally.IsExposed() && !ally.Shield))
                 continue;
             // A moving rifle can still support a flank while firing. Only a stationary one makes cover.
-            const bool covering = !ally.Exposed && other.Fired >= 0.f && now - other.Fired < 1.f && (!ally.Moving || ally.Firing);
+            const bool covering = !ally.IsExposed() && other.Fired >= 0.f && now - other.Fired < 1.f && (!ally.Moving || ally.Firing);
             const bool pair = (soldier.Role == WeaponRole::Close && ally.Role == WeaponRole::Rifle) ||
                               (soldier.Role == WeaponRole::Rifle && ally.Role == WeaponRole::Close);
             if (pair && covering && !ally.Shield && range < support)
@@ -496,8 +499,8 @@ namespace gameplay::ai
             // During a burst only tuck in if the shield bearer can keep up the fire.
             const bool wait = (soldier.Firing && !covering) || habit == Habit::Route || habit == Habit::Peek || now < self.Exit;
             if (ally.Moving || range > 4.5f * 4.5f || std::abs(ally.Position[1] - from[1]) > .45f ||
-                (!shield && (!soldier.Exposed || !covering)) || (ally.Shield && !shield) ||
-                (!soldier.Exposed && wait))
+                (!shield && (!soldier.IsExposed() || !covering)) || (ally.Shield && !shield) ||
+                (!soldier.IsExposed() && wait))
                 continue;
 
             // Line up behind the chest or shield, never through the ally. Prefer an intact shield.
@@ -512,11 +515,11 @@ namespace gameplay::ai
             }
         }
 
-        if (now < self.Reserved && (!emerge || soldier.Exposed))
+        if (now < self.Reserved && (!emerge || soldier.IsExposed()))
             return {};
         if (cover)
             return cover;
-        if (soldier.Exposed || (!emerge && !shooter && habit == Habit::None))
+        if (soldier.IsExposed() || (!emerge && !shooter && habit == Habit::None))
             return {};
         if (partner && !emerge && habit != Habit::Route && habit != Habit::Peek)
             shooter = partner;

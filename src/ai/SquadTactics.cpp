@@ -332,13 +332,13 @@ namespace gameplay::ai
         const auto weapon = body.Carried.Weapon;
         const auto fire = weapon ? weapon->Primary.Get() : nullptr;
         // At most the last few rounds before an empty magazine. Count a small magazine proportionally.
-        const bool low = fire && (!fire->Rounds || (fire->Settings && fire->Rounds <= 6 && fire->Rounds * 5u <= fire->Settings->MagazineSize));
+        const bool low = fire && fire->Rounds && fire->Settings && fire->Rounds <= 6 && fire->Rounds * 5u <= fire->Settings->MagazineSize;
         Soldier soldier = {
             Identity(body), body.Group,
             Selected(brain),
             Feet(body), brain.Angles[0], IsFighting(brain), brain.Navigation.Mode != 0,
             shield && shield->GetModel(), brain.Fire != 0,
-            body.Hit || brain.Reload || low,
+            body.Hit || brain.Reload || (fire && !fire->Rounds), low,
             weapon && weapon->Definition ? GetRole(weapon->Definition->Name) : WeaponRole::General
         };
         if (soldier.Mobile || IsTracking(brain))

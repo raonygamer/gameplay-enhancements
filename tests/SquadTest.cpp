@@ -267,16 +267,16 @@ namespace
         squad.See(gun.Self, Player, Corner, 1.f);
         squad.See(other.Self, Player, Corner, 1.f);
         RUNNER_CHECK(!squad.Update(gun, 1.f));
-        other.Exposed = true;
+        other.Interrupted = true;
         RUNNER_CHECK(!squad.Update(other, 1.f));
-        other.Exposed = false;
+        other.Interrupted = false;
         gun.Firing = false;
         RUNNER_CHECK(!squad.Update(gun, 1.3f));
         RUNNER_CHECK(!squad.Update(other, 1.3f));
-        gun.Firing = gun.Exposed = true;
+        gun.Firing = gun.LowAmmo = true;
         RUNNER_CHECK(!squad.Update(gun, 1.6f));
         RUNNER_CHECK(!squad.Update(other, 1.6f));
-        gun.Exposed = false;
+        gun.LowAmmo = false;
         RUNNER_CHECK(!squad.Update(gun, 1.9f));
         const auto move = squad.Update(other, 1.9f);
         RUNNER_CHECK(move && move->Reason == Tactic::Flank && move->Partner == gun.Self);
@@ -391,7 +391,7 @@ namespace
         auto mover = Rifleman(50, 0.f, 0.f);
         auto ordinary = Rifleman(52, -1.f, 1.6f);
         auto riot = Rifleman(54, 2.f, 1.8f);
-        mover.Exposed = true;
+        mover.Interrupted = true;
         ordinary.Firing = true;
         riot.Shield = true;
         for (const auto& member : { mover, ordinary, riot })
@@ -404,7 +404,7 @@ namespace
         RUNNER_CHECK(cover->Destination[0] > riot.Position[0]);
         squad.Accepted(mover.Self, *cover, 1.f);
         mover.Position = cover->Destination;
-        mover.Exposed = false;
+        mover.Interrupted = false;
         RUNNER_CHECK(!squad.Update(mover, 1.5f));
         // The firing state requests the original post every frame. Get out before that request resumes.
         const black::Vector4 nest = { mover.Position[0], mover.Position[1], mover.Position[2], 0.f };
@@ -418,7 +418,7 @@ namespace
 
         squad.Reset();
         mover.Position = {};
-        mover.Exposed = true;
+        mover.Interrupted = true;
         riot.Yaw = 180.f;
         for (const auto& member : { mover, ordinary, riot })
             squad.See(member.Self, Player, Corner, 5.f);
@@ -455,7 +455,7 @@ namespace
         auto mover = Rifleman(2, 0.f, 0.f);
         auto riot = Rifleman(3, 0.f, -1.f);
         riot.Shield = true;
-        mover.Exposed = true;
+        mover.Interrupted = true;
         squad.See(mover.Self, Player, Corner, 1.f);
         squad.See(riot.Self, Player, Corner, 1.f);
         RUNNER_CHECK(!squad.Update(riot, 1.f));
