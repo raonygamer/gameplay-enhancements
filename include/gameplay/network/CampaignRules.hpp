@@ -6,6 +6,7 @@
 
 #include <foundry/Network.hpp>
 #include <foundry/events/EventBus.hpp>
+#include <foundry/game/PlayerBody.hpp>
 
 #include <array>
 #include <chrono>
@@ -49,6 +50,17 @@ namespace gameplay::network
         {
             return !hosting || localPlayer;
         }
+
+        /// @return Current host session serial, or zero outside a hosted campaign.
+        std::uint64_t GetSession() const noexcept
+        {
+            return hosting ? session : 0;
+        }
+
+        /// @param character Script identity of a live character on the authority.
+        /// @param target Current targeting slot of the same character.
+        /// @return Host-issued player identity, or zero without a unique admitted assignment.
+        std::uint64_t GetPlayer(std::uint64_t character, std::int32_t target) const noexcept;
 
         /// Inspect the admitted guests' latest views on the authority, without treating allied NPCs as players.
         /// @tparam Test Predicate taking a world-space eye position.
@@ -95,12 +107,13 @@ namespace gameplay::network
         /// A reply is bound to a live transport, never a reusable player slot.
         struct Recipient
         {
-            foundry::network::Connection Peer;       ///< Weak send handle for this admission.
-            std::uint32_t Ticket = 0;                ///< Last requested load, zero before the first request.
-            bool Pending = false;                    ///< Waiting to queue a reply.
-            Clock::time_point Next;                  ///< Earliest reply under repeated requests.
-            RemoteLean Lean;                         ///< Cleared with this admission and on a fresh load.
-            std::optional<std::array<float, 3>> Eye; ///< Last simulated eye on this load, including lean.
+            foundry::network::Connection Peer;            ///< Weak send handle for this admission.
+            std::uint32_t Ticket = 0;                     ///< Last requested load, zero before the first request.
+            bool Pending = false;                         ///< Waiting to queue a reply.
+            Clock::time_point Next = {};                  ///< Earliest reply under repeated requests.
+            RemoteLean Lean = {};                         ///< Cleared with this admission and on a fresh load.
+            std::optional<std::array<float, 3>> Eye = {}; ///< Last simulated eye on this load, including lean.
+            foundry::game::PlayerBody Body = {};          ///< Optional assignment from the campaign authority.
         };
 
         /// @param source Context issuing a view callback.
@@ -138,6 +151,7 @@ namespace gameplay::network
         bool following = false;                                               ///< Local preferences cannot take over during a lost link.
         std::optional<Loadout> equipped;                                      ///< A reconnect cannot replace the weapons BLACK already built.
         bool hosting = false;                                                 ///< Serving the authoritative campaign.
+        std::uint64_t session = 0;                                            ///< Advances on opening a new hosted campaign.
         bool localPlayer = false;                                             ///< A host can run without a local player.
         std::optional<Loadout> published;                                     ///< Last complete local decision.
         std::optional<Mission> requested;                                     ///< Mission scoped to the current ticket.
@@ -158,5 +172,6 @@ namespace gameplay::network
         foundry::events::EventBus::Subscription updated;                      ///< Seat and connection changes.
         foundry::events::EventBus::Subscription removed;                      ///< Provider teardown.
         foundry::events::EventBus::Subscription views;                        ///< Host-simulated views after lean.
+        foundry::events::EventBus::Subscription bodies;                       ///< Server character assignments.
     };
 }

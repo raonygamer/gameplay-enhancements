@@ -84,6 +84,28 @@ namespace gameplay::ai
         return *oldest;
     }
 
+    HabitRecord& Squad::Learn(std::uint64_t player) noexcept
+    {
+        auto* oldest = &players.front();
+        for (auto& knowledge : players)
+        {
+            if (!knowledge.Seen)
+            {
+                oldest = &knowledge;
+                break;
+            }
+            if (knowledge.Player == player)
+            {
+                knowledge.Seen = ++observations;
+                return knowledge.Reports;
+            }
+            if (knowledge.Seen < oldest->Seen)
+                oldest = &knowledge;
+        }
+        *oldest = { player, ++observations, {} };
+        return oldest->Reports;
+    }
+
     void Squad::See(Actor observer, Actor target, const Vector3& point, float now) noexcept
     {
         if (observer.ID < 0 || target.ID < 0 || observer.ID == target.ID || !std::isfinite(now) || now < 0.f)
@@ -110,7 +132,7 @@ namespace gameplay::ai
         }
         else if (contact->GetTarget() != target)
             Retire(target.ID);
-        contact->See(target, point, now);
+        contact->See(target, point, now, target.Player ? &Learn(*target.Player) : nullptr);
         self.Retain = std::max(self.Retain, now + Contact::Pursuit);
     }
 
@@ -167,9 +189,18 @@ namespace gameplay::ai
         }
     }
 
+    void Squad::Handover() noexcept
+    {
+        members.fill({});
+        for (auto& knowledge : players)
+            knowledge.Reports.Handover();
+    }
+
     void Squad::Reset() noexcept
     {
         members.fill({});
+        players.fill({});
+        observations = 0;
     }
 
     std::optional<Step> Squad::Update(const Soldier& soldier, float now) noexcept
@@ -243,6 +274,14 @@ namespace gameplay::ai
                 return member.Opponent == target && now >= member.Updated && now < member.Reserved &&
                        member.Destination[0] == destination[0] && member.Destination[1] == destination[1] && member.Destination[2] == destination[2];
         return false;
+    }
+
+    float Squad::GetLean(Actor soldier) const noexcept
+    {
+        for (const auto& member : members)
+            if (member.State.Self == soldier)
+                return member.Lean;
+        return 0.f;
     }
 
     bool Squad::IsClear(const Member& self, const Vector3& end) const noexcept

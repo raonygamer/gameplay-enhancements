@@ -43,7 +43,7 @@ namespace gameplay::ai
         std::optional<black::Vector3> Alternate; ///< Other side if scenery blocks the first.
     };
 
-    /// Bounded visual histories and short movement reservations local to a firefight.
+    /// Short visual histories and movement reservations, with mission lessons for human opponents.
     /// All methods run sequentially on the simulation thread.
     class GAMEPLAY_API Squad
     {
@@ -63,7 +63,10 @@ namespace gameplay::ai
         /// @param id Former target ID.
         void Retire(std::int32_t id) noexcept;
 
-        /// Forgets the previous scene.
+        /// Resets observations, movement and local clocks without losing mission lessons.
+        void Handover() noexcept;
+
+        /// Forgets the previous mission or campaign session.
         void Reset() noexcept;
 
         /// Records the controller's status and considers a coordinated step.
@@ -89,7 +92,23 @@ namespace gameplay::ai
         /// @return True only for the same unexpired request and occupant.
         bool IsAdvancing(Actor soldier, std::int32_t target, const black::Vector4& destination, float now) const noexcept;
 
+        /// @param soldier Controller and spawn being animated.
+        /// @return Signed lean fraction for the current occupant, or zero when absent.
+        float GetLean(Actor soldier) const noexcept;
+
     private:
+        /// Location-free history for a human admission, independent of their current character.
+        struct Knowledge
+        {
+            std::uint64_t Player = 0; ///< Zero identifies the local player.
+            std::uint64_t Seen = 0;   ///< Access order independent of unit time. Zero means unused.
+            HabitRecord Reports;      ///< Personal patterns shared between squads.
+        };
+
+        /// @param player Stable player within this campaign, zero for local.
+        /// @return The player's accumulated lessons, without any sight or position information.
+        HabitRecord& Learn(std::uint64_t player) noexcept;
+
         /// Local knowledge for one controller. Losing a sighting slot loses its pattern too.
         struct Member
         {
@@ -105,6 +124,7 @@ namespace gameplay::ai
             float Consider = 0.f;            ///< Earliest time to request another probe.
             float Reserved = 0.f;            ///< Until when nearby teammates should cover this move.
             float Exit = 0.f;                ///< Latest time to step back out from cover.
+            float Lean = 0.f;                ///< Signed lateral reach at the current simulation step.
 
             /// @param id Target index selected by the game.
             /// @return Borrowed history, or null for an unobserved target.
@@ -131,5 +151,7 @@ namespace gameplay::ai
 
         /// Local memory budget, independent of the game's pool size and the range of targeting indices.
         std::array<Member, 64> members;
+        std::array<Knowledge, 128> players; ///< Bounded separately from the number of current observers.
+        std::uint64_t observations = 0;     ///< Access order for the current mission.
     };
 }

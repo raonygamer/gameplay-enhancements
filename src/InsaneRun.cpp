@@ -194,6 +194,8 @@ namespace gameplay
     void InsaneRun::SetActive(std::optional<std::size_t> mission) noexcept
     {
         practice = false;
+        if (mission)
+            ++launch;
         active = mission;
         playing.store(mission.has_value(), std::memory_order_relaxed);
     }

@@ -1,13 +1,13 @@
 #pragma once
 
-#include <gameplay/Export.hpp>
+#include <gameplay/ai/HabitRecord.hpp>
 
 #include <foundry/black/Physics.hpp>
 
 #include <array>
 #include <cstdint>
+#include <optional>
 
-/// Enemy decisions made by the simulation authority on INSANE.
 namespace gameplay::ai
 {
     /// Identity for one occupant of a targeting slot. Keys can be zero for a player.
@@ -16,18 +16,11 @@ namespace gameplay::ai
         std::int32_t ID = -1;  ///< BLACK's target index, negative when unused.
         std::uint64_t Key = 0; ///< Script spawn identity.
 
+        std::optional<std::uint64_t> Player = {}; ///< Mission player, zero for local, absent for unassigned characters.
+
         /// @param other Identity to compare.
         /// @return Whether both refer to the same occupant.
         bool operator==(const Actor& other) const noexcept = default;
-    };
-
-    /// Pattern observed by a single soldier.
-    enum class Habit
-    {
-        None, ///< No current pattern.
-        Hold, ///< Stayed within a small firing position.
-        Peek, ///< Reappeared twice around the same piece of cover.
-        Route ///< Crossed the same ground twice in the same direction.
     };
 
     /// Visual history for one observer and one target, in simulation seconds and world metres.
@@ -43,7 +36,8 @@ namespace gameplay::ai
         /// @param target Identity at the sight test.
         /// @param point Feet at the sight test.
         /// @param now Simulation time.
-        void See(Actor target, const black::Vector3& point, float now) noexcept;
+        /// @param reports Shared lessons for this player, absent for allied AI and unbound characters.
+        void See(Actor target, const black::Vector3& point, float now, HabitRecord* reports = nullptr) noexcept;
 
         /// Records a failed line of sight without accepting a hidden position.
         ///
@@ -92,7 +86,8 @@ namespace gameplay::ai
         ///
         /// @param point New sighting.
         /// @param now Simulation time.
-        void Follow(const black::Vector3& point, float now) noexcept;
+        /// @param reports Mission lessons for this player, if available.
+        void Follow(const black::Vector3& point, float now, HabitRecord* reports) noexcept;
 
         Actor actor;                     ///< Current occupant.
         black::Vector3 last = {};        ///< Last observation.
@@ -102,7 +97,12 @@ namespace gameplay::ai
         float since = -1.f;              ///< Start of that period.
         black::Vector3 corner = {};      ///< Repeated emergence point.
         float emergence = -1.f;          ///< Last return to that corner.
-        bool repeated = false;           ///< At least two confirmed returns in the window.
+        float peek = -1.f;               ///< Earliest confirmation of the most recent observed return.
+        float watch = 3.f;               ///< Required uninterrupted observation of this post.
+        bool held = false;               ///< Personally verified a stationary position.
+        bool returned = false;           ///< Personally witnessed repeated peeks.
+        bool crossed = false;            ///< Personally witnessed a repeated route.
+        float began = -1.f;              ///< Beginning of the current uninterrupted passage.
         black::Vector3 start = {};       ///< Current uninterrupted passage.
         std::array<Passage, 4> passages; ///< Recent crossings in either direction.
         Passage route;                   ///< Most recent repeated crossing.

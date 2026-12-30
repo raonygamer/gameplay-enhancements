@@ -119,7 +119,7 @@ namespace gameplay::ai
         {
             if (time >= 0.f)
             {
-                squad.Reset();
+                squad.Handover();
                 time = -1.f;
             }
             return original(world);
@@ -163,6 +163,13 @@ namespace gameplay::ai
         });
     }
 
+    float SquadTactics::GetLean(const black::AIBrain& brain) const noexcept
+    {
+        if (time < 0.f || !run.IsActive() || rules.IsGuest() || !brain.IsRunning() || brain.Remove || !IsAlive(*brain.Body))
+            return 0.f;
+        return squad.GetLean(Identity(*brain.Body));
+    }
+
     const black::World* SquadTactics::GetScene() noexcept
     {
         const auto* world = run.IsActive() && !rules.IsGuest() ? black::World::Get() : nullptr;
@@ -170,13 +177,20 @@ namespace gameplay::ai
         {
             if (time >= 0.f)
             {
-                squad.Reset();
+                squad.Handover();
                 time = -1.f;
             }
             return nullptr;
         }
-        if (time >= 0.f && (unit != world->Unit || world->Timer.Time < time))
+        if (launch != run.GetLaunch() || session != rules.GetSession() || level != world->Level)
+        {
             squad.Reset();
+            launch = run.GetLaunch();
+            session = rules.GetSession();
+            level = world->Level;
+        }
+        else if (time >= 0.f && (unit != world->Unit || world->Timer.Time < time))
+            squad.Handover();
         if (time != world->Timer.Time && !IsAlive(world->Local))
             squad.Retire(world->Local.TargetID);
         time = world->Timer.Time;
@@ -189,10 +203,15 @@ namespace gameplay::ai
         const auto* world = GetScene();
         if (!world || !IsEnemy(brain, *world) || target.Group != world->Local.Group || !IsAlive(target))
             return;
+        auto opponent = Identity(target);
+        if (&target == &world->Local && rules.HasLocalPlayer())
+            opponent.Player = 0;
+        else if (const auto player = rules.GetPlayer(opponent.Key, opponent.ID))
+            opponent.Player = player;
         if (visible)
-            squad.See(Identity(*brain.Body), Identity(target), Feet(target), time);
+            squad.See(Identity(*brain.Body), opponent, Feet(target), time);
         else
-            squad.Block(Identity(*brain.Body), Identity(target), time);
+            squad.Block(Identity(*brain.Body), opponent, time);
     }
 
     void SquadTactics::Think(black::AIBrain& brain)

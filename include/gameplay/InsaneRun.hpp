@@ -57,6 +57,12 @@ namespace gameplay
         /// @note Safe on any of the title's threads.
         bool IsActive() const noexcept;
 
+        /// @return Serial of the latest INSANE launch on the title thread, preserved across unit handovers.
+        std::uint64_t GetLaunch() const noexcept
+        {
+            return launch;
+        }
+
         /// @return Progress for the active slot, independent of the current mission difficulty.
         InsaneMissions ReadMissions() const
         {
@@ -85,6 +91,7 @@ namespace gameplay
         InsaneProgress& progress;                            ///< Where the run's results go.
         std::optional<std::size_t> chosen;                   ///< Mission the INSANE choice asked to start, until StartLevel.
         std::optional<std::size_t> active;                   ///< Mission the run plays.
+        std::uint64_t launch = 0;                            ///< Distinguishes consecutive plays of the same mission.
         std::atomic<bool> playing = false;                   ///< Whether active holds a mission, for the other threads.
         foundry::GPointer<black::MissionProgress> temporary; ///< One reusable result for a locked guest mission.
         bool practice = false;                               ///< Keep an ineligible run out of both campaign records.

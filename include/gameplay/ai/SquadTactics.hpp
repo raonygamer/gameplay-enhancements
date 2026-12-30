@@ -43,6 +43,10 @@ namespace gameplay::ai
         /// @param campaign Current owner of the campaign simulation.
         SquadTactics(foundry::ModContext& context, const InsaneRun& insane, const network::CampaignRules& campaign);
 
+        /// @param brain Native controller being animated on the authority.
+        /// @return Signed fraction of LeanPose::Reach, positive to the soldier's right, or zero at rest.
+        float GetLean(const black::AIBrain& brain) const noexcept;
+
     private:
         /// @return The active authoritative world, or null outside an INSANE firefight.
         const black::World* GetScene() noexcept;
@@ -67,7 +71,10 @@ namespace gameplay::ai
         const network::CampaignRules& rules; ///< Authority supplied by Gameplay+.
         const bool trace;                    ///< Report movement requests during a debug HTTP session.
         foundry::GAllocation scratch;        ///< Single reusable aligned title allocation.
-        Squad squad;                         ///< Observations and reservations in the current unit.
+        Squad squad;                         ///< Observations and reservations in the current mission.
+        std::uint64_t launch = 0;            ///< Serial of the current INSANE run.
+        std::uint64_t session = 0;           ///< Campaign authority, zero for solo play.
+        std::uint8_t level = 0;              ///< Current mission on the disc.
         float time = -1.f;                   ///< Last simulation time, negative outside a scene.
         std::int32_t unit = 0;               ///< Last unit before a handover.
     };

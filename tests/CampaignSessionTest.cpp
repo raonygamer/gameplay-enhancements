@@ -116,6 +116,9 @@ namespace
         guest.Publish(false, slot, serverID, false, dedicated);
         if (!host.Rules->IsHost() || guest.Rules->IsGuest())
             return 3;
+        const auto session = host.Rules->GetSession();
+        if (!session || guest.Rules->GetSession())
+            return 50;
         guest.Publish(false, slot, serverID + 1, true, dedicated);
         if (guest.Rules->IsGuest())
             return 4;
@@ -148,6 +151,34 @@ namespace
         if (!input() || host.Rules->GetLean({}, guestID) || host.Rules->GetLean(host.Room().GetID(), guestID + 1) ||
             guest.Rules->GetLean(guest.Room().GetID(), serverID))
             return 40;
+        // The player is stable across deployments. Body slots and connections can be reused.
+        foundry::game::PlayerBodyChanged bind;
+        bind.Context = host.Room().GetID();
+        bind.Connection = guestID;
+        bind.Body = { 17, 901, 1, 35 };
+        if (host.Rules->GetPlayer(901, 35))
+            return 51;
+        host.Events.Publish(bind);
+        guest.Events.Publish(bind);
+        if (host.Rules->GetPlayer(901, 35) != 17 || host.Rules->GetPlayer(902, 35) || host.Rules->GetPlayer(901, 36) ||
+            guest.Rules->GetPlayer(901, 35))
+            return 52;
+        bind.Body = {};
+        host.Events.Publish(bind);
+        if (host.Rules->GetPlayer(901, 35))
+            return 53;
+        bind.Body = { 17, 902, 2, 106 };
+        host.Events.Publish(bind);
+        bind.Connection = guestID + 1;
+        bind.Body.Player = 88;
+        host.Events.Publish(bind);
+        bind.Connection = guestID;
+        bind.Context = {};
+        host.Events.Publish(bind);
+        if (host.Rules->GetPlayer(902, 106) != 17)
+            return 54;
+        bind.Context = host.Room().GetID();
+        bind.Body.Player = 17;
         foundry::game::PlayerViewBuilding view;
         view.Context = host.Room().GetID();
         view.Connection = guestID;
@@ -162,6 +193,13 @@ namespace
         if (host.Rules->HasLocalPlayer() == dedicated || visible())
             return 43;
         host.Events.Publish(view);
+        if (host.Rules->GetPlayer(902, 106))
+            return 55;
+        view.Placement = bind.Body.Placement;
+        host.Events.Publish(bind);
+        host.Events.Publish(view);
+        if (host.Rules->GetPlayer(902, 106) != 17)
+            return 56;
         view.Frame.Position.Direction[0] = -7.f;
         view.Connection = guestID + 1;
         host.Events.Publish(view);
@@ -231,7 +269,7 @@ namespace
         }) ||
             guest.Rules->Commit(Destination) != Initial)
             return 11;
-        if (!input() || input()->Pose.Amount != 0.f || visible())
+        if (!input() || input()->Pose.Amount != 0.f || visible() || host.Rules->GetPlayer(902, 106))
             return 42;
 
         // Reauthorizing the same socket gets a fresh ticket. A response for a different
@@ -257,8 +295,11 @@ namespace
             return 21;
 
         // A revoked route must stop all updates, even if the socket and slot are unchanged.
+        host.Events.Publish(bind);
+        if (host.Rules->GetPlayer(902, 106) != 17 || host.Rules->GetSession() != session)
+            return 57;
         host.Publish(true, slot, guestID + 1, true, dedicated);
-        if (input() || !visible())
+        if (input() || !visible() || host.Rules->GetPlayer(902, 106))
             return 46;
         if (guest.Rules->Prepare(Destination, start))
             return 12;
@@ -280,13 +321,14 @@ namespace
         }) ||
             guest.Rules->Commit(Destination) != unlimited)
             return 25;
-        if (!input() || visible())
+        if (!input() || visible() || host.Rules->GetPlayer(902, 106))
             return 47;
+        host.Events.Publish(bind);
         host.Events.Publish(view);
         if (!visible())
             return 48;
         host.Rules->Update({}, CampaignRules::Clock::now());
-        if (visible())
+        if (visible() || host.Rules->GetPlayer(902, 106))
             return 49;
         host.Publish(true, slot, guestID + 1, true, dedicated);
         if (guest.Rules->Prepare(Destination, start))
@@ -311,10 +353,10 @@ namespace
 
         // No provider should be chosen by load order if the service is ambiguous.
         auto extra = host.Network.GetContexts().Register(Provider, "second", { .Services = { Campaign } }).value();
-        if (host.Rules->IsHost())
+        if (host.Rules->IsHost() || host.Rules->GetSession())
             return 17;
         extra.Reset();
-        if (!host.Rules->IsHost())
+        if (!host.Rules->IsHost() || host.Rules->GetSession() == session)
             return 18;
         return 0;
     }

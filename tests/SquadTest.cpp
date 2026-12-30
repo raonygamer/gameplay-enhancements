@@ -9,6 +9,7 @@ namespace
     using gameplay::ai::Actor;
     using gameplay::ai::Contact;
     using gameplay::ai::Habit;
+    using gameplay::ai::HabitRecord;
     using gameplay::ai::Soldier;
     using gameplay::ai::Squad;
     using gameplay::ai::Tactic;
@@ -114,6 +115,93 @@ namespace
         jump.See(Player, Corner, 1.f);
         jump.See(Player, End, 1.5f);
         RUNNER_CHECK(jump.GetPattern(1.5f) == Habit::None);
+    }
+
+    /// Overlapping observations count once. Only a fresh, personal cue can use the report.
+    void Reports()
+    {
+        HabitRecord history;
+        history.Report(Habit::None, 0.f, 1.f);
+        history.Report(Habit::Route, 2.f, 1.f);
+        RUNNER_CHECK(history.GetConfidence(Habit::None) == 0.f);
+        RUNNER_CHECK(history.GetConfidence(Habit::Route) == 0.f);
+        for (int i = 0; i < 32; ++i)
+            history.Report(Habit::Route, i * .05f, 1.f + i * .05f);
+        RUNNER_CHECK(history.GetConfidence(Habit::Route) == .25f);
+        RUNNER_CHECK(history.GetConfidence(Habit::Peek) == 0.f);
+
+        Contact crossing;
+        crossing.See(Player, Corner, 90.f, &history);
+        crossing.Block(90.5f);
+        crossing.See(Player, { 4.f, 0.f, 16.f }, 91.f, &history);
+        RUNNER_CHECK(crossing.GetPattern(91.f) == Habit::None);
+        crossing.See(Player, { 4.f, 0.f, 18.f }, 91.6f, &history);
+        crossing.See(Player, { 4.f, 0.f, 20.f }, 92.2f, &history);
+        RUNNER_CHECK(crossing.GetPattern(92.2f) == Habit::Route);
+        RUNNER_CHECK(crossing.GetTravel()[0] == 0.f && crossing.GetTravel()[2] == 4.f);
+        RUNNER_CHECK(history.GetConfidence(Habit::Route) == .25f);
+        history.Handover();
+        history.Report(Habit::Route, 0.f, 1.f);
+        RUNNER_CHECK(history.GetConfidence(Habit::Route) == .5f);
+        for (int i = 2; i <= 20; i += 2)
+            history.Report(Habit::Route, i, i + 1.f);
+        RUNNER_CHECK(history.GetConfidence(Habit::Route) == 1.f);
+
+        history.Report(Habit::Peek, .5f, 1.f);
+        Contact corner;
+        corner.See(Player, Corner, 100.f, &history);
+        corner.Block(100.3f);
+        corner.See(Player, Corner, 101.f, &history);
+        RUNNER_CHECK(corner.GetPattern(101.f) == Habit::None);
+        corner.See(Player, Corner, 101.8f, &history);
+        RUNNER_CHECK(corner.GetPattern(101.8f) == Habit::Peek);
+        RUNNER_CHECK(history.GetConfidence(Habit::Peek) == .25f);
+        corner.Block(102.f);
+        RUNNER_CHECK(corner.GetPattern(102.f) == Habit::None);
+        corner.See(Player, Corner, 102.8f, &history);
+        RUNNER_CHECK(corner.GetPattern(102.8f) == Habit::Peek);
+        RUNNER_CHECK(history.GetConfidence(Habit::Peek) == .5f);
+    }
+
+    /// Different bodies, crews and unit clocks can share only the same human's habits.
+    void Mission()
+    {
+        for (const auto player : { 0u, 731u })
+        {
+            Squad squad;
+            const Actor first = { 101, 999, player };
+            for (int i = 0; i <= 4; ++i)
+                for (int soldier = 1; soldier <= 30; ++soldier)
+                    squad.See(Rifleman(soldier, 0.f, 0.f).Self, first, Corner, 90.f + i);
+            squad.Retire(first.ID);
+            squad.Handover();
+            auto fresh = Rifleman(2095, 0.f, 0.f);
+            fresh.Selected = 201;
+            const Actor next = { fresh.Selected, 777, player };
+            RUNNER_CHECK(!squad.Update(fresh, .1f));
+            const black::Vector3 different = { 16.f, 0.f, 0.f };
+            for (float stamp : { 1.f, 2.f, 3.f, 3.5f })
+                squad.See(fresh.Self, next, different, stamp);
+            // Thirty witnesses still contribute just one quarter of a lesson.
+            RUNNER_CHECK(!squad.Update(fresh, 3.5f));
+            squad.See(fresh.Self, next, different, 3.8f);
+            const auto step = squad.Update(fresh, 3.8f);
+            RUNNER_CHECK(step && step->Reason == Tactic::Hold && step->LastSeen == different);
+            squad.Block(fresh.Self, next, 3.85f);
+            RUNNER_CHECK(!squad.Update(fresh, 4.75f));
+
+            // A new player in the identical body, then an unbound body, then a new mission.
+            for (const auto& stranger : { Actor{ next.ID, next.Key, 12345u }, Actor{ next.ID, next.Key }, next })
+            {
+                if (stranger == next)
+                    squad.Reset();
+                else
+                    squad.Handover();
+                for (float stamp : { 1.f, 2.f, 3.f, 3.8f })
+                    squad.See(fresh.Self, stranger, different, stamp);
+                RUNNER_CHECK(!squad.Update(fresh, 3.8f));
+            }
+        }
     }
 
     /// A supported angle change needs independent evidence of the same target.
@@ -414,6 +502,8 @@ namespace
     const Suite Sight(BRUNNER_TEST_NAME, "sight", Evidence);         ///< Confirmed visual evidence only.
     const Suite Repeat(BRUNNER_TEST_NAME, "corner", Corners);        ///< Position and identity at a peek.
     const Suite Direction(BRUNNER_TEST_NAME, "route", Routes);       ///< Directed crossings.
+    const Suite Lessons(BRUNNER_TEST_NAME, "reports", Reports);      ///< Deduplicated share of a pattern.
+    const Suite History(BRUNNER_TEST_NAME, "mission", Mission);      ///< Per-player lessons across unit changes.
     const Suite Flank(BRUNNER_TEST_NAME, "support", Support);        ///< Cooperative firing and movement.
     const Suite Strafe(BRUNNER_TEST_NAME, "moving", MovingFire);     ///< Active fire during movement.
     const Suite Cover(BRUNNER_TEST_NAME, "cover", Shields);          ///< Prefer a facing shield and resume combat.

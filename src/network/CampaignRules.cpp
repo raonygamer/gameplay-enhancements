@@ -62,8 +62,17 @@ namespace gameplay::network
         views = events.Subscribe<foundry::game::PlayerViewBuilding>([this](const auto& view)
         {
             if (auto* recipient = FindRecipient(view.Context, view.Connection))
+            {
                 recipient->Eye = view.Frame.Position.Direction;
+                if (recipient->Body.Placement != view.Placement)
+                    recipient->Body = {};
+            }
         }, 100);
+        bodies = events.Subscribe<foundry::game::PlayerBodyChanged>([this](const auto& change)
+        {
+            if (auto* recipient = FindRecipient(change.Context, change.Connection))
+                recipient->Body = change.Body;
+        });
         Discover();
     }
 
@@ -146,6 +155,8 @@ namespace gameplay::network
 
         auto members = Number(*admission, space, "members");
         const auto local = context.GetLocalServer();
+        if (local && !hosting)
+            ++session;
         hosting = local != nullptr;
         if (!local)
         {
@@ -214,6 +225,7 @@ namespace gameplay::network
                 {
                     recipient.Lean = {};
                     recipient.Eye.reset();
+                    recipient.Body = {};
                 }
                 recipient.Ticket = request.Ticket;
                 recipient.Pending = true;
@@ -264,6 +276,23 @@ namespace gameplay::network
             --releases;
         lastLean = side;
         nextLean = now + RemoteLean::Interval;
+    }
+
+    std::uint64_t CampaignRules::GetPlayer(std::uint64_t character, std::int32_t target) const noexcept
+    {
+        if (!hosting || !published || !character || target < 0)
+            return 0;
+        std::uint64_t player = 0;
+        for (const auto& recipient : recipients)
+        {
+            const auto& body = recipient.Body;
+            if (!recipient.Ticket || !body.Placement || body.Character != character || body.Target != target)
+                continue;
+            if (player || !recipient.Peer.IsConnected())
+                return 0;
+            player = body.Player;
+        }
+        return player;
     }
 
     RemoteLean* CampaignRules::GetLean(foundry::Identifier source, std::uint64_t connection) noexcept
@@ -359,6 +388,7 @@ namespace gameplay::network
                 {
                     recipient.Lean = {};
                     recipient.Eye.reset();
+                    recipient.Body = {};
                 }
             return {};
         }

@@ -65,9 +65,11 @@ It keeps its own results beside Black Ops'. Black Ops progress and rewards stay 
 
 While one soldier fires, a nearby rifleman who has seen the same opponent can step sideways to open a second angle. A soldier taking a hit or running low on rounds can move behind the shooter. An intact shield facing the threat makes better cover. The soldier can then step out to fire again. BLACK checks the ground and clearance and still controls each soldier’s speed, aim and trigger. Scripted arrivals, formations and specialist attacks keep their orders.
 
-Each observer learns separately from sightings. Hold the same patch for three seconds, reappear twice from behind the same corner or cross the same stretch twice in one direction and a soldier can change angles even without covering fire. A soldier can move to get a better angle on a familiar corner briefly after you disappear. Breaking sight interrupts a crossing. Change positions or stay out of view to shake the pattern. The history fades after twelve seconds and clears on death and level changes.
+Soldiers notice if you hold the same patch for three seconds, reappear twice from behind the same corner or cross the same stretch twice in one direction. A soldier who has seen you peek repeatedly can change angles for up to 1.8 seconds after losing sight of you. Breaking sight interrupts a crossing.
 
-In co-op the campaign server makes these decisions for the whole room. Each opponent has a separate history, so one player can draw a response while a teammate approaches another way.
+Other squads gain 25% confidence in a habit each time a soldier confirms it for that player, up to 100%. Several soldiers watching the same pass count it once. A new squad still has to see you stand still, emerge from cover or cross open ground before acting. Soldiers keep what they learned until the mission ends. Positions and directions stay with the observer and clear when the area changes.
+
+In co-op the campaign server makes these decisions for the whole room. Each player has a separate history. When a server cannot identify a guest’s character, soldiers rely on their own observations of that character.
 
 ## Operator Profile
 
