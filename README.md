@@ -67,9 +67,11 @@ It keeps its own results beside Black Ops'. Black Ops progress and rewards stay 
 
 While one soldier fires, a nearby rifleman who has seen the same opponent can step sideways to open a second angle. A shotgunner or Uzi gunner can close the gap under rifle fire. A rifleman can step back and to one side to keep a clear line past them. A soldier taking a hit or running low on rounds can move behind the shooter. An intact shield facing the threat makes better cover. The soldier can then step out to fire again. BLACK checks the ground and clearance and controls each soldier’s walking and running speed.
 
+Separate pairs can move at once when each has its own covering gun and their paths stay clear. A lone soldier can change firing positions after a sustained exchange. If recalled to the same post, the soldier tries a different angle next time. A soldier taking a hit or running short on ammunition looks for walls that screen the waist and both shoulders. Faster weapons need more rounds left to cover the same retreat.
+
 Ordinary infantry ease into large turns. Their eyes lead their shoulders and feet. A noise behind them can make them turn, but they need to see the target again and steady their aim before firing. Scripted arrivals, formations and specialist attacks keep their orders.
 
-When a nearby wall blocks their view or their gun, soldiers can lean around its edge for a brief look. They check that the eye and weapon both have room to move. They need a fresh sighting and clear lines from both positions before firing.
+When a nearby wall blocks their view or their gun, soldiers can lean around its edge for a brief look. They try a short lean first and reach farther only if the eye or weapon still lacks a clear lane. They need a fresh sighting and clear lines from both positions before firing.
 
 Soldiers notice if you hold the same patch for three seconds, reappear twice from behind the same corner or cross the same stretch twice in one direction. A soldier who has seen you peek repeatedly can change angles for up to 1.8 seconds after losing sight of you. Breaking sight interrupts a crossing.
 

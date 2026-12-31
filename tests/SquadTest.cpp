@@ -635,9 +635,83 @@ namespace
         }
     }
 
+    /// Two independent bounds can run in parallel, but each needs its own covering gun.
+    void Pairs()
+    {
+        Squad squad;
+        auto first = Rifleman(10, -3.f, 0.f);
+        auto second = Rifleman(11, 3.f, 0.f);
+        first.Firing = second.Firing = true;
+        const auto left = Rifleman(12, -6.f, 0.f);
+        const auto right = Rifleman(13, 6.f, 0.f);
+        for (auto& soldier : { first, second, left, right })
+            squad.See(soldier.Self, Player, Corner, 1.f);
+        RUNNER_CHECK(!squad.Update(first, 1.f));
+        auto bound = squad.Update(left, 1.f);
+        RUNNER_CHECK(bound && bound->Partner == first.Self);
+        squad.Accepted(left.Self, *bound, 1.f);
+        RUNNER_CHECK(!squad.Update(second, 1.f));
+        bound = squad.Update(right, 1.f);
+        RUNNER_CHECK(bound && bound->Partner == second.Self);
+        squad.Accepted(right.Self, *bound, 1.f);
+        RUNNER_CHECK(!squad.Update(first, 1.3f));
+        RUNNER_CHECK(!squad.Update(second, 1.3f));
+    }
+
+    /// Don't cross a reserved path even if both endpoints lie outside the other lane.
+    void Crossing()
+    {
+        Squad squad;
+        auto anchor = Rifleman(10, -3.f, 0.f);
+        anchor.Firing = true;
+        const auto mover = Rifleman(11, 0.f, 0.f);
+        const auto across = Rifleman(12, 1.1f, -1.5f);
+        for (const auto& soldier : { anchor, mover, across })
+            squad.See(soldier.Self, Player, Corner, 1.f);
+        RUNNER_CHECK(!squad.Update(across, 1.f));
+        squad.Accepted(across.Self, { Tactic::Displace, { 1.1f, 0.f, 1.5f }, Corner, {}, {} }, 1.f);
+        RUNNER_CHECK(!squad.Update(anchor, 1.f));
+        RUNNER_CHECK(!squad.Update(mover, 1.f));
+        squad.Retire(across.Self.ID);
+        RUNNER_CHECK(!squad.Update(anchor, 1.3f));
+        RUNNER_CHECK(squad.Update(mover, 1.3f));
+    }
+
+    /// Break a sustained solo exchange. After being recalled, try a different firing position.
+    void Reposition()
+    {
+        Squad squad;
+        auto gun = Rifleman(5, 0.f, 0.f);
+        gun.Firing = true;
+        for (int i = 0; i < 3; ++i)
+        {
+            const float now = 1.f + .5f * i;
+            squad.See(gun.Self, Player, Corner, now);
+            RUNNER_CHECK(!squad.Update(gun, now));
+        }
+        squad.See(gun.Self, Player, Corner, 2.5f);
+        const auto step = squad.Update(gun, 2.5f);
+        RUNNER_CHECK(step && step->Reason == Tactic::Displace);
+        squad.Accepted(gun.Self, *step, 2.5f);
+        for (int i = 0; i < 6; ++i)
+        {
+            const float now = 3.f + .5f * i;
+            squad.See(gun.Self, Player, Corner, now);
+            RUNNER_CHECK(!squad.Update(gun, now));
+        }
+        squad.See(gun.Self, Player, Corner, 6.f);
+        const auto next = squad.Update(gun, 6.f);
+        RUNNER_CHECK(next && next->Destination[0] * step->Destination[0] < 0.f);
+        squad.Block(gun.Self, Player, 6.1f);
+        RUNNER_CHECK(!squad.Update(gun, 7.f));
+    }
+
     const Suite Sized(BRUNNER_TEST_NAME, "crowd", Crowd);            ///< Simultaneous observers over several reusable pages.
     const Suite Sight(BRUNNER_TEST_NAME, "sight", Evidence);         ///< Confirmed visual evidence only.
     const Suite Repeat(BRUNNER_TEST_NAME, "corner", Corners);        ///< Position and identity at a peek.
+    const Suite Lane(BRUNNER_TEST_NAME, "crossing", Crossing);       ///< Active and retired reservations.
+    const Suite Independent(BRUNNER_TEST_NAME, "bounds", Pairs);     ///< Simultaneous independent pairs.
+    const Suite Solo(BRUNNER_TEST_NAME, "exchange", Reposition);     ///< Solo pressure and return to post.
     const Suite Direction(BRUNNER_TEST_NAME, "route", Routes);       ///< Directed crossings.
     const Suite Lessons(BRUNNER_TEST_NAME, "reports", Reports);      ///< Deduplicated share of a pattern.
     const Suite History(BRUNNER_TEST_NAME, "mission", Mission);      ///< Per-player lessons across unit changes.

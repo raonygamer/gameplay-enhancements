@@ -86,7 +86,7 @@ namespace gameplay::ai
     CornerPeek::Decision CornerPeek::Update(const View& view, const Contact& contact, CoverProbe& world, float now, float delta, bool firing)
     {
         Decision result;
-        const bool resting = !pose.Amount && !side;
+        const bool resting = !phase && !side;
         const bool blocked = contact.GetBlocked() >= 0.f;
         if (resting && (now < retry || (blocked ? now - contact.GetBlocked() < .08f : !firing || !contact.IsVisible(now))))
             return result;
@@ -108,11 +108,20 @@ namespace gameplay::ai
                 return result;
             // Try the edge nearest the witnessed direction first.
             const float first = std::copysign(1.f, (last[0] - eye[0]) * view.Right[0] + (last[2] - eye[2]) * view.Right[2]);
-            if (CanSee(world, view, last, first))
-                side = first;
-            else if (CanSee(world, view, last, -first))
-                side = -first;
-            else
+            // Expose only enough of the upper body to clear the corner. The selected
+            // distance stays fixed through the burst, including while withdrawing.
+            for (float extension : { .5f, .75f, 1.f })
+            {
+                if (CanSee(world, view, last, first * extension))
+                    side = first;
+                else if (CanSee(world, view, last, -first * extension))
+                    side = -first;
+                else
+                    continue;
+                reach = extension;
+                break;
+            }
+            if (!side)
                 return result;
             result.Started = side;
             opponent = contact.GetTarget();
@@ -126,9 +135,10 @@ namespace gameplay::ai
             side = 0.f;
             retry = now + 1.1f;
         }
-        pose.Step(side, delta);
-        result.CanFire = reacquired && side && pose.Amount == side;
-        if (firing && result.CanFire && !CanSee(world, view, last, pose.Amount))
+        const float stride = std::max(delta, 0.f) * (side ? 4.f : 5.f);
+        phase += std::clamp(side - phase, -stride, stride);
+        result.CanFire = reacquired && side && phase == side;
+        if (firing && result.CanFire && !CanSee(world, view, last, GetAmount()))
         {
             result.CanFire = false;
             side = 0.f;

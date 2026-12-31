@@ -270,12 +270,28 @@ namespace gameplay::ai
             if (slot.Key != key || slot.Stamp + 1 != frame)
             {
                 slot.Key = key;
+                slot.Offset = {};
                 slot.Returns = 0;
                 if (guest)
                     rules.GetPostures().Step(index, 0, 0.f, now);
             }
             slot.Stamp = frame;
-            slot.Offset = guest ? rules.GetPostures().Step(index, key, world->Timer.Delta, now) : Travel(*body, tactics.GetLean(brain));
+            const auto offset = guest ? rules.GetPostures().Step(index, key, world->Timer.Delta, now) : Travel(*body, tactics.GetLean(brain));
+            // A hit, reload or new navigation order cancels the firing lane immediately.
+            // Finish the weight transfer on the rendered body instead of snapping upright.
+            if (!guest && offset == Vector3{} && slot.Offset != Vector3{})
+            {
+                const auto& prior = slot.Offset;
+                const float length = std::sqrt(prior[0] * prior[0] + prior[2] * prior[2]);
+                const float travel = std::max(world->Timer.Delta, 0.f) * 2.8f;
+                if (length > travel)
+                    for (auto& value : slot.Offset)
+                        value *= 1.f - travel / length;
+                else
+                    slot.Offset = {};
+            }
+            else
+                slot.Offset = offset;
             const bool leaning = slot.Offset != Vector3{};
             if (leaning && rules.HasLocalPlayer() && !slot.Buffers && now >= slot.Retry)
             {

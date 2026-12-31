@@ -37,6 +37,17 @@ namespace gameplay::ai
         bool LowAmmo = false;                  ///< Near the end of a magazine.
         WeaponRole Role = WeaponRole::General; ///< Working range of the current weapon.
 
+        /// @param rounds Shots remaining before a reload.
+        /// @param capacity Current magazine capacity, including difficulty modifiers.
+        /// @param interval Current seconds per shot for this fire mode.
+        /// @return Whether the last quarter of a magazine is within one short move of running dry.
+        static constexpr bool NeedsCover(std::uint32_t rounds, std::uint32_t capacity, float interval) noexcept
+        {
+            if (!rounds || rounds > capacity / 4u)
+                return false;
+            return interval > 0.f ? static_cast<float>(rounds) * interval <= 1.35f : rounds <= 6u;
+        }
+
         /// @return Whether to seek cover instead of offering sustained fire to a teammate.
         bool IsExposed() const noexcept
         {
@@ -55,7 +66,9 @@ namespace gameplay::ai
         Peek,    ///< Open a different line on a familiar corner.
         Route,   ///< Cut across a repeated passage.
         Advance, ///< Close the distance under rifle fire.
-        Support  ///< Make space for a nearby assaulter.
+        Support, ///< Make space for a nearby assaulter.
+        Shelter, ///< Break a firing lane behind solid scenery.
+        Displace ///< Leave a position after engaging there for too long.
     };
 
     /// Proposed move. The caller checks the world and submits it to BLACK's navigation.
@@ -134,8 +147,9 @@ namespace gameplay::ai
         ///
         /// @param soldier State after BLACK's own firing decision.
         /// @param now Simulation seconds.
+        /// @param world Collision queries for nearby cover, when available.
         /// @return A request, or none to leave all navigation alone.
-        std::optional<Step> Update(const Soldier& soldier, float now) noexcept;
+        std::optional<Step> Update(const Soldier& soldier, float now, CoverProbe* world = nullptr);
 
         /// Reserves one turn to move only when BLACK accepted the request.
         ///
@@ -180,6 +194,9 @@ namespace gameplay::ai
             Actor Target;                    ///< Occupant of the selected slot at last update.
             std::int32_t Opponent = -1;      ///< Target of the accepted movement.
             black::Vector3 Destination = {}; ///< Point BLACK accepted for this move.
+            Actor Assisting;                 ///< Soldier moving under this gun's cover.
+            float Until = 0.f;               ///< Expiration of the covering assignment.
+            float Engaged = -1.f;            ///< First shot from this position at the same opponent.
             Actor Cover;                     ///< Soldier last used as cover.
             Reaction Facing;                 ///< Turn onset and sight reacquisition.
             float Updated = -1.f;            ///< Last controller update.
@@ -215,6 +232,12 @@ namespace gameplay::ai
         /// @param end Requested point.
         /// @return Whether there is room to pass.
         bool IsClear(const Member& self, const black::Vector3& end) const noexcept;
+
+        /// @param self Exposed soldier seeking hard cover.
+        /// @param sight Last confirmed position of the threat.
+        /// @param world Collision queries on the authority.
+        /// @return Short move behind nearby solid cover, if one is available.
+        std::optional<Step> Shelter(const Member& self, const Contact& sight, CoverProbe& world) const;
 
         /// @param self Soldier requesting the move.
         /// @param sight History of the selected opponent.

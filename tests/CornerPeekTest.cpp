@@ -17,7 +17,7 @@ namespace
     struct Wall final : gameplay::ai::CoverProbe
     {
         float Depth = 1.f;        ///< Distance ahead, along positive Z.
-        float Edge = .15f;        ///< Horizontal reach toward the open side.
+        float Edge = .32f;        ///< Horizontal reach toward the open side.
         float Side = 1.f;         ///< Open toward the right when positive.
         bool Low = false;         ///< Wall ends below eye level.
         bool Floor = false;       ///< Report a horizontal hit instead of a wall.
@@ -92,6 +92,90 @@ namespace
         RUNNER_CHECK(eye && (*eye)[0] == -gameplay::LeanPose::Reach && (*eye)[1] < Eye[1]);
         wall.Lateral = true;
         RUNNER_CHECK(!CornerPeek::Shift(wall, Eye, Rifle.Right, 1.f));
+    }
+
+    /// Near edges leave the shoulder behind cover even when full extension would hit the side wall.
+    void Reach()
+    {
+        for (float side : { 1.f, -1.f })
+            for (float extension : { .5f, .75f, 1.f })
+            {
+                Wall wall;
+                wall.Side = side;
+                wall.Edge = extension * .32f;
+                wall.Lateral = extension < 1.f;
+                CornerPeek peek;
+                Contact contact;
+                contact.See(Player, Feet, 1.f, nullptr, 1.3f);
+                contact.Block(1.1f);
+                peek.SetEye(Eye, 1.2f);
+                for (int i = 0; i < 9; ++i)
+                    peek.Update(Rifle, contact, wall, 1.2f + i * Delta, Delta, false);
+                RUNNER_CHECK(peek.GetAmount() == side * extension);
+                contact.See(Player, Feet, 1.55f, nullptr, 1.3f);
+                RUNNER_CHECK(peek.Update(Rifle, contact, wall, 1.55f, Delta, true).CanFire);
+                wall.Edge += .1f;
+                RUNNER_CHECK(!peek.Update(Rifle, contact, wall, 1.58f, Delta, true).CanFire);
+            }
+    }
+
+    /// A faster action gives the soldier fewer seconds to reach cover with the same rounds.
+    void ReloadWindow()
+    {
+        RUNNER_CHECK(Soldier::NeedsCover(16, 80, .075f));
+        RUNNER_CHECK(!Soldier::NeedsCover(16, 80, .1f));
+        RUNNER_CHECK(!Soldier::NeedsCover(21, 80, .05f));
+        RUNNER_CHECK(!Soldier::NeedsCover(1, 1, .5f));
+        RUNNER_CHECK(Soldier::NeedsCover(1, 5, .8f));
+        RUNNER_CHECK(!Soldier::NeedsCover(0, 80, .075f));
+
+        Squad squad;
+        Wall wall;
+        wall.Edge = -.4f;
+        Soldier soldier = { { 51, 800 }, 2, Player.ID, {}, 0.f, true };
+        squad.See(soldier.Self, Player, Feet, 1.f, 1.3f);
+        RUNNER_CHECK(!squad.Update(soldier, 1.f, &wall));
+        squad.Accepted(soldier.Self, { gameplay::ai::Tactic::Displace, soldier.Position, Feet, {}, {} }, 1.f);
+        soldier.LowAmmo = true;
+        squad.See(soldier.Self, Player, Feet, 2.6f, 1.3f);
+        RUNNER_CHECK(!squad.Update(soldier, 2.6f, &wall) && wall.Tests == 0);
+        const auto step = squad.Update(soldier, 2.9f, &wall);
+        RUNNER_CHECK(step && step->Reason == gameplay::ai::Tactic::Shelter);
+    }
+
+    /// A retreat requires real cover between both waist and shoulders and the threat.
+    void Retreat()
+    {
+        for (int scenario = 0; scenario < 7; ++scenario)
+        {
+            Squad squad;
+            Wall wall;
+            wall.Edge = scenario == 5 ? -.85f : -.4f;
+            if (scenario == 6)
+            {
+                wall.Depth = -.5f;
+                wall.Edge = -.7f;
+            }
+            wall.Low = scenario == 1;
+            wall.Floor = scenario == 2;
+            Soldier soldier = { { 51, 800 }, 2, Player.ID, {}, 0.f, true };
+            soldier.LowAmmo = scenario != 3;
+            squad.See(soldier.Self, Player, Feet, 1.f, 1.3f);
+            if (scenario == 4)
+                squad.Block(soldier.Self, Player, 1.1f);
+            const auto step = squad.Update(soldier, 1.2f, &wall);
+            if (scenario == 6)
+            {
+                RUNNER_CHECK(step && step->Reason == gameplay::ai::Tactic::Shelter && step->Destination[0] > 1.f && step->Destination[2] < wall.Depth);
+            }
+            else if (!scenario || scenario == 5)
+            {
+                const float expected = scenario == 5 ? 1.9f : 1.f;
+                RUNNER_CHECK(step && step->Reason == gameplay::ai::Tactic::Shelter && step->Destination[0] == expected);
+            }
+            else
+                RUNNER_CHECK(!step);
+        }
     }
 
     /// A visible player can still be screened from the gun by a low wall. Require a real firing attempt.
@@ -272,6 +356,9 @@ namespace
         RUNNER_CHECK(attempts == 1);
     }
 
+    const Suite Lean(BRUNNER_TEST_NAME, "peek-reach", Reach);                ///< Minimum necessary exposure.
+    const Suite Cadence(BRUNNER_TEST_NAME, "reload-window", ReloadWindow);   ///< Actual time to empty.
+    const Suite Fallback(BRUNNER_TEST_NAME, "shelter", Retreat);             ///< Local solid cover on reload.
     const Suite Cover(BRUNNER_TEST_NAME, "wall", Clearance);                 ///< Geometry and evidence requirements.
     const Suite Barrel(BRUNNER_TEST_NAME, "peek-barrel", Muzzle);            ///< Low wall, visible eye and blocked gun.
     const Suite Fire(BRUNNER_TEST_NAME, "peek-fire", Acquire);               ///< Eye, shot, withdrawal and retirement.

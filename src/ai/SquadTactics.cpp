@@ -331,8 +331,7 @@ namespace gameplay::ai
         const auto shield = body.GetShield();
         const auto weapon = body.Carried.Weapon;
         const auto fire = weapon ? weapon->Primary.Get() : nullptr;
-        // At most the last few rounds before an empty magazine. Count a small magazine proportionally.
-        const bool low = fire && fire->Rounds && fire->Settings && fire->Rounds <= 6 && fire->Rounds * 5u <= fire->Settings->MagazineSize;
+        const bool low = fire && fire->Settings && Soldier::NeedsCover(fire->Rounds, fire->Settings->MagazineSize, fire->Data ? fire->Data->ShotInterval : 0.f);
         Soldier soldier = {
             Identity(body), body.Group,
             Selected(brain),
@@ -361,7 +360,7 @@ namespace gameplay::ai
             if (trace && peek.Started)
                 foundry::Logger::Info("insane tactics: lean soldier {} target {} side {}", soldier.Self.ID, soldier.Selected, peek.Started);
         }
-        auto step = squad.Update(soldier, time);
+        auto step = squad.Update(soldier, time, this);
         if (!step || !black::AIManager::Get())
             return;
         if (!Move(brain, *step, step->Destination))
@@ -374,7 +373,7 @@ namespace gameplay::ai
         if (trace)
         {
             const auto index = static_cast<unsigned>(step->Reason);
-            constexpr std::array Names = { "shield", "screen", "clear", "flank", "hold", "peek", "route", "advance", "support" };
+            constexpr std::array Names = { "shield", "screen", "clear", "flank", "hold", "peek", "route", "advance", "support", "shelter", "displace" };
             foundry::Logger::Info("insane tactics: {} soldier {} partner {} target {} from {:.2f},{:.2f} to {:.2f},{:.2f}", Names[index], soldier.Self.ID, step->Partner.ID, soldier.Selected, soldier.Position[0], soldier.Position[2], step->Destination[0], step->Destination[2]);
         }
     }
@@ -403,7 +402,7 @@ namespace gameplay::ai
         probe->Destination = { end[0], end[1], end[2], 0.f };
         if (!black::AINavigation::CanStep(nav, destination))
             return false;
-        if (step.Reason != Tactic::Shield && step.Reason != Tactic::Screen)
+        if (step.Reason != Tactic::Shield && step.Reason != Tactic::Screen && step.Reason != Tactic::Shelter)
         {
             if (Trace({ end[0], end[1] + 1.35f, end[2] }, { step.LastSeen[0], step.LastSeen[1] + 1.f, step.LastSeen[2] }))
                 return false;

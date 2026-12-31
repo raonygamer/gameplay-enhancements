@@ -55,7 +55,8 @@ namespace gameplay::ai
         /// @return Signed fraction of full reach, positive to the soldier's right.
         float GetAmount() const noexcept
         {
-            return pose.Amount;
+            const float magnitude = phase < 0.f ? -phase : phase;
+            return reach * phase * magnitude * (3.f - 2.f * magnitude);
         }
 
         /// Tests a lateral sweep including a safety margin before applying it to a native origin.
@@ -75,7 +76,8 @@ namespace gameplay::ai
         /// @return Whether both origins can move there and both lines remain clear.
         bool CanSee(CoverProbe& world, const View& view, const black::Vector3& last, float amount) const;
 
-        LeanPose pose;              ///< Same travel and return speed as player lean.
+        float phase = 0.f;          ///< Normalized travel phase, eased before use by eyes, muzzle and skeleton.
+        float reach = 1.f;          ///< Smallest unobstructed extension found on entry.
         Actor opponent;             ///< Only this occupant may complete the peek.
         black::Vector3 eye = {};    ///< Latest native eye before applying lean.
         black::Vector3 anchor = {}; ///< Position where this piece of cover was checked.

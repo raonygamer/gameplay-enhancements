@@ -207,7 +207,7 @@ def tactics(host, guest):
         if body["frozen"]:
             assert host.call("enemy", action="freeze", slot=body["slot"], enabled=False)["ok"]
     before = len(host.lines())
-    trace = re.compile(rf"insane tactics: (hold|peek) soldier (\d+) partner -?\d+ target {remote} "
+    trace = re.compile(rf"insane tactics: (hold|peek|displace) soldier (\d+) partner -?\d+ target {remote} "
                        r"from ([-.0-9]+),([-.0-9]+) to ([-.0-9]+),([-.0-9]+)")
     previous, fired = {}, set()
     best = 0.
