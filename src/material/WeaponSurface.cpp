@@ -381,6 +381,50 @@ namespace gameplay::material
         }
     }
 
+    void WeaponSurface::ResolveDither(std::span<std::uint32_t> pixels, unsigned width, unsigned height)
+    {
+        if (width < 4 || height < 4 || width > 512 || height > 512 || width * height > Limit || width * height != pixels.size())
+            return;
+        const std::vector<std::uint32_t> source(pixels.begin(), pixels.end());
+        for (unsigned y = 0; y < height; ++y)
+        {
+            for (unsigned x = 0; x < width; ++x)
+            {
+                const auto index = y * width + x;
+                auto centre = std::bit_cast<Pixel>(source[index]);
+                if (!centre.A || centre.A == 255)
+                    continue;
+                // A centred four-wide box has weights 1,2,2,2,1. Each phase
+                // of the repeating mask then contributes exactly once.
+                unsigned sum = 0, weight = 0, sides = 0;
+                for (unsigned row = y - std::min(y, 2u); row <= std::min(height - 1, y + 2); ++row)
+                {
+                    for (unsigned col = x - std::min(x, 2u); col <= std::min(width - 1, x + 2); ++col)
+                    {
+                        const auto p = std::bit_cast<Pixel>(source[row * width + col]);
+                        // One four-bit code is 17. Reject different finishes,
+                        // material boundaries and fully clear or opaque texels.
+                        if (!p.A || p.A == 255 || std::abs(p.A - centre.A) > 17 ||
+                            std::max({ std::abs(p.R - centre.R), std::abs(p.G - centre.G), std::abs(p.B - centre.B) }) > 20)
+                            continue;
+                        const unsigned w = (std::abs(int(col) - int(x)) == 2 ? 1 : 2) * (std::abs(int(row) - int(y)) == 2 ? 1 : 2);
+                        sum += w * p.A;
+                        weight += w;
+                        if (p.A != centre.A)
+                            sides |= unsigned(col < x) | unsigned(col > x) << 1 | unsigned(row < y) << 2 | unsigned(row > y) << 3;
+                    }
+                }
+                // A single step between two neighbouring plates does not
+                // alternate on both sides. Preserve the boundary as authored.
+                if (sides == 15)
+                {
+                    centre.A = static_cast<std::uint8_t>((sum + weight / 2) / weight);
+                    pixels[index] = std::bit_cast<std::uint32_t>(centre);
+                }
+            }
+        }
+    }
+
     WeaponSurface WeaponSurface::Refine(std::span<const std::uint32_t> pixels, unsigned width, unsigned height, bool compressed)
     {
         if (!std::has_single_bit(width) || !std::has_single_bit(height) || width < 4 || height < 4 || width > 512 || height > 512 ||

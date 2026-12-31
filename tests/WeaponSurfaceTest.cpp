@@ -106,6 +106,47 @@ namespace
         RUNNER_CHECK(!pixels[0]);
     }
 
+    /// The MP5 pickup repeats six high nibbles in each four-by-four patch.
+    /// Recover their mean before the reflection mask also affects roughness.
+    void Dither()
+    {
+        std::vector<std::uint32_t> pixels(16 * 16);
+        for (unsigned y = 0; y < 16; ++y)
+            for (unsigned x = 0; x < 16; ++x)
+                pixels[y * 16 + x] = (x % 4 == 1 || (x % 4 == 3 && !(y % 2))) ? 0x44473629u : 0x33473629u;
+        WeaponSurface::ResolveDither(pixels, 16, 16);
+        for (unsigned y = 2; y < 14; ++y)
+            for (unsigned x = 2; x < 14; ++x)
+                RUNNER_CHECK(pixels[y * 16 + x] == 0x39473629u);
+        const auto maps = WeaponSurface::Refine(pixels, 16, 16, false);
+        const auto roughness = Sample(maps.Detail, 32 * 64 + 32).B;
+        for (unsigned y = 16; y < 48; ++y)
+            for (unsigned x = 16; x < 48; ++x)
+            {
+                RUNNER_CHECK(Sample(maps.Colour, y * 64 + x).A == 57);
+                RUNNER_CHECK(Sample(maps.Detail, y * 64 + x).B == roughness);
+            }
+    }
+
+    /// Preserve a hard mask step, a separate UV island, coverage and large gloss changes.
+    void MaskEdges()
+    {
+        std::vector<std::uint32_t> pixels(16 * 8);
+        for (unsigned i = 0; i < pixels.size(); ++i)
+            pixels[i] = i % 16 < 8 ? 0x22473629u : 0x33473629u;
+        pixels[4 * 16 + 2] = 0x33AA3629;
+        pixels[4 * 16 + 5] = 0x00473629;
+        pixels[4 * 16 + 11] = 0xFF473629;
+        pixels[4 * 16 + 13] = 0x55473629;
+        const auto original = pixels;
+        WeaponSurface::ResolveDither(pixels, 16, 8);
+        RUNNER_CHECK(pixels == original);
+        pixels[4 * 16 + 3] = 0x33473629;
+        const auto invalid = pixels;
+        WeaponSurface::ResolveDither(pixels, 8, 8);
+        RUNNER_CHECK(pixels == invalid);
+    }
+
     /// Broad painted light is removed from a connected panel without changing its specular mask.
     void Illumination()
     {
@@ -123,3 +164,5 @@ static const runner::tests::Suite FlatTest(BRUNNER_TEST_NAME, "Preserve uniform 
 static const runner::tests::Suite EngravingTest(BRUNNER_TEST_NAME, "Separate narrow seams from UV boundaries", Engraving);
 static const runner::tests::Suite LightTest(BRUNNER_TEST_NAME, "Remove slow illumination from base colour", Illumination);
 static const runner::tests::Suite StippleTest(BRUNNER_TEST_NAME, "Recover low-detail MG5 before material extraction", Stipple);
+static const runner::tests::Suite DitherTest(BRUNNER_TEST_NAME, "Resolve DXT3 dither in pickup reflectivity and roughness", Dither);
+static const runner::tests::Suite MaskTest(BRUNNER_TEST_NAME, "Keep DXT3 material boundaries intact", MaskEdges);

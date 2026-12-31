@@ -29,6 +29,12 @@ namespace gameplay::material
         ///       stipple is part of the specific BLACK weapon atlas, not generic alpha.
         static void FillStipple(std::vector<std::uint32_t>& pixels, unsigned width, unsigned height);
 
+        /// @param pixels Decoded DXT3 world atlas. Only reflectivity changes.
+        /// @param width Original width.
+        /// @param height Original height.
+        /// @note Resolve the four-texel dither before it reaches the roughness estimate.
+        static void ResolveDither(std::span<std::uint32_t> pixels, unsigned width, unsigned height);
+
         /// @param pixels Top level of a decoded BGRA8 weapon texture.
         /// @param width Source width in texels.
         /// @param height Source height in texels.

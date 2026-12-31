@@ -72,6 +72,7 @@ namespace gameplay::material
             unsigned Width = 0;                      ///< Width before reconstruction.
             unsigned Height = 0;                     ///< Height before reconstruction.
             unsigned Format = 0;                     ///< NV2A texture encoding.
+            bool World = false;                      ///< True for a stage dictionary atlas.
             std::vector<std::byte> Source;           ///< Native top level, independent of title memory lifetime.
             WeaponSurface Maps;                      ///< Reconstructed materials awaiting upload.
             WeaponMesh Mesh;                         ///< Refined geometry awaiting upload.
@@ -181,6 +182,8 @@ namespace gameplay::material
                             constexpr auto Magnum = GoldMaterial::Index(*black::ResourceKey::Encode("BG1_MGN"));
                             if (format->Encoding == nv::TexelEncoding::DXT1 && request.Key == GoldMaterial::Weapons[Magnum].World.Source)
                                 WeaponSurface::FillStipple(pixels, request.Width, request.Height);
+                            if (request.World && format->Encoding == nv::TexelEncoding::DXT3)
+                                WeaponSurface::ResolveDither(pixels, request.Width, request.Height);
                             request.Maps = WeaponSurface::Refine(pixels, request.Width, request.Height, Compressed);
                         }
                         if (const auto* shape = request.Geometry)
@@ -295,8 +298,9 @@ namespace gameplay::material
         /// @param shape Empty mesh slot if the draw needs refinement.
         /// @param stage Native texture address and compressed format.
         /// @param key Exact atlas fingerprint.
+        /// @param world Whether the selected UV layout comes from the stage dictionary.
         /// @param draw Source data borrowed only during recording.
-        void Submit(Atlas& atlas, Shape* shape, const nv::TextureStageState& stage, std::uint64_t key, const gpu::DrawCall& draw)
+        void Submit(Atlas& atlas, Shape* shape, const nv::TextureStageState& stage, std::uint64_t key, bool world, const gpu::DrawCall& draw)
         {
             const auto stride = draw.Pipeline.Bindings[0].Stride;
             for (unsigned i = stride == 36 ? 0 : 1; i < Requests.size(); ++i)
@@ -307,6 +311,7 @@ namespace gameplay::material
                 request.Target = nullptr;
                 request.Geometry = nullptr;
                 request.Key = key;
+                request.World = world;
                 if (!atlas.Requested)
                 {
                     request.Width = 1u << (stage.Format >> 20 & 15);
@@ -397,7 +402,7 @@ namespace gameplay::material
                 }
             }
             if (empty || !atlas.Requested)
-                Submit(atlas, empty, stage, *key, draw);
+                Submit(atlas, empty, stage, *key, route->Stage, draw);
             if (atlas.Colour)
             {
                 auto& base = draw.Textures[0];

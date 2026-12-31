@@ -11,6 +11,22 @@ namespace gameplay
 {
     namespace
     {
+        /// Preserves the prepared map for ray tracing while balancing the stock sphere pass.
+        constexpr std::uint32_t Silver[] =
+#include "Silver.frag.inc"
+            ;
+
+        /// @param key Fragment program of an already identified Glock.
+        /// @return Whether this is the original opaque diffuse plus sphere draw.
+        bool Sphere(const foundry::host::shader::nv2a::FragmentShaderKey& key) noexcept
+        {
+            using namespace foundry::host::shader::nv2a;
+            return !key.AlphaKill && !key.AlphaTest && !key.BoxTaps && !key.FlatShading && !key.TwoSidedLighting && !UsesMaterials(key) &&
+                   key.Textures[0] == TextureKind::Normalized2D && key.Textures[1] == TextureKind::Normalized2D &&
+                   key.StageProgram == 0x21 && key.CombinerControl == 0x11102 && key.FinalInputs0 == 0x130C0300 && key.FinalInputs1 == 0x2080 &&
+                   key.ColorInputs[0] == 0xC4C80000 && key.ColorInputs[1] == 0xC9D820CC;
+        }
+
         constexpr unsigned Side = 4096;                       ///< Authored base level.
         constexpr unsigned Pages = 87382;                     ///< BC3 chain from 4096 to 4 rounded up to 256-byte pages.
         constexpr auto Stop = static_cast<WeaponFinish>(255); ///< Wakes an idle worker on teardown.
@@ -77,12 +93,23 @@ namespace gameplay
         Load(path);
     })
     {
+        static_assert(offsetof(foundry::host::shader::nv2a::FragmentConstants, FogColor) == 288);
+        try
+        {
+            silver = renderer.CreateShader(foundry::host::render::ShaderStage::Fragment, Silver);
+        }
+        catch (const std::exception& error)
+        {
+            foundry::Logger::Warn("weapon materials: using the original silver shader, {}", error.what());
+        }
     }
 
     WeaponMaterials::~WeaponMaterials()
     {
         Select(Stop);
         reader.join();
+        if (silver)
+            renderer.DestroyShader(silver);
         renderer.DestroyBuffer(vertices);
         for (auto texture : textures)
             renderer.DestroyTexture(texture);
@@ -157,7 +184,7 @@ namespace gameplay
         return true;
     }
 
-    void WeaponMaterials::Apply(foundry::host::render::DrawCall& draw) noexcept
+    void WeaponMaterials::Apply(foundry::host::render::DrawCall& draw, const foundry::host::shader::nv2a::FragmentShaderKey& key) noexcept
     {
         const auto choice = requested.load(std::memory_order_relaxed);
         if (choice == WeaponFinish::None || choice == Stop || !draw.Textures[0].Texture)
@@ -203,5 +230,15 @@ namespace gameplay
         base.Sampler.LevelBias = 0;
         // A prepared model may supply reflection detail in the unreferenced third stage.
         draw.Textures[2] = { .Texture = textures[1], .Sampler = base.Sampler };
+        if (choice == WeaponFinish::Silver && silver && !draw.Pipeline.Blend.Enable && !draw.Pipeline.MaterialWriteMask &&
+            draw.FragmentUniforms.Bytes.size() == sizeof(foundry::host::shader::nv2a::FragmentConstants) && Sphere(key))
+        {
+            draw.Pipeline.FragmentShader = silver;
+            if (draw.Fallback.FragmentShader)
+            {
+                draw.Fallback.FragmentShader = silver;
+                draw.FallbackFragmentData = {};
+            }
+        }
     }
 }

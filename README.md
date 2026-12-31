@@ -127,11 +127,11 @@ Gold increases fire rate and magazine capacity by 33%. For magazines, Gameplay+ 
 
 **Gameplay → M16A2** controls the bonus starting rifle across all difficulties. It defaults to On and applies on the next mission load. Black Ops and Insane offer the rifle from the start. Meet the final Black Ops mission's objective target to use it on the other difficulties.
 
-The Glock 19 keeps its 40,944-triangle first-person mesh with 4K BC3 textures or 2K uncompressed textures on hardware without BC3.
+The Glock 19 keeps its 40,944-triangle first-person mesh with 4K BC3 textures or 2K uncompressed textures on hardware without BC3. In the original renderer, the Silver finish reduces diffuse light where the slide reflects its surroundings. The material maps stay unchanged for ray tracing.
 
 Gameplay+ refines curved edges and reconstructs standard and silver weapon materials from the game disc. First-person and world models have separate texture layouts. For example, the MP5 uses a 2048×1024 texture in hand and a 512×512 texture on the ground.
 
-A background thread estimates the painted lighting on each surface and separates base color, normals, specular strength, roughness and local occlusion. The color pass applies occlusion once. bGraphics uses the normal and roughness maps for traced reflections. The game keeps drawing the original weapon while the maps are being prepared. Unrecognized textures and custom texture replacements keep their own appearance.
+A background thread estimates the painted lighting on each surface and separates base color, normals, specular strength, roughness and local occlusion. It removes the four-texel dither in DXT3 world reflection masks before estimating roughness. The color pass applies occlusion once. bGraphics uses the normal and roughness maps for traced reflections. The game keeps drawing the original weapon while the maps are being prepared. Unrecognized textures and custom texture replacements keep their own appearance.
 
 **Gameplay → Infinite Ammo** has separate switches for Easy, Normal, Hard, Black Ops and Insane. Changes apply immediately. BLACK replenishes your reserve as you fire and shows 999 on the HUD. You still need to reload.
 

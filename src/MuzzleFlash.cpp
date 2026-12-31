@@ -406,7 +406,7 @@ namespace gameplay
         // The custom Glock mesh needs a spare stage for its surface map.
         if (materials && call.Count == GlockMesh::OriginalCount && call.Pipeline.Bindings[0].Stride == 36 &&
             fragmentKey.Textures[2] == foundry::host::shader::nv2a::TextureKind::None)
-            materials->Apply(call);
+            materials->Apply(call, fragmentKey);
         if (call.Count == PumpGrip::Count)
             grip.Fit(call);
         if (detail)

@@ -7,6 +7,7 @@
 #include <gameplay/GlockMesh.hpp>
 
 #include <foundry/host/render/Renderer.hpp>
+#include <foundry/host/shader/nv2a/FragmentShaderTranslator.hpp>
 
 #include <atomic>
 #include <filesystem>
@@ -37,8 +38,9 @@ namespace gameplay
         /// @param finish Choice at mission load. Equal choices reuse the uploaded textures.
         void Select(WeaponFinish finish) noexcept;
         /// @param draw Borrowed scene geometry before motion and lighting capture.
+        /// @param key Original fragment program for the equipped model.
         /// @note Only called for candidate strips on the recording thread.
-        void Apply(foundry::host::render::DrawCall& draw) noexcept;
+        void Apply(foundry::host::render::DrawCall& draw, const foundry::host::shader::nv2a::FragmentShaderKey& key) noexcept;
 
     private:
         /// Staged mip levels for one finish. The second image holds tangent slopes and roughness.
@@ -55,6 +57,7 @@ namespace gameplay
         bool Upload(const Maps& maps);
 
         foundry::host::render::Renderer& renderer;                         ///< Outlives recorded submissions.
+        foundry::host::render::ShaderHandle silver;                        ///< Energy split for the native silver sphere pass.
         const bool compressed;                                             ///< Native BC3 uploads when supported.
         GlockMesh mesh;                                                    ///< Published once with the first valid pair of maps.
         foundry::host::render::BufferHandle vertices;                      ///< Persistent geometry, with a span fallback.
