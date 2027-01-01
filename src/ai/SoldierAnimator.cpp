@@ -35,7 +35,8 @@ namespace gameplay::ai
         constexpr unsigned WeaponSocket = 0xA0; ///< World-space matrix on that call's stack.
 
         /// A private pair of rigid model and socket references for the queued draw.
-        struct Equipment
+        /// @note USA 0x16F6AA reads the world half of a frame with aligned moves, so each of them starts on 16 bytes.
+        struct alignas(16) Equipment
         {
             black::WeaponFrame Frame;          ///< Both local and world transforms are consumed.
             black::CharacterAttachments Model; ///< Keeps the selected damage variant and attached geometry.
@@ -52,6 +53,7 @@ namespace gameplay::ai
         /// BLACK alternates two buffers. Keep another for a slot reused by a different rig.
         constexpr unsigned BufferCount = 3;
         static_assert(offsetof(Pose, Skin) == sizeof(black::MuzzleTransform));
+        static_assert(offsetof(Pose, Items) % 16 == 0 && sizeof(Equipment) % 16 == 0);
         static_assert(std::tuple_size_v<decltype(Pose::Items)> == std::tuple_size_v<decltype(black::Character::Accessories)> + 1);
 
         /// @param body Current model frame.
